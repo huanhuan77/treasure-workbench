@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react'
 import { useStore } from '../../store'
-import { ACCOUNTS, ACCOUNT_COLOR, accountWithPlatform } from '../../utils/accounts'
+import { ACCOUNTS, ACCOUNT_COLOR, accountWithPlatform, mapAccount, isVideoAccount } from '../../utils/accounts'
 import { PERIODS, periodRange, buildSummary, buildMonthlyTrend, buildCategoryShare, buildTopProductRows, daysBetween, PLATFORMS } from '../../utils/summary'
 import { makeMonthlyOption, makePieOption, makeAccountOption, makeAccountOrderOption } from '../../utils/chartOptions'
 import { EChart } from '../../components/EChart'
@@ -57,30 +57,56 @@ export function PcSummary() {
   const [prodSort, setProdSort] = useState({ key: 'order', dir: 'desc' })
   // 产品搜索 + 账号筛选（用户要求「加上产品搜索条件和账号搜索条件」）
   const [prodQ, setProdQ] = useState('')
+  // 平台筛选 + 账号筛选并存（用户要「按平台统计」，也要能再按具体账号收窄）
   const [prodPlat, setProdPlat] = useState('all')
+  const [prodAcc, setProdAcc] = useState('all')
   const toggleProdSort = (key) => {
     setProdSort((p) => (p.key === key ? { key, dir: p.dir === 'desc' ? 'asc' : 'desc' } : { key, dir: 'desc' }))
   }
-  // 每行按「各平台单量」展示，再按搜索词 / 平台条件过滤，最后按当前排序列排序
+  const platOfAcc = (a) => (isVideoAccount(mapAccount(a)) ? 'video' : 'dy')
+  // 账号候选：只列当前区间里「按产品明细」出现过、且属于当前所选平台的账号
+  const prodAccOptions = useMemo(() => {
+    const set = new Set()
+    for (const r of (sum.products || [])) {
+      for (const a of Object.keys(r.accOrder || {})) set.add(a)
+      for (const a of Object.keys(r.accPublish || {})) set.add(a)
+    }
+    const pool = [...set].filter((a) => prodPlat === 'all' || platOfAcc(a) === prodPlat)
+    const rank = (a) => { const i = ACCOUNTS.indexOf(mapAccount(a)); return i === -1 ? 999 : i }
+    return pool.sort((x, y) => rank(x) - rank(y))
+  }, [sum.products, prodPlat])
+  // 每行算出「各平台单量」「各账号单量」，再按搜索词 / 平台 / 账号条件过滤，最后按当前排序列排序
   const sortedProducts = useMemo(() => {
     const q = prodQ.trim().toLowerCase()
     const list = []
     for (const r of (sum.products || [])) {
       if (q && !String(r.name || '').toLowerCase().includes(q)) continue
+      const accOrder = r.accOrder || {}
+      const accPublish = r.accPublish || {}
+      const perAcc = [...new Set([...Object.keys(accOrder), ...Object.keys(accPublish)])]
+        .filter((a) => prodPlat === 'all' || platOfAcc(a) === prodPlat)
+        .map((a) => ({ name: a, qty: accOrder[a] || 0, publish: accPublish[a] || 0 }))
+      const rank = (a) => { const i = ACCOUNTS.indexOf(mapAccount(a)); return i === -1 ? 999 : i }
+      perAcc.sort((x, y) => (y.qty - x.qty) || (y.publish - x.publish) || (rank(x.name) - rank(y.name)))
       const perPlatform = r.perPlatform || []
+      let row = { ...r, perPlatform, perAcc }
       if (prodPlat !== 'all') {
         const hit = perPlatform.find((x) => x.key === prodPlat)
         if (!hit) continue
-        list.push({ ...r, perPlatform, publish: hit.publish, orderQty: hit.orderQty })
-      } else {
-        list.push({ ...r, perPlatform })
+        row = { ...row, publish: hit.publish, orderQty: hit.orderQty }
       }
+      if (prodAcc !== 'all') {
+        const hit = perAcc.find((x) => x.name === prodAcc)
+        if (!hit) continue
+        row = { ...row, publish: hit.publish, orderQty: hit.qty }
+      }
+      list.push(row)
     }
     const val = (r) => (prodSort.key === 'publish' ? r.publish : r.orderQty)
     list.sort((a, b) => (prodSort.dir === 'desc' ? val(b) - val(a) : val(a) - val(b)))
     return list
-  }, [sum.products, prodSort, prodQ, prodPlat])
-  const prodFiltering = !!prodQ.trim() || prodPlat !== 'all'
+  }, [sum.products, prodSort, prodQ, prodPlat, prodAcc])
+  const prodFiltering = !!prodQ.trim() || prodPlat !== 'all' || prodAcc !== 'all'
   // 新增样品按平台分组（跨平台样品单列，避免重复出现）
   const samplePlatCount = sum.newSampleByPlatform || { dy: 0, video: 0, both: 0, none: 0 }
   const sampleGroups = useMemo(() => {
@@ -325,7 +351,8 @@ export function PcSummary() {
             <span style={{ fontSize: 12, fontWeight: 400, color: '#94a3b8', marginLeft: 8 }}>
               {sortedProducts.length}
               {prodFiltering ? ` / ${sum.products.length}` : ''} 个产品 · 按{prodSort.key === 'order' ? '出单件数' : '发布条数'}{prodSort.dir === 'desc' ? '降序' : '升序'}
-              {prodPlat !== 'all' ? ` · 只看 ${(PLATFORMS.find((p) => p.key === prodPlat) || {}).name || ''}` : ''}
+              {prodPlat !== 'all' ? ` · ${(PLATFORMS.find((p) => p.key === prodPlat) || {}).name || ''}` : ''}
+              {prodAcc !== 'all' ? ` · 只看 ${mask(prodAcc)}` : ''}
             </span>
           </div>
           {/* 筛选行：产品名搜索框 + 账号胶囊 */}
@@ -343,14 +370,19 @@ export function PcSummary() {
               <button
                 className={prodPlat === 'all' ? 'pcv-btn' : 'pcv-btn pcv-btn-ghost'}
                 style={{ height: 26 }}
-                onClick={() => setProdPlat('all')}
+                onClick={() => { setProdPlat('all'); setProdAcc('all') }}
               >全部平台</button>
               {PLATFORMS.map((pl) => {
                 const on = prodPlat === pl.key
                 return (
                   <button
                     key={pl.key}
-                    onClick={() => setProdPlat(on ? 'all' : pl.key)}
+                    onClick={() => {
+                      const next = on ? 'all' : pl.key
+                      setProdPlat(next)
+                      // 换平台时，原账号若不属于新平台就退回「全部账号」
+                      if (prodAcc !== 'all' && next !== 'all' && platOfAcc(prodAcc) !== next) setProdAcc('all')
+                    }}
                     style={{
                       height: 26, padding: '0 10px', borderRadius: 999, cursor: 'pointer', fontSize: 12,
                       display: 'inline-flex', alignItems: 'center', gap: 5,
@@ -364,12 +396,38 @@ export function PcSummary() {
                   </button>
                 )
               })}
+              <span aria-hidden="true" style={{ width: 1, height: 16, background: '#e8eaee', margin: '0 2px' }} />
+              <button
+                className={prodAcc === 'all' ? 'pcv-btn' : 'pcv-btn pcv-btn-ghost'}
+                style={{ height: 26 }}
+                onClick={() => setProdAcc('all')}
+              >全部账号</button>
+              {prodAccOptions.map((a) => {
+                const col = ACCOUNT_COLOR[mapAccount(a)] || {}
+                const on = prodAcc === a
+                return (
+                  <button
+                    key={a}
+                    onClick={() => setProdAcc(on ? 'all' : a)}
+                    style={{
+                      height: 26, padding: '0 10px', borderRadius: 999, cursor: 'pointer', fontSize: 12,
+                      display: 'inline-flex', alignItems: 'center', gap: 5,
+                      background: on ? (col.bg || 'rgba(0,0,0,0.06)') : '#fff',
+                      border: on ? `1px solid ${col.c || '#c1c7cf'}` : '1px solid #e5e7eb',
+                      color: on ? '#333a45' : '#6b7280', fontWeight: on ? 600 : 400,
+                    }}
+                  >
+                    <span aria-hidden="true" style={{ width: 6, height: 6, borderRadius: '50%', background: col.c || '#c1c7cf' }} />
+                    {mask(a)}
+                  </button>
+                )
+              })}
             </span>
             {prodFiltering && (
               <button
                 className="pcv-btn pcv-btn-ghost"
                 style={{ height: 26 }}
-                onClick={() => { setProdQ(''); setProdPlat('all') }}
+                onClick={() => { setProdQ(''); setProdPlat('all'); setProdAcc('all') }}
               >清空筛选</button>
             )}
           </div>
@@ -380,10 +438,10 @@ export function PcSummary() {
                 {/* 账号列：每个号后面跟自己的单量，按单量从多到少 */}
                 <th style={{ width: 460 }}>平台（各平台单量）</th>
                 <th style={{ width: 110 }} className="pcv-th-sort" onClick={() => toggleProdSort('publish')}>
-                  {prodPlat === 'all' ? '发布条数' : '发布条数（该平台）'}{sortMark('publish')}
+                  {prodAcc !== 'all' ? '发布条数（该号）' : (prodPlat === 'all' ? '发布条数' : '发布条数（该平台）')}{sortMark('publish')}
                 </th>
                 <th style={{ width: 130 }} className="pcv-th-sort" onClick={() => toggleProdSort('order')}>
-                  {prodPlat === 'all' ? '出单件数' : '出单件数（该平台）'}{sortMark('order')}
+                  {prodAcc !== 'all' ? '出单件数（该号）' : (prodPlat === 'all' ? '出单件数' : '出单件数（该平台）')}{sortMark('order')}
                 </th>
                 <th />
               </tr>
@@ -426,11 +484,32 @@ export function PcSummary() {
                             </span>
                           )
                         })}
+                        {/* 选了具体账号时，补一个该账号的胶囊：平台合计 + 这个号多少，一眼对得上 */}
+                        {prodAcc !== 'all' && (() => {
+                          const hit = (r.perAcc || []).find((x) => x.name === prodAcc)
+                          if (!hit) return null
+                          const col = ACCOUNT_COLOR[mapAccount(hit.name)] || {}
+                          return (
+                            <span
+                              title={`${mask(hit.name)}：出单 ${hit.qty} 件 · 发布 ${hit.publish} 条`}
+                              style={{
+                                display: 'inline-flex', alignItems: 'center', gap: 5, whiteSpace: 'nowrap',
+                                padding: '1px 8px 1px 6px', borderRadius: 999,
+                                background: col.bg || 'rgba(0,0,0,0.05)',
+                                border: `1px solid ${col.c || '#c1c7cf'}`,
+                              }}
+                            >
+                              <span aria-hidden="true" style={{ width: 6, height: 6, borderRadius: '50%', background: col.c || '#c1c7cf', flexShrink: 0 }} />
+                              <span style={{ color: '#333a45', fontSize: 12 }}>{mask(hit.name)}</span>
+                              <span style={{ fontWeight: 700, fontSize: 12, color: col.c || '#6b7280' }}>{hit.qty}</span>
+                            </span>
+                          )
+                        })()}
                       </span>
                     )}
                   </td>
                   <td className="pcv-num">{fmtInt(r.publish)}</td>
-                  <td className="pcv-num" style={prodPlat !== 'all' ? { fontWeight: 700 } : undefined}>{fmtInt(r.orderQty)}</td>
+                  <td className="pcv-num" style={(prodPlat !== 'all' || prodAcc !== 'all') ? { fontWeight: 700 } : undefined}>{fmtInt(r.orderQty)}</td>
                   <td />
                 </tr>
               ))}
