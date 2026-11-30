@@ -213,19 +213,35 @@ export function PcOrders() {
                     onMouseLeave={hidePopSoon}
                   >
                     <span className="ordcal-day">{Number(d.slice(8))}</span>
-                    {cur && cur.map((o) => {
-                      const col = ACCOUNT_COLOR[o.account] || {}
+                    {/* 按账号分组：账号单独一行，下面列该账号当天出的产品与条数 */}
+                    {cur && [...(() => {
+                      const m = new Map()
+                      cur.forEach((o) => {
+                        const a = o.account || ''
+                        if (!m.has(a)) m.set(a, [])
+                        m.get(a).push(o)
+                      })
+                      return [...m.entries()].sort((x, y) => {
+                        const ix = ACCOUNTS.indexOf(x[0]), iy = ACCOUNTS.indexOf(y[0])
+                        return (ix < 0 ? 99 : ix) - (iy < 0 ? 99 : iy)
+                      })
+                    })()].map(([acc, list]) => {
+                      const col = ACCOUNT_COLOR[acc] || {}
                       return (
-                        <div
-                          key={o.id}
-                          className="ordcal-item"
-                          title={`${o.account || '未指定'} · ${o.name || '(未命名)'}`}
-                          onClick={(e) => e.stopPropagation()}
-                        >
-                          <span className="ordcal-dot" style={{ background: col.c || '#c1c7cf' }} />
-                          <span className="ordcal-item-acc">{accountLabel(o.account, hiddenAccounts) || '—'}</span>
-                          <span className="ordcal-item-name">{o.name || '(未命名)'}</span>
-                          <span className="ordcal-item-qty">×{qtyOf(o)}</span>
+                        <div key={acc || '∅'} className="ordcal-group" onClick={(e) => e.stopPropagation()}>
+                          <div className="ordcal-group-acc">
+                            <span className="ordcal-dot" style={{ background: col.c || '#c1c7cf' }} />
+                            <span className="ordcal-group-name">{accountLabel(acc, hiddenAccounts) || '—'}</span>
+                            <span className="ordcal-group-sum">×{list.reduce((s, o) => s + qtyOf(o), 0)}</span>
+                          </div>
+                          <div className="ordcal-group-items">
+                            {list.map((o) => (
+                              <div key={o.id} className="ordcal-item" title={`${acc || '未指定'} · ${o.name || '(未命名)'} ×${qtyOf(o)}`}>
+                                <span className="ordcal-item-name">{o.name || '(未命名)'}</span>
+                                <span className="ordcal-item-qty">×{qtyOf(o)}</span>
+                              </div>
+                            ))}
+                          </div>
                         </div>
                       )
                     })}
