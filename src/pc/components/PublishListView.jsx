@@ -30,7 +30,7 @@ export function PublishListView({ keyword = '', account = '' }) {
   const { show } = useToast()
   const { publishRecords, samples, deletePublishRecord, updatePublishRecord, hiddenAccounts } = useStore()
 
-  const [dateRange, setDateRange] = useState('thisMonth')
+  const [dateRange, setDateRange] = useState('today')   // 默认「今天」（用户要求：进页面先看今日发布）
   const [sortKey, setSortKey] = useState('countDesc')
   const [detailKey, setDetailKey] = useState('')
   const [delTarget, setDelTarget] = useState(null)

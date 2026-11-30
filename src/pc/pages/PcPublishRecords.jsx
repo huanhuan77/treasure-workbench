@@ -22,8 +22,9 @@ export function PcPublishRecords() {
 
   const [account, setAccount] = useState('')
   const [keyword, setKeyword] = useState('')
-  // 视图模式：日历（默认，按天看）/ 列表（按产品×账号看合计，带时间区间）
-  const [view, setView] = useState('cal')
+  // 视图模式：列表（默认，按产品×账号看合计，带时间区间）/ 日历（按天看）
+  // 用户要求：进页面默认落在「列表 + 今天」，先看今天发了什么、每个品共多少条
+  const [view, setView] = useState('list')
   // 记录发布弹窗：undefined=关闭、对象=打开（可带预填）
   const [publishDialog, setPublishDialog] = useState(undefined)
 
