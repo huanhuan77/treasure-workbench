@@ -101,6 +101,20 @@ export function PcSummary() {
     return list
   }, [sum.products, prodSort, prodQ, prodAcc])
   const prodFiltering = !!prodQ.trim() || prodAcc !== 'all'
+  // 新增样品按平台分组（跨平台样品单列，避免重复出现）
+  const samplePlatCount = sum.newSampleByPlatform || { dy: 0, video: 0, both: 0, none: 0 }
+  const sampleGroups = useMemo(() => {
+    const list = sum.newSampleList || []
+    const defs = [
+      ...PLATFORMS.map((pl) => ({ key: pl.key, name: pl.name, color: pl.color })),
+      { key: 'both', name: '跨平台', color: '#9aa0a9' },
+      { key: 'none', name: '未选账号', color: null },
+    ]
+    return defs
+      .map((d) => ({ ...d, items: list.filter((s) => s.platform === d.key) }))
+      .filter((g) => g.items.length > 0)
+  }, [sum.newSampleList])
+
   // 出单 Top 10 产品：按平台分段（抖音 / 视频号），与账号筛选解耦
   const [topPlatform, setTopPlatform] = useState('all')
   const topRows = useMemo(
@@ -162,24 +176,50 @@ export function PcSummary() {
           ))}
         </div>
 
-        {/* 区间内新增的样品：放统计卡片下面，用户要求放前面 */}
+        {/* 区间内新增的样品：按平台（抖音 / 视频号）分组统计 */}
         <div className="pcv-card" style={{ marginTop: 12 }}>
           <div className="pcv-card-h">
             <span style={{ fontWeight: 600 }}>区间内新增的样品</span>
             <span style={{ fontSize: 12, fontWeight: 400, color: '#94a3b8', marginLeft: 8 }}>{sum.newSamples} 个</span>
+            <div className="pcv-spacer" />
+            <div style={{ display: 'inline-flex', gap: 12, alignItems: 'center', fontSize: 12, color: '#6b7280' }}>
+              {PLATFORMS.map((pl) => (
+                <span key={pl.key} style={{ display: 'inline-flex', alignItems: 'center', gap: 5 }}>
+                  <span aria-hidden="true" style={{ width: 6, height: 6, borderRadius: '50%', background: pl.color }} />
+                  {pl.name} <b style={{ color: '#333a45' }}>{samplePlatCount[pl.key] || 0}</b>
+                </span>
+              ))}
+              {samplePlatCount.both > 0 && <span style={{ color: '#9aa0a9' }}>含跨平台 {samplePlatCount.both}</span>}
+              {samplePlatCount.none > 0 && <span style={{ color: '#9aa0a9' }}>未选账号 {samplePlatCount.none}</span>}
+            </div>
           </div>
-          <div style={{ padding: '10px 14px', display: 'flex', flexWrap: 'wrap', gap: 8 }}>
+          <div style={{ padding: '10px 14px', display: 'flex', flexDirection: 'column', gap: 10 }}>
             {sum.newSampleList.length === 0 ? (
               <span style={{ fontSize: 12, color: '#9aa0a9' }}>这个区间没有新增样品</span>
-            ) : sum.newSampleList.map((s, i) => (
-              <span
-                key={`${s.name}-${i}`}
-                style={{
-                  fontSize: 12, padding: '3px 9px', borderRadius: 999,
-                  background: '#f3f4f6', color: '#4b5563', whiteSpace: 'nowrap',
-                }}
-                title={s.status}
-              >{s.name}</span>
+            ) : sampleGroups.map((g) => (
+              <div key={g.key} style={{ display: 'flex', flexWrap: 'wrap', gap: 8, alignItems: 'center' }}>
+                <span style={{
+                  display: 'inline-flex', alignItems: 'center', gap: 5, flex: '0 0 auto',
+                  fontSize: 11, color: '#6b7280', minWidth: 62,
+                }}>
+                  <span aria-hidden="true" style={{
+                    width: 6, height: 6, borderRadius: '50%',
+                    background: g.color || '#c1c7cf',
+                  }} />
+                  {g.name} {g.items.length}
+                </span>
+                {g.items.map((s, i) => (
+                  <span
+                    key={`${g.key}-${s.name}-${i}`}
+                    style={{
+                      fontSize: 12, padding: '3px 9px', borderRadius: 999,
+                      background: g.color ? `${g.color}14` : '#f3f4f6',
+                      color: '#4b5563', whiteSpace: 'nowrap',
+                    }}
+                    title={[s.status, s.accs && s.accs.length ? s.accs.join('、') : ''].filter(Boolean).join(' · ')}
+                  >{s.name}</span>
+                ))}
+              </div>
             ))}
           </div>
         </div>

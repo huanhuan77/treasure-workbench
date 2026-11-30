@@ -7,7 +7,7 @@
 //   · 收支：取「收支」的 date 落在区间内，收入/支出按 type 分，净额 = 收入 − 支出（待收的也计入收入）
 //   · 样品：新增按 createdAt 落在区间内；逾期 = 截止日已过且未发布/未放弃（按当前状态算）
 //   · 待办：完成数 = done 且 updatedAt 落在区间内
-import { ACCOUNTS, isVideoAccount } from './accounts'
+import { ACCOUNTS, mapAccount, isVideoAccount } from './accounts'
 import { recordQty } from './helpers'
 
 const pad = (n) => String(n).padStart(2, '0')
@@ -132,8 +132,27 @@ export function buildSummary(data, range) {
 
   // 样品 / 待办
   const newSampleObjs = samples.filter((s) => inRange(String(s.createdAt ? ymd(new Date(s.createdAt)) : ''), start, end))
-  const newSampleList = newSampleObjs.map((s) => ({ name: s.name || '（未命名）', status: s.status || '' }))
+  // 样品的平台归属：全抖音账号 → dy；全视频号账号 → video；两边都有 → both；没挂账号 → none
+  const platformOfSample = (s) => {
+    const accs = Array.isArray(s.accounts) && s.accounts.length ? s.accounts : (s.account ? [s.account] : [])
+    const list = accs.map(mapAccount).filter(Boolean)
+    if (!list.length) return { key: 'none', accs: [] }
+    const hasDy = list.some((a) => !isVideoAccount(a))
+    const hasVideo = list.some((a) => isVideoAccount(a))
+    return { key: hasDy && hasVideo ? 'both' : (hasVideo ? 'video' : 'dy'), accs: list }
+  }
+  const newSampleList = newSampleObjs.map((s) => {
+    const pl = platformOfSample(s)
+    return { name: s.name || '（未命名）', status: s.status || '', platform: pl.key, accs: pl.accs }
+  })
   const newSamples = newSampleList.length
+  // 平台口径计数：跨平台的样品两边都算，另单列 both 供展示
+  const newSampleByPlatform = {
+    dy: newSampleList.filter((s) => s.platform === 'dy' || s.platform === 'both').length,
+    video: newSampleList.filter((s) => s.platform === 'video' || s.platform === 'both').length,
+    both: newSampleList.filter((s) => s.platform === 'both').length,
+    none: newSampleList.filter((s) => s.platform === 'none').length,
+  }
   // 分账号的「新增产品数」：区间内新建、且归属该账号的样品数量
   for (const s of newSampleObjs) {
     const accs = Array.isArray(s.accounts) && s.accounts.length ? s.accounts : (s.account ? [s.account] : [])
@@ -239,6 +258,7 @@ export function buildSummary(data, range) {
     net: income - expense,
     newSamples,
     newSampleList,
+    newSampleByPlatform,
     overdueSamples,
     todosDone,
     accounts,
