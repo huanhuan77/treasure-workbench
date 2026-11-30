@@ -2430,18 +2430,14 @@ tr:hover .pcv-x--soft {
 .ordcal-cell--sel { background: #fdf1f6; border-color: #ee8fb6; }
 .ordcal-cell--today .ordcal-day { color: #b8517f; font-weight: 700; }
 
+/* 当天明细浮层：固定定位挂 body（月历网格是滚动容器，绝对定位会被裁），
+   坐标由 JS 按格子位置算，向右/向上溢出时自动翻转 */
 .ordcal-pop {
-  position: absolute; top: calc(100% + 6px); left: 0; width: 360px; z-index: 30;
+  position: fixed; left: 0; top: 0; width: 360px; z-index: 900;
   background: #fff; border: 0.5px solid rgba(238,143,182,0.25); border-radius: 12px;
   box-shadow: 0 8px 24px rgba(15,23,42,0.14); padding: 10px;
-  opacity: 0; visibility: hidden; transform: translateY(4px);
-  transition: opacity 0.15s, transform 0.15s, visibility 0.15s;
 }
-.ordcal-cell:hover .ordcal-pop, .ordcal-cell:focus-within .ordcal-pop {
-  opacity: 1; visibility: visible; transform: translateY(0);
-}
-.ordcal-pop--right { left: auto; right: 0; }
-.ordcal-pop--up { top: auto; bottom: calc(100% + 6px); }
+.ordcal-pop--fixed { opacity: 1; visibility: visible; }
 .ordcal-pop-head { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; margin-bottom: 8px; }
 .ordcal-pop-date { font-size: 13px; font-weight: 700; color: #333a45; }
 .ordcal-pop-meta { font-size: 11px; color: #b8517f; flex-shrink: 0; }
