@@ -168,7 +168,7 @@ export function OrderDialog({ prefill, onClose, editing }) {
 
   return (
     <div className="pcv-overlay" onClick={onClose}>
-      <div className="pcv-dialog pcv-dialog--tall" style={{ maxWidth: 620 }} onClick={(e) => e.stopPropagation()}>
+      <div className="pcv-dialog pcv-dialog--tall" style={{ maxWidth: 820 }} onClick={(e) => e.stopPropagation()}>
         <div className="pcv-dialog-h">
           <span>{isEditing ? '编辑出单' : '记出单'}</span>
           <span style={{ fontSize: 12, fontWeight: 400, color: '#9aa0a9' }}>
