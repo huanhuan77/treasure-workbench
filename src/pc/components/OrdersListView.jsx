@@ -101,6 +101,7 @@ export function OrdersListView({ account = '', keyword = '' }) {
 
   return (
     <>
+    <div style={{ flex: '1 1 0%', minHeight: 0, display: 'flex', flexDirection: 'column' }}>
       <div className="pcv-accountbar" style={{ padding: '0 0 10px', borderBottom: 'none', flexWrap: 'wrap', gap: 6 }}>
         {RANGES.map((r) => (
           <button key={r.key} className={dateRange === r.key ? 'on' : ''} onClick={() => setDateRange(r.key)}>{r.label}</button>
@@ -120,7 +121,7 @@ export function OrdersListView({ account = '', keyword = '' }) {
         </span>
       </div>
 
-      <div className="pcv-card pcv-card--scroll" style={{ maxHeight: '46vh' }}>
+      <div className="pcv-card pcv-card--scroll" style={{ flex: 1, minHeight: 0 }}>
         <table className="pcv-table">
           <thead>
             <tr>
@@ -228,6 +229,8 @@ export function OrdersListView({ account = '', keyword = '' }) {
           </table>
         </div>
       )}
+
+    </div>
 
       <ConfirmModal
         open={!!delTarget}

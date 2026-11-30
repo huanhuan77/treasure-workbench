@@ -166,6 +166,7 @@ export function PublishListView({ keyword = '', account = '' }) {
 
   return (
     <>
+    <div style={{ flex: '1 1 0%', minHeight: 0, display: 'flex', flexDirection: 'column' }}>
       {/* 时间筛选 + 合计：列表模式自己带区间条件（用户要求「加上时间筛选条件」） */}
       <div className="pcv-accountbar" style={{ padding: '0 0 10px', borderBottom: 'none', flexWrap: 'wrap', gap: 6 }}>
         {RANGES.map((r) => (
@@ -186,7 +187,7 @@ export function PublishListView({ keyword = '', account = '' }) {
         </span>
       </div>
 
-      <div className="pcv-card pcv-card--scroll" style={{ maxHeight: '48vh' }}>
+      <div className="pcv-card pcv-card--scroll" style={{ flex: 1, minHeight: 0 }}>
         <table className="pcv-table">
           <thead>
             <tr>
@@ -290,6 +291,8 @@ export function PublishListView({ keyword = '', account = '' }) {
           </table>
         </div>
       )}
+
+    </div>
 
       <ConfirmModal
         open={!!delTarget}
