@@ -15,7 +15,7 @@ import { AccountTabs } from './AccountTabs'
 // 编辑也用这个 PC 弹窗，不再复用手机版 OrderFormModal（用户反馈「怎么变成了手机弹窗」）。
 // prefill 可传 { account, sampleId }，用于「继续新增一单」。
 export function OrderDialog({ prefill, onClose, editing }) {
-  const { samples, addOrder, updateOrder } = useStore()
+  const { samples, addOrder, updateOrder, deleteOrder } = useStore()
   const { show } = useToast()
   const isEditing = !!editing
 
@@ -125,6 +125,15 @@ export function OrderDialog({ prefill, onClose, editing }) {
   )
 
   const nameOf = (sid) => (samples || []).find((s) => s.id === sid)?.name || ''
+
+  // 编辑态下可直接删除这一笔
+  const delThis = () => {
+    if (!editing) return
+    if (!window.confirm(`删除「${editing.name || '这笔'}」的出单记录？`)) return
+    deleteOrder(editing.id)
+    show('已删除', 'success')
+    onClose()
+  }
 
   const save = () => {
     if (total === 0) { show('请至少选 1 个产品', 'error'); return }
@@ -325,6 +334,9 @@ export function OrderDialog({ prefill, onClose, editing }) {
             {total > 0 ? `共 ${total} 条（${ACCOUNTS.filter((a) => counts[a] > 0).map((a) => `${a} ${counts[a]}`).join('、')}）` : '还没有条目'}
           </span>
           <div className="pcv-spacer" />
+          {isEditing && (
+            <button className="pcv-btn pcv-btn-ghost pcv-btn-ghost--danger" style={{ marginRight: 8 }} onClick={delThis}>删除这笔</button>
+          )}
           <button className="pcv-btn pcv-btn-ghost" onClick={onClose}>取消</button>
           <button className="pcv-btn" style={{ marginLeft: 10 }} onClick={save} disabled={total === 0}>
             保存{total > 1 ? ` ${total} 条` : ''}

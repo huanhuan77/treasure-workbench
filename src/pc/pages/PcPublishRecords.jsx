@@ -250,13 +250,14 @@ export function PcPublishRecords() {
                           </div>
                           <div className="ordcal-group-items">
                             {list.sort((x, y) => y.qty - x.qty).map((it) => (
-                              <div key={`${it.acc}::${it.pname}`} className="ordcal-item" title={`${acc || '未指定'} · ${it.pname} ×${it.qty}`}>
+                              <div
+                                key={`${it.acc}::${it.pname}`}
+                                className="ordcal-item ordcal-item--link"
+                                title={`${acc || '未指定'} · ${it.pname} ×${it.qty}（点击修改 / 删除）`}
+                                onClick={(e) => { e.stopPropagation(); openDateEdit({ name: it.pname, account: it.acc, records: it.recs }, d) }}
+                              >
                                 <span className="ordcal-item-name">{it.pname}</span>
                                 <span className="ordcal-item-qty">×{it.qty}</span>
-                                <span className="ordcal-item-act">
-                                  <button className="ordcal-mini" title="修改日期 / 数量" onClick={(e) => { e.stopPropagation(); openDateEdit({ name: it.pname, account: it.acc, records: it.recs }, d) }}>✎</button>
-                                  <button className="ordcal-mini ordcal-mini--danger" title="删除这一条" onClick={(e) => { e.stopPropagation(); setDelTarget({ group: { name: it.pname, account: it.acc, records: it.recs }, date: d }) }}>×</button>
-                                </span>
                               </div>
                             ))}
                           </div>

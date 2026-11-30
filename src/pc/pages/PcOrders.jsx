@@ -104,11 +104,6 @@ export function PcOrders() {
   const monthDays = dates.filter((d) => ymOf(d) === viewYM).length
 
   const openEdit = (o) => { setEditing(o); setModalOpen(true) }
-  const delEntry = (o) => {
-    if (!window.confirm(`删除「${o.name}」这笔出单记录？`)) return
-    deleteOrder(o.id)
-    show('已删除', 'success')
-  }
   const delDay = (entries) => {
     if (!window.confirm(`删除 ${selDate} 的 ${entries.length} 笔出单？`)) return
     entries.forEach((e) => deleteOrder(e.id))
@@ -211,13 +206,14 @@ export function PcOrders() {
                           </div>
                           <div className="ordcal-group-items">
                             {list.map((o) => (
-                              <div key={o.id} className="ordcal-item" title={`${acc || '未指定'} · ${o.name || '(未命名)'} ×${qtyOf(o)}`}>
+                              <div
+                                key={o.id}
+                                className="ordcal-item ordcal-item--link"
+                                title={`${acc || '未指定'} · ${o.name || '(未命名)'} ×${qtyOf(o)}（点击编辑 / 删除）`}
+                                onClick={(e) => { e.stopPropagation(); openEdit(o) }}
+                              >
                                 <span className="ordcal-item-name">{o.name || '(未命名)'}</span>
                                 <span className="ordcal-item-qty">×{qtyOf(o)}</span>
-                                <span className="ordcal-item-act">
-                                  <button className="ordcal-mini" title="编辑这一笔" onClick={(e) => { e.stopPropagation(); openEdit(o) }}>✎</button>
-                                  <button className="ordcal-mini ordcal-mini--danger" title="删除这一笔" onClick={(e) => { e.stopPropagation(); delEntry(o) }}>×</button>
-                                </span>
                               </div>
                             ))}
                           </div>
