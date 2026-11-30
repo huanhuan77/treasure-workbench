@@ -1,5 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
-import { createPortal } from 'react-dom'
+import { useEffect, useMemo, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { useStore } from '../../store'
 import { useToast } from '../../components/Toast'
@@ -104,29 +103,6 @@ export function PcOrders() {
   const monthDays = dates.filter((d) => ymOf(d) === viewYM).length
 
   const openEdit = (o) => { setEditing(o); setModalOpen(true) }
-  // 当天明细浮层：日历网格是滚动容器（overflow-y:auto），绝对定位的浮层会被裁掉，
-  // 所以改用 portal 挂到 body + fixed 定位，按格子的位置算坐标。
-  const [hoverPop, setHoverPop] = useState(null) // { date, left, top, up }
-  const hideTimer = useRef(null)
-  const cancelHide = () => {
-    if (hideTimer.current) { clearTimeout(hideTimer.current); hideTimer.current = null }
-  }
-  const showPop = (d, el) => {
-    cancelHide()
-    const cur = byDay.get(d)
-    if (!cur || !cur.length) { setHoverPop(null); return }
-    const r = el.getBoundingClientRect()
-    const W = 360
-    let left = r.left
-    if (left + W > window.innerWidth - 12) left = Math.max(12, r.right - W)
-    const up = r.bottom + 300 > window.innerHeight
-    setHoverPop({ date: d, left, top: up ? r.top - 6 : r.bottom + 6, up })
-  }
-  const hidePopSoon = () => {
-    cancelHide()
-    hideTimer.current = setTimeout(() => setHoverPop(null), 180)
-  }
-  useEffect(() => cancelHide, [])
   const delEntry = (o) => {
     if (!window.confirm(`删除「${o.name}」这笔出单记录？`)) return
     deleteOrder(o.id)
@@ -209,8 +185,6 @@ export function PcOrders() {
                     key={d}
                     className={`ordcal-cell ${isSel ? 'ordcal-cell--sel' : ''} ${!inMonth ? 'ordcal-cell--off' : ''} ${isToday ? 'ordcal-cell--today' : ''}`}
                     onClick={() => setSelDate(d)}
-                    onMouseEnter={(e) => showPop(d, e.currentTarget)}
-                    onMouseLeave={hidePopSoon}
                   >
                     <span className="ordcal-day">{Number(d.slice(8))}</span>
                     {/* 按账号分组：账号单独一行，下面列该账号当天出的产品与条数 */}
@@ -239,6 +213,10 @@ export function PcOrders() {
                               <div key={o.id} className="ordcal-item" title={`${acc || '未指定'} · ${o.name || '(未命名)'} ×${qtyOf(o)}`}>
                                 <span className="ordcal-item-name">{o.name || '(未命名)'}</span>
                                 <span className="ordcal-item-qty">×{qtyOf(o)}</span>
+                                <span className="ordcal-item-act">
+                                  <button className="ordcal-mini" title="编辑这一笔" onClick={(e) => { e.stopPropagation(); openEdit(o) }}>✎</button>
+                                  <button className="ordcal-mini ordcal-mini--danger" title="删除这一笔" onClick={(e) => { e.stopPropagation(); delEntry(o) }}>×</button>
+                                </span>
                               </div>
                             ))}
                           </div>
@@ -254,49 +232,6 @@ export function PcOrders() {
           </div>
         </div>
       </div>
-
-      {/* 当天明细浮层：portal 到 body，避开月历滚动容器的裁剪 */}
-      {hoverPop && byDay.get(hoverPop.date) && createPortal(
-        <div
-          className="ordcal-pop ordcal-pop--fixed"
-          style={{
-            left: hoverPop.left,
-            top: hoverPop.top,
-            transform: hoverPop.up ? 'translateY(-100%)' : 'none',
-          }}
-          onMouseEnter={cancelHide}
-          onMouseLeave={hidePopSoon}
-          onClick={(e) => e.stopPropagation()}
-        >
-          <div className="ordcal-pop-head">
-            <span className="ordcal-pop-date">
-              {Number(hoverPop.date.slice(5, 7))}月{Number(hoverPop.date.slice(8))}日{' '}
-              {WEEK[new Date(`${hoverPop.date}T00:00:00`).getDay()]}
-            </span>
-            <span className="ordcal-pop-meta">
-              {byDay.get(hoverPop.date).reduce((s, o) => s + qtyOf(o), 0)} 件 · {byDay.get(hoverPop.date).length} 笔
-            </span>
-          </div>
-          <div className="ordcal-pop-list">
-            {byDay.get(hoverPop.date).map((o) => {
-              const col = ACCOUNT_COLOR[o.account] || {}
-              return (
-                <div key={o.id} className="ordcal-pop-item">
-                  <span className="ordcal-dot" style={{ background: col.c || '#c1c7cf' }} />
-                  <span className="ordcal-pop-acc">{accountWithPlatform(o.account, hiddenAccounts)}</span>
-                  <span className="ordcal-pop-name">{o.name || '(未命名)'}</span>
-                  <span className="ordcal-pop-qty">×{qtyOf(o)}</span>
-                  <span className="ordcal-pop-act">
-                    <button className="ordcal-mini" title="编辑" onClick={() => openEdit(o)}>✎</button>
-                    <button className="ordcal-mini ordcal-mini--danger" title="删除这一笔" onClick={() => delEntry(o)}>×</button>
-                  </span>
-                </div>
-              )
-            })}
-          </div>
-        </div>,
-        document.body,
-      )}
 
       {/* 编辑单笔出单 */}
       {modalOpen && editing && (

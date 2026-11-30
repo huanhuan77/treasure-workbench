@@ -2411,7 +2411,7 @@ tr:hover .pcv-x--soft {
 .ordcal-day { font-size: 13px; color: #333a45; font-weight: 600; flex: 0 0 auto; }
 .ordcal-item {
   display: flex; align-items: center; gap: 4px; background: rgba(238,143,182,0.10);
-  border-radius: 5px; padding: 1px 5px; font-size: 11px; line-height: 1.45; flex: 0 0 auto;
+  border-radius: 5px; padding: 1px 2px 1px 5px; font-size: 11px; line-height: 1.45; flex: 0 0 auto;
 }
 /* 格子内按账号分组：账号单独一行，产品缩进列在下面 */
 .ordcal-group { display: flex; flex-direction: column; gap: 2px; flex: 0 0 auto; }
@@ -2424,14 +2424,15 @@ tr:hover .pcv-x--soft {
 .ordcal-item-acc { flex-shrink: 0; font-size: 11px; font-weight: 600; color: #6b7280; }
 .ordcal-item-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: #8a4a63; }
 .ordcal-item-qty { font-weight: 700; color: #b8517f; flex-shrink: 0; margin-left: auto; }
-.ordcal-item-act { margin-left: auto; display: inline-flex; align-items: center; gap: 2px; flex-shrink: 0; opacity: 0; transition: opacity 0.15s; }
-.ordcal-cell:hover .ordcal-item-act, .ordcal-item-act:focus-within { opacity: 1; }
+.ordcal-item-act { margin-left: 2px; display: inline-flex; align-items: center; gap: 3px; flex-shrink: 0; }
+.ordcal-item-qty + .ordcal-item-act { margin-left: 2px; }
 .ordcal-mini {
-  width: 18px; height: 18px; border: none; background: rgba(255,255,255,0.75); border-radius: 5px;
-  font-size: 11px; cursor: pointer; color: #6b7280; line-height: 1; padding: 0;
+  width: 16px; height: 16px; border: 0.5px solid rgba(238,143,182,0.5); background: rgba(238,143,182,0.14); border-radius: 4px;
+  font-size: 10px; font-weight: 600; cursor: pointer; color: #b8517f; line-height: 1; padding: 0; flex-shrink: 0;
 }
-.ordcal-mini:hover { background: #fff; }
-.ordcal-mini--danger { color: #b96a66; }
+.ordcal-mini:hover { background: #ee8fb6; border-color: #ee8fb6; color: #fff; }
+.ordcal-mini--danger { color: #b96a66; border-color: rgba(185,106,102,0.35); background: rgba(185,106,102,0.10); }
+.ordcal-mini--danger:hover { background: #c2706c; border-color: #c2706c; color: #fff; }
 .ordcal-today--danger { color: #b96a66; }
 .ordcal-today--danger:disabled { opacity: 0.4; cursor: not-allowed; }
 .ordcal-cell--sel { background: #fdf1f6; border-color: #ee8fb6; }
