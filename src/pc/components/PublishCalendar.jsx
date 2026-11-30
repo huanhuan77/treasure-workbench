@@ -175,9 +175,9 @@ export function PublishCalendar({ name, records, sampleMap, hiddenAccounts, onCl
                               <button
                                 type="button"
                                 className="pubcal-acc-edit"
-                                title="编辑 / 删除这条"
+                                title="修改这条记录（日期 / 数量，可删除）"
                                 onClick={(e) => { e.stopPropagation(); onEditItem && onEditItem(d, it.acc, it.pname, it.recs) }}
-                              >✎</button>
+                              >改</button>
                               <span className="pubcal-acc-qty">×{it.qty}</span>
                             </div>
                             <div className="pubcal-acc-prod">{it.pname}</div>
