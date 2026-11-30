@@ -294,9 +294,6 @@ export function PcOrders() {
               )
             })}
           </div>
-          <div className="ordcal-pop-foot">
-            <button className="ordcal-pop-del" onClick={() => delDay(byDay.get(hoverPop.date))}>删除当天</button>
-          </div>
         </div>,
         document.body,
       )}
