@@ -86,6 +86,11 @@ export function PcPublishRecords() {
     [byDate],
   )
   const activeDays = dates.length
+  // 搜索时的产品名（精确展示「这个品一共多少条」用）
+  const hitNames = useMemo(
+    () => [...new Set(filtered.map((r) => (sampleMap[r.sampleId] ? sampleMap[r.sampleId].name : '')).filter(Boolean))],
+    [filtered, sampleMap],
+  )
 
   const latest = dates[dates.length - 1] || todayStr()
   const [viewYM, setViewYM] = useState(ymOf(latest))
@@ -179,16 +184,41 @@ export function PcPublishRecords() {
       <div className="pcv-bar">
         <div>
           <div className="pcv-title">视频发布记录</div>
-          <div className="pcv-sub">{totalQty} 条已发布 · {activeDays} 天有记录</div>
+          <div className="pcv-sub">
+            {keyword.trim() ? (
+              <>
+                {hitNames.length === 1 ? hitNames[0] : `“${keyword.trim()}”`}：共 <b style={{ color: '#b8517f' }}>{totalQty}</b> 条 · {activeDays} 天有记录
+                {account ? ` · 只看 ${accountWithPlatform(account, hiddenAccounts)}` : ''}
+              </>
+            ) : (
+              <>
+                {totalQty} 条已发布 · {activeDays} 天有记录
+                {account ? ` · 只看 ${accountWithPlatform(account, hiddenAccounts)}` : ''}
+              </>
+            )}
+          </div>
         </div>
         <div className="pcv-spacer" />
-        <input
-          className="pcv-input"
-          style={{ width: 200 }}
-          placeholder="搜索产品名"
-          value={keyword}
-          onChange={(e) => setKeyword(e.target.value)}
-        />
+        <div style={{ position: 'relative', display: 'inline-flex', alignItems: 'center' }}>
+          <input
+            className="pcv-input"
+            style={{ width: 240, paddingRight: keyword ? 26 : undefined }}
+            placeholder="搜索产品名（看单品合计）"
+            value={keyword}
+            onChange={(e) => setKeyword(e.target.value)}
+          />
+          {keyword && (
+            <button
+              onClick={() => setKeyword('')}
+              title="清空"
+              style={{
+                position: 'absolute', right: 6, width: 18, height: 18, border: 'none', borderRadius: 9,
+                background: 'rgba(0,0,0,0.06)', color: '#6b7280', fontSize: 12, lineHeight: '18px',
+                cursor: 'pointer', padding: 0,
+              }}
+            >×</button>
+          )}
+        </div>
         <button className="pcv-btn" onClick={() => setPublishDialog({ accounts: account ? [account] : undefined })}>记录发布</button>
       </div>
 
