@@ -82,11 +82,11 @@ export function PcOrders() {
   for (let i = 0; i < firstWeek; i += 1) cells.push(null)
   for (let d = 1; d <= dim; d += 1) cells.push(`${vy}-${pad(vm)}-${pad(d)}`)
   let ny = vy, nm = vm + 1
-  while (cells.length < 42) {
-    if (nm > 12) { nm = 1; ny += 1 }
-    const d = cells.length - firstWeek - dim + 1
-    cells.push(`${ny}-${pad(nm)}-${pad(d)}`)
-    nm += 1
+  if (nm > 12) { nm = 1; ny += 1 }
+  let nd = 1
+  while (cells.length % 7 !== 0) {
+    cells.push(`${ny}-${pad(nm)}-${pad(nd)}`)
+    nd += 1
   }
 
   const shiftMonth = (dir) => {

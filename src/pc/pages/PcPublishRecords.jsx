@@ -1,98 +1,27 @@
-import { Fragment, useEffect, useMemo, useState } from 'react'
-import { useNavigate, useSearchParams } from 'react-router-dom'
+import { useEffect, useMemo, useRef, useState } from 'react'
+import { createPortal } from 'react-dom'
+import { useSearchParams } from 'react-router-dom'
 import { useStore } from '../../store'
 import { useToast } from '../../components/Toast'
 import { ConfirmModal } from '../../components/Modal'
-import { ACCOUNTS, getAccounts, accountWithPlatform, mapAccount } from '../../utils/accounts'
-import { recordQty } from '../../utils/helpers'
-import { dateBounds } from '../../components/DateFilterBar'
+import { ACCOUNTS, ACCOUNT_COLOR, getAccounts, accountWithPlatform, accountLabel, mapAccount } from '../../utils/accounts'
+import { recordQty, todayStr } from '../../utils/helpers'
 import { PublishDialog } from '../components/PublishDialog'
-import { ResetButton } from '../components/ResetButton'
-import { PublishCalendar } from '../components/PublishCalendar'
 
-// 日期区间快捷项（与手机版 DateFilterBar 同一套 key，交给 dateBounds 解析区间）
-const RANGES = [
-  { key: '', label: '全部' },
-  { key: 'today', label: '今天' },
-  { key: 'yesterday', label: '昨天' },
-  { key: 'last7', label: '近7天' },
-  { key: 'thisWeek', label: '本周' },
-  { key: 'thisMonth', label: '本月' },
-  { key: 'lastMonth', label: '上月' },
-]
+const WEEK = ['周日', '周一', '周二', '周三', '周四', '周五', '周六']
+const pad = (n) => String(n).padStart(2, '0')
+const normDate = (v) => (v ? String(v).replace(/\//g, '-') : '')
+const ymOf = (ds) => (ds ? ds.slice(0, 7) : '')
 
-
-// 解析 YYYY/MM/DD 或 YYYY-MM-DD
-function parseTs(v) {
-  if (!v) return null
-  const d = new Date(String(v).replace(/\//g, '-'))
-  return Number.isNaN(d.getTime()) ? null : d.getTime()
-}
-
-// PC 版视频发布记录。
-// 筛选、拆组、排序、按日期删除的口径与手机版 PublishRecordsPage 完全一致，
-// 只是把「卡片 + 展开」重排成「筛选条 + 表格」，并把「共 N 次」做成可展开。
+// PC 版视频发布记录：整页月历视图（与出单页同一套版式）。
+// 格子按日期聚合，账号单独一行、下面列该账号当天发的产品与条数；
+// 悬停格子出当天明细浮层（portal 到 body，避开月历滚动容器的裁剪），每条可改日期/数量、可删。
 export function PcPublishRecords() {
-  const navigate = useNavigate()
   const { show } = useToast()
   const { publishRecords, samples, deletePublishRecord, updatePublishRecord, hiddenAccounts } = useStore()
-  // 修改发布日期 / 发布数量：{ group, date } —— 点日期胶囊打开，
-  // 保存时改这一组里同一天的全部记录（日期），数量写进第一条。
-  const [dateEdit, setDateEdit] = useState(null)
-  const [dateDraft, setDateDraft] = useState('')
-  const [qtyDraft, setQtyDraft] = useState('')
 
-  const qtyOfDate = (group, date) => {
-    const list = group.records.filter((r) => r.publishDate === date)
-    return list.reduce((s, r) => {
-      return s + recordQty(r.qty)
-    }, 0)
-  }
-
-  const openDateEdit = (group, date) => {
-    setDateDraft(date || '')
-    setQtyDraft(String(qtyOfDate(group, date) || 1))
-    setDateEdit({ group, date })
-  }
-
-  const saveDateEdit = () => {
-    if (!dateEdit || !dateDraft) return
-    const { group, date } = dateEdit
-    // 同一天可能挂着多条记录（多账号 / 多次录入），日期一起改
-    const list = group.records.filter((r) => r.publishDate === date)
-    const ids = [...new Set(list.map((r) => r.id))]
-    if (ids.length === 0) { setDateEdit(null); return }
-
-    const nq = parseInt(String(qtyDraft).replace(/[^\d]/g, ''), 10)
-    const newQty = Number.isFinite(nq) && nq > 0 ? nq : qtyOfDate(group, date)
-    const oldQty = qtyOfDate(group, date)
-    const qtyChanged = newQty !== oldQty
-
-    if (dateDraft === date && !qtyChanged) { setDateEdit(null); return }
-
-    if (dateDraft !== date) ids.forEach((id) => updatePublishRecord(id, { publishDate: dateDraft }))
-    if (qtyChanged) {
-      // 数量记到这一天第一条记录上，同一天其余记录清零（否则总和对不上用户填的总数）
-      updatePublishRecord(list[0].id, { qty: String(newQty) })
-      list.slice(1).forEach((r) => updatePublishRecord(r.id, { qty: '0' }))
-    }
-
-    const parts = []
-    if (dateDraft !== date) parts.push(`日期改为 ${dateDraft}`)
-    if (qtyChanged) parts.push(`数量改为 ${newQty}`)
-    show(`已修改：${parts.join('，')}`, 'success')
-    setDateEdit(null)
-  }
   const [account, setAccount] = useState('')
-  // 默认「今天」（用户要求，与手机端一致）：进来先看今天发了什么
-  const [dateRange, setDateRange] = useState('today')
   const [keyword, setKeyword] = useState('')
-  const [sortKey, setSortKey] = useState('dateDesc')
-  // 「发布详情」弹窗：存 group.key，渲染时再从 groups 里取最新对象（删除/改日期后自动同步）
-  const [detailKey, setDetailKey] = useState('')
-  // 「每日发布日历」弹窗：点产品名打开，按整个产品跨账号聚合
-  const [calProduct, setCalProduct] = useState(null)
-  const [delTarget, setDelTarget] = useState(null)
   // 记录发布弹窗：undefined=关闭、对象=打开（可带预填）
   const [publishDialog, setPublishDialog] = useState(undefined)
 
@@ -106,134 +35,165 @@ export function PcPublishRecords() {
     setSearchParams(next, { replace: true })
   }, [searchParams, setSearchParams])
 
-  // 表头排序（与其它 PC 表格同一套交互）：
-  // field='date' → dateDesc/dateAsc，field='count' → countDesc/countAsc；
-  // 首次点某列按降序，再点同一列翻转。
-  const sortDirOf = (field) => {
-    if (field === 'date') return sortKey === 'dateAsc' ? 'asc' : sortKey === 'dateDesc' ? 'desc' : null
-    return sortKey === 'countAsc' ? 'asc' : sortKey === 'countDesc' ? 'desc' : null
-  }
-  const toggleSort = (field) => {
-    const dir = sortDirOf(field)
-    if (field === 'date') setSortKey(dir === 'desc' ? 'dateAsc' : 'dateDesc')
-    else setSortKey(dir === 'desc' ? 'countAsc' : 'countDesc')
-  }
-
-  // 重置：搜索 + 账号 + 时间范围 + 排序，回到进页面时的默认（时间范围默认「今天」）
-  const hasFilter = account !== '' || keyword !== '' || dateRange !== 'today' || sortKey !== 'dateDesc'
-  const resetFilters = () => {
-    setAccount('')
-    setKeyword('')
-    setDateRange('today')
-    setSortKey('dateDesc')
-  }
-
   const sampleMap = useMemo(() => Object.fromEntries((samples || []).map((s) => [s.id, s])), [samples])
+
   const records = useMemo(
-    () => [...(publishRecords || [])].sort((a, b) => String(b.publishDate || '').localeCompare(String(a.publishDate || ''))),
+    () => (publishRecords || []).map((r) => ({ ...r, publishDate: normDate(r.publishDate) })).filter((r) => r.publishDate),
     [publishRecords],
   )
 
-  const bounds = dateBounds(dateRange)
-  const groups = useMemo(() => {
+  // 账号 / 产品名筛选
+  const filtered = useMemo(() => {
     const kw = keyword.trim().toLowerCase()
-    const arr = records.filter((r) => {
-      const rAccs = (r.accounts || []).map(mapAccount).filter(Boolean)
-      if (account && !rAccs.includes(account)) return false
-      if (bounds) {
-        const t = parseTs(r.publishDate)
-        if (t === null || t < bounds[0] || t >= bounds[1]) return false
-      }
-      if (kw) {
-        const sm = sampleMap[r.sampleId]
-        if (!String(sm ? sm.name : '').toLowerCase().includes(kw)) return false
-      }
+    return records.filter((r) => {
+      const sm = sampleMap[r.sampleId]
+      const rawAccs = (r.accounts && r.accounts.length) ? r.accounts : getAccounts(sm || {})
+      const accs = [...new Set(rawAccs.map(mapAccount).filter(Boolean))]
+      if (account && !accs.includes(account)) return false
+      if (kw && !String(sm ? sm.name : '').toLowerCase().includes(kw)) return false
       return true
     })
-    // 一条记录可挂多个账号 → 按 (产品, 账号) 拆开各自成组（与手机版一致）
-    const map = new Map()
-    for (const r of arr) {
+  }, [records, sampleMap, account, keyword])
+
+  // 按日期聚合：账号×产品 合并条数，并保留原始记录用于改/删
+  const byDate = useMemo(() => {
+    const m = new Map()
+    for (const r of filtered) {
+      const d = r.publishDate
       const sm = sampleMap[r.sampleId]
-      const name = sm ? sm.name : '（样品已删除）'
-      const keyBase = r.sampleId || name
+      const pname = sm ? sm.name : '（样品已删除）'
       const rawAccs = (r.accounts && r.accounts.length) ? r.accounts : getAccounts(sm || {})
       const accs = [...new Set(rawAccs.map(mapAccount).filter(Boolean))]
       const list = accs.length ? accs : ['']
+      const q = recordQty(r.qty)
+      const cur = m.get(d) || { items: new Map(), recs: [] }
+      cur.recs.push(r)
       for (const a of list) {
-        if (account && a !== account) continue
-        const k = `${keyBase}::${a}`
-        if (!map.has(k)) map.set(k, { key: k, name, account: a, records: [] })
-        map.get(k).records.push(r)
+        const k = `${a}::${pname}`
+        if (!cur.items.has(k)) cur.items.set(k, { acc: a, pname, qty: 0, recs: [] })
+        const it = cur.items.get(k)
+        it.qty += q
+        if (!it.recs.includes(r)) it.recs.push(r)
       }
+      m.set(d, cur)
     }
-    const byDate = (a, b, dir) => {
-      const A = String(a.dates[0] || ''), B = String(b.dates[0] || '')
-      if (!A && !B) return 0
-      if (!A) return 1
-      if (!B) return -1
-      return dir === 'asc' ? A.localeCompare(B) : B.localeCompare(A)
-    }
-    // 同一天/同数量时按**账号固定顺序**排（刘亦菲 → 晚梨 → 富婆），
-    // 不然同一日期下账号会随机交错（用户反馈「这怎么不按账号顺序排」）
-    const accRank = (g) => {
-      const i = ACCOUNTS.indexOf(g.account || '')
-      return i < 0 ? 99 : i
-    }
-    return [...map.values()]
-      .map((g) => {
-        const dates = [...new Set(g.records.map((r) => r.publishDate).filter(Boolean))].sort().reverse()
-        const qty = g.records.reduce((s, r) => s + recordQty(r.qty), 0)
-        return { ...g, dates, qty, legacy: g.records.some((r) => r.legacy) }
-      })
-      .sort((a, b) => {
-        // 次数排序与「发布次数」列同口径：用 qty（视频条数），不是记录条数
-        // 每个分支最后都用账号顺序兜底：同日期（或同数量）时按账号固定顺序排
-        if (sortKey === 'dateAsc') return byDate(a, b, 'asc') || (b.qty - a.qty) || (accRank(a) - accRank(b))
-        if (sortKey === 'countDesc') return (b.qty - a.qty) || byDate(a, b, 'desc') || (accRank(a) - accRank(b))
-        if (sortKey === 'countAsc') return (a.qty - b.qty) || byDate(a, b, 'desc') || (accRank(a) - accRank(b))
-        return byDate(a, b, 'desc') || (accRank(a) - accRank(b)) || (b.qty - a.qty)
-      })
-  }, [records, sampleMap, account, bounds, keyword, sortKey])
+    return m
+  }, [filtered, sampleMap])
 
-  const filteredCount = useMemo(
-    () => new Set(groups.flatMap((g) => g.records.map((r) => r.id))).size,
-    [groups],
+  const dates = useMemo(() => [...byDate.keys()].sort(), [byDate])
+  // 总条数按「账号×产品」条目累加：一条记录挂多个账号时，各账号各算一份（与格子口径一致）
+  const totalQty = useMemo(
+    () => [...byDate.values()].reduce((s, d) => s + recordQty8(d), 0),
+    [byDate],
   )
+  const activeDays = dates.length
 
-  // 日历弹窗：该产品在全部账号下的发布记录（优先 sampleId，老数据按名称兜底）
-  const calRecords = useMemo(() => {
-    if (!calProduct) return []
-    return records.filter((r) => {
-      const sm = sampleMap[r.sampleId]
-      const rname = sm ? sm.name : ''
-      if (calProduct.sampleId) return r.sampleId === calProduct.sampleId
-      return rname === calProduct.name
-    })
-  }, [calProduct, records, sampleMap])
+  const latest = dates[dates.length - 1] || todayStr()
+  const [viewYM, setViewYM] = useState(ymOf(latest))
+  const [selDate, setSelDate] = useState(latest)
+  const today = todayStr()
 
-  // 日历：删除某天全部记录（按账号筛选时只删该账号，按 id 去重）
-  const deleteCalDate = (date, account) => {
-    const ids = [...new Set(calRecords.filter((r) => r.publishDate === date && (!account || (r.accounts || []).map(mapAccount).includes(account))).map((r) => r.id))]
-    ids.forEach((id) => deletePublishRecord(id))
-    show(ids.length > 1 ? `已删除 ${date} 的 ${ids.length} 条发布记录` : `已删除 ${date} 的发布记录`, 'success')
+  const monthQty = useMemo(
+    () => dates.filter((d) => ymOf(d) === viewYM).reduce((s, d) => s + recordQty8(byDate.get(d)), 0),
+    [dates, byDate, viewYM],
+  )
+  const monthDays = useMemo(() => dates.filter((d) => ymOf(d) === viewYM).length, [dates, viewYM])
+
+  const [vy, vm] = viewYM.split('-').map(Number)
+  const firstWeek = new Date(vy, vm - 1, 1).getDay()
+  const dim = new Date(vy, vm, 0).getDate()
+  const cells = []
+  for (let i = 0; i < firstWeek; i += 1) cells.push(null)
+  for (let d = 1; d <= dim; d += 1) cells.push(`${vy}-${pad(vm)}-${pad(d)}`)
+  let ny = vy, nm = vm + 1
+  if (nm > 12) { nm = 1; ny += 1 }
+  let nd = 1
+  while (cells.length % 7 !== 0) {
+    cells.push(`${ny}-${pad(nm)}-${pad(nd)}`)
+    nd += 1
   }
 
-  // 账号筛选固定列全集，没有发布记录的账号也能选
-  const accountOptions = ACCOUNTS
+  const shiftMonth = (dir) => {
+    let y = vy, m = vm + dir
+    if (m < 1) { m = 12; y -= 1 }
+    if (m > 12) { m = 1; y += 1 }
+    setViewYM(`${y}-${pad(m)}`)
+  }
 
-  // 删除：date 有值 = 删这一天；date 为空 = 删该组「产品×账号」的全部记录
-  //（一条记录挂多账号时按 id 去重，避免重复删同一条）
-  const doDeleteDate = () => {
+  // 当天明细浮层：fixed 定位 + portal（月历网格 overflow-y:auto 会把绝对定位浮层裁掉）
+  const [hoverPop, setHoverPop] = useState(null) // { date, left, top, up }
+  const hideTimer = useRef(null)
+  const cancelHide = () => {
+    if (hideTimer.current) { clearTimeout(hideTimer.current); hideTimer.current = null }
+  }
+  const showPop = (d, el) => {
+    cancelHide()
+    if (!byDate.get(d)) { setHoverPop(null); return }
+    const r = el.getBoundingClientRect()
+    const W = 380
+    let left = r.left
+    if (left + W > window.innerWidth - 12) left = Math.max(12, r.right - W)
+    const up = r.bottom + 300 > window.innerHeight
+    setHoverPop({ date: d, left, top: up ? r.top - 6 : r.bottom + 6, up })
+  }
+  const hidePopSoon = () => {
+    cancelHide()
+    hideTimer.current = setTimeout(() => setHoverPop(null), 180)
+  }
+  useEffect(() => cancelHide, [])
+
+  // 修改弹窗：改这一条（账号×产品×当天）的日期与数量
+  const [dateEdit, setDateEdit] = useState(null) // { group:{name,account,records}, date }
+  const [dateDraft, setDateDraft] = useState('')
+  const [qtyDraft, setQtyDraft] = useState('')
+
+  const qtyOfDate = (group, date) => group.records
+    .filter((r) => r.publishDate === date)
+    .reduce((s, r) => s + recordQty(r.qty), 0)
+
+  const openDateEdit = (group, date) => {
+    setHoverPop(null)
+    setDateDraft(date || '')
+    setQtyDraft(String(qtyOfDate(group, date) || 1))
+    setDateEdit({ group, date })
+  }
+
+  const saveDateEdit = () => {
+    if (!dateEdit || !dateDraft) return
+    const { group, date } = dateEdit
+    const list = group.records.filter((r) => r.publishDate === date)
+    const ids = [...new Set(list.map((r) => r.id))]
+    if (ids.length === 0) { setDateEdit(null); return }
+
+    const nq = parseInt(String(qtyDraft).replace(/[^\d]/g, ''), 10)
+    const oldQty = qtyOfDate(group, date)
+    const newQty = Number.isFinite(nq) && nq > 0 ? nq : oldQty
+    const qtyChanged = newQty !== oldQty
+    if (dateDraft === date && !qtyChanged) { setDateEdit(null); return }
+
+    if (dateDraft !== date) ids.forEach((id) => updatePublishRecord(id, { publishDate: dateDraft }))
+    if (qtyChanged) {
+      // 数量记到第一条上，其余清零，保证当天合计等于填写值
+      updatePublishRecord(list[0].id, { qty: String(newQty) })
+      list.slice(1).forEach((r) => updatePublishRecord(r.id, { qty: '0' }))
+    }
+
+    const parts = []
+    if (dateDraft !== date) parts.push(`日期改为 ${dateDraft}`)
+    if (qtyChanged) parts.push(`数量改为 ${newQty}`)
+    show(`已修改：${parts.join('，')}`, 'success')
+    setDateEdit(null)
+  }
+
+  // 删除：{ group, date }
+  const [delTarget, setDelTarget] = useState(null)
+  const doDelete = () => {
     if (!delTarget) return
     const { group, date } = delTarget
     const list = date ? group.records.filter((r) => r.publishDate === date) : group.records
     const ids = [...new Set(list.map((r) => r.id))]
     ids.forEach((id) => deletePublishRecord(id))
-    if (date) {
-      show(ids.length > 1 ? `已删除 ${date} 的 ${ids.length} 条发布记录` : `已删除 ${date} 的发布记录`, 'success')
-    } else {
-      show(`已删除「${group.name}${group.account ? ` · ${group.account}` : ''}」共 ${ids.length} 条记录`, 'success')
-    }
+    show(`已删除「${group.name}${group.account ? ` · ${group.account}` : ''}」${date} 的记录`, 'success')
     setDelTarget(null)
     setDateEdit(null)
   }
@@ -243,11 +203,7 @@ export function PcPublishRecords() {
       <div className="pcv-bar">
         <div>
           <div className="pcv-title">视频发布记录</div>
-          {/* 同时给出「本机总条数」和「筛选后条数」：筛出来是 0 时，
-              能一眼分清是「没数据」还是「筛选太窄」（用户反馈过手机有、PC 没有） */}
-          <div className="pcv-sub">
-            {filteredCount} / {records.length} 条记录 · {groups.length} 个「产品 × 账号」分组
-          </div>
+          <div className="pcv-sub">{totalQty} 条已发布 · {activeDays} 天有记录</div>
         </div>
         <div className="pcv-spacer" />
         <input
@@ -257,217 +213,135 @@ export function PcPublishRecords() {
           value={keyword}
           onChange={(e) => setKeyword(e.target.value)}
         />
-        {/* 主操作紧跟搜索框（用户要求「按钮靠左」）：
-            之前用 marginLeft:auto 顶到最右，窗口一窄就被挤出可视区、只剩半截 */}
         <button className="pcv-btn" onClick={() => setPublishDialog({ accounts: account ? [account] : undefined })}>记录发布</button>
       </div>
 
       <div className="pcv-body pcv-body--fill">
-        <div className="pcv-accountbar" style={{ padding: '0 0 10px', borderBottom: 'none', flexWrap: 'wrap' }}>
-          {RANGES.map((r) => (
-            <button key={r.key} className={dateRange === r.key ? 'on' : ''} onClick={() => setDateRange(r.key)}>{r.label}</button>
-          ))}
-          <input
-            type="date"
-            className="pcv-input"
-            style={{ padding: '4px 8px' }}
-            onChange={(e) => setDateRange(e.target.value ? `day:${e.target.value}` : '')}
-          />
-          {/* 「重置」靠左：紧跟日期选择器之后（去掉 spacer，不再顶到行尾） */}
-          <ResetButton active={hasFilter} onClick={resetFilters} />
-        </div>
-
         <div className="pcv-accountbar" style={{ padding: '0 0 10px', borderBottom: 'none' }}>
           <button className={account === '' ? 'on' : ''} onClick={() => setAccount('')}>全部账号</button>
-          {accountOptions.map((a) => (
+          {ACCOUNTS.map((a) => (
             <button key={a} className={account === a ? 'on' : ''} onClick={() => setAccount(a)}>{accountWithPlatform(a, hiddenAccounts)}</button>
           ))}
         </div>
 
-        <div className="pcv-card pcv-card--scroll" style={{ flex: 1, minHeight: 0 }}>
-          <table className="pcv-table">
-            <thead>
-              <tr>
-                {/* 排序入口统一为「点表头」（与样品页、出单页、收支页一致）：
-                    「发布日期」点一下切升/降序，「发布数量」点一下按次数排。
-                    发布日期放第一列（用户要求）：日期是这条记录的主键，展开箭头也跟着它。 */}
-                <th style={{ width: 240 }} className="pcv-th-sort" onClick={() => toggleSort('date')}>
-                  发布日期{sortDirOf('date') ? (sortDirOf('date') === 'asc' ? ' ↑' : ' ↓') : ''}
-                </th>
-                {/* 产品列给固定宽：之前它吃掉所有剩余宽度，长名不多时右边空一大片（用户反馈「太宽了」）。
-                    剩余宽度交给末尾的空白列吸收。 */}
-                <th style={{ width: 340 }}>产品</th>
-                <th style={{ width: 170 }}>账号</th>
-                <th style={{ width: 120 }} className="pcv-th-sort" onClick={() => toggleSort('count')}>
-                  发布数量{sortDirOf('count') ? (sortDirOf('count') === 'asc' ? ' ↑' : ' ↓') : ''}
-                </th>
-                <th style={{ width: 120 }}>操作</th>
-                <th />{/* 吸收剩余宽度，避免被某一列独占 */}
-              </tr>
-            </thead>
-            <tbody>
-              {groups.length === 0 ? (
-                <tr>
-                  {/* 区分两种空：本机根本没有记录（要去同步）vs 被筛选挡掉了 */}
-                  <td colSpan={6} className="pcv-empty">
-                    {records.length === 0
-                      ? '本机还没有发布记录 —— 点右上角「同步」从云端拉取一次'
-                      : '当前筛选下暂无记录，试试把日期切到「全部」'}
-                  </td>
-                </tr>
-              ) : groups.map((g) => {
-                // 单元格里**只显示最新一个日期**；其余日期在「详情」弹窗里列出
-                const dates = g.dates.slice(0, 1)
+        <div className="ordcal-main">
+          <div className="ordcal-cal">
+            <div className="ordcal-nav">
+              <span className="ordcal-ym">{vy} 年 {vm} 月</span>
+              <div className="pcv-spacer" />
+              <button className="ordcal-today" onClick={() => { setViewYM(ymOf(today)); setSelDate(today) }}>今天</button>
+              <button className="ordcal-arrow" title="上月" onClick={() => shiftMonth(-1)}>‹</button>
+              <button className="ordcal-arrow" title="下月" onClick={() => shiftMonth(1)}>›</button>
+            </div>
+
+            <div className="ordcal-weekrow">
+              {WEEK.map((w) => <div key={w} className="ordcal-week">{w}</div>)}
+            </div>
+            <div className="ordcal-grid">
+              {cells.map((d, i) => {
+                if (!d) return <div key={`e${i}`} className="ordcal-cell ordcal-cell--off" />
+                const inMonth = ymOf(d) === viewYM
+                const cur = byDate.get(d)
+                const isSel = d === selDate
+                const isToday = d === today
+                // 按账号分组，账号顺序固定（刘亦菲 → 晚梨 → 富婆 → 奶油 → 发财）
+                const groups = cur ? (() => {
+                  const m = new Map()
+                  cur.items.forEach((it) => {
+                    if (!m.has(it.acc)) m.set(it.acc, [])
+                    m.get(it.acc).push(it)
+                  })
+                  return [...m.entries()].sort((x, y) => {
+                    const ix = ACCOUNTS.indexOf(x[0]), iy = ACCOUNTS.indexOf(y[0])
+                    return (ix < 0 ? 99 : ix) - (iy < 0 ? 99 : iy)
+                  })
+                })() : []
                 return (
-                  <Fragment key={g.key}>
-                  <tr>
-                    {/* 第一列：只有日期胶囊。点它打开「发布详情」弹窗
-                        （× 已去掉，删除统一在弹窗里做） */}
-                    <td>
-                      <span style={{ display: 'inline-flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
-                        {dates.map((d) => (
-                          <button
-                            key={d}
-                            className="pcv-datelink"
-                            title={`查看详情（共 ${g.dates.length} 个日期）`}
-                            onClick={() => setDetailKey(g.key)}
-                          >{d}</button>
-                        ))}
-                      </span>
-                    </td>
-                    <td>
-                      <button
-                        className="pcv-nametext pcv-namelink"
-                        title={`查看「${g.name}」发布日历`}
-                        onClick={() => setCalProduct({ sampleId: g.records[0]?.sampleId, name: g.name })}
-                      >{g.name}</button>
-                    </td>
-                    <td>
-                      {g.account ? (
-                        <span style={{ display: 'inline-flex', alignItems: 'center', gap: 5 }}>
-                          {/* 账号名不标账号主题色 —— 与样品页同样的偏好（用户要求「账号不要标记颜色」） */}
-                          <span style={{ color: '#333a45' }}>{accountWithPlatform(g.account, hiddenAccounts)}</span>
-                        </span>
-                      ) : (
-                        <span style={{ color: '#9aa0a9' }}>—</span>
-                      )}
-                    </td>
-                    {/* 发布数量 = 该「产品 × 账号」下**视频条数总和**（qty 累加），
-                        不是记录条数 —— 一条记录可以记 2 条发布（qty=2）。 */}
-                    {/* 发布数量加色（用户要求）：品牌粉 + 常规字重，
-                        与「日期/产品/账号」的灰黑文字拉开层次，扫一列数字更醒目 */}
-                    <td className="pcv-num" style={{ color: '#b8517f', fontWeight: 400 }}>{g.qty}</td>
-                    {/* 操作列：只管这一行（最新日期那一条）；同组其它日期去「发布详情」里逐条改删 */}
-                    <td>
-                      <span className="pcv-actions">
-                        <button
-                          className="pcv-btn-text"
-                          title={g.dates.length > 1 ? `修改 ${g.dates[0]} 这一条（其余 ${g.dates.length - 1} 个日期点日期进详情改）` : '修改这条记录的日期与数量'}
-                          onClick={() => openDateEdit(g, g.dates[0])}
-                        >修改</button>
-                        <button
-                          className="pcv-btn-text pcv-btn-text--danger"
-                          title={g.dates.length > 1 ? `删除 ${g.dates[0]} 这一条（其余 ${g.dates.length - 1} 个日期点日期进详情删）` : `删除 ${g.dates[0]} 这条记录`}
-                          onClick={() => setDelTarget({ group: g, date: g.dates[0] })}
-                        >删除</button>
-                      </span>
-                    </td>
-                    <td />{/* 吸收列 */}
-                  </tr>
-                  </Fragment>
+                  <div
+                    key={d}
+                    className={`ordcal-cell ${isSel ? 'ordcal-cell--sel' : ''} ${!inMonth ? 'ordcal-cell--off' : ''} ${isToday ? 'ordcal-cell--today' : ''}`}
+                    onClick={() => setSelDate(d)}
+                    onMouseEnter={(e) => showPop(d, e.currentTarget)}
+                    onMouseLeave={hidePopSoon}
+                  >
+                    <span className="ordcal-day">{Number(d.slice(8))}</span>
+                    {groups.map(([acc, list]) => {
+                      const col = ACCOUNT_COLOR[acc] || {}
+                      return (
+                        <div key={acc || '∅'} className="ordcal-group">
+                          <div className="ordcal-group-acc">
+                            <span className="ordcal-dot" style={{ background: col.c || '#c1c7cf' }} />
+                            <span className="ordcal-group-name">{accountLabel(acc, hiddenAccounts) || '—'}</span>
+                            <span className="ordcal-group-sum">×{list.reduce((s, it) => s + it.qty, 0)}</span>
+                          </div>
+                          <div className="ordcal-group-items">
+                            {list.sort((x, y) => y.qty - x.qty).map((it) => (
+                              <div key={`${it.acc}::${it.pname}`} className="ordcal-item" title={`${acc || '未指定'} · ${it.pname} ×${it.qty}`}>
+                                <span className="ordcal-item-name">{it.pname}</span>
+                                <span className="ordcal-item-qty">×{it.qty}</span>
+                              </div>
+                            ))}
+                          </div>
+                        </div>
+                      )
+                    })}
+                  </div>
                 )
               })}
-            </tbody>
-          </table>
+            </div>
+
+            <div className="ordcal-foot">本月：{monthQty} 条 · {monthDays} 天有记录</div>
+          </div>
         </div>
       </div>
 
-      <ConfirmModal
-        open={!!delTarget}
-        onClose={() => setDelTarget(null)}
-        onConfirm={doDeleteDate}
-        title="删除发布记录"
-        message={delTarget ? (delTarget.date
-          ? `确定删除「${delTarget.group.name}${delTarget.group.account ? ` · ${delTarget.group.account}` : ''}」${delTarget.date} 的发布记录吗？此操作不可撤销。`
-          : `确定删除「${delTarget.group.name}${delTarget.group.account ? ` · ${delTarget.group.account}` : ''}」的全部发布记录吗？共 ${delTarget.group.records.length} 条、${delTarget.group.dates.length} 个日期，此操作不可撤销。`) : ''}
-      />
-
-      {/* 发布详情弹窗：点行首三角打开（原来是行内展开，十几个日期会把表格撑得很长） */}
-      {detailKey && (() => {
-        const g = groups.find((x) => x.key === detailKey)
-        if (!g) return null
-        return (
-          <div className="pcv-overlay" onClick={() => setDetailKey('')}>
-            <div className="pcv-dialog" style={{ maxWidth: 620 }} onClick={(e) => e.stopPropagation()}>
-              <div className="pcv-dialog-h">
-                <span>发布详情</span>
-                <span style={{ fontSize: 12, fontWeight: 400, color: '#9aa0a9' }}>共 {g.dates.length} 个日期</span>
-                <div className="pcv-spacer" />
-                <button className="pcv-dialog-x" title="关闭" onClick={() => setDetailKey('')}>×</button>
-              </div>
-
-              <div className="pcv-dialog-b">
-                {/* 三块概览：产品 / 账号 / 发布数量（数量可点进修改） */}
-                <div style={{ display: 'flex', gap: 10, marginBottom: 14 }}>
-                  {[
-                    { label: '产品', value: g.name, color: '#333a45' },
-                    { label: '账号', value: accountWithPlatform(g.account, hiddenAccounts) || '—', color: '#333a45' },
-                  ].map((m) => (
-                    <div key={m.label} style={{ flex: 1, minWidth: 0, background: '#fafbfc', borderRadius: 10, padding: '9px 12px' }}>
-                      <div style={{ fontSize: 11, color: '#8a8f98', marginBottom: 3 }}>{m.label}</div>
-                      <div style={{
-                        fontSize: 15, fontWeight: 600, color: m.color,
-                        whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis',
-                      }} title={String(m.value)}>{m.value}</div>
-                    </div>
-                  ))}
-                  <button
-                    type="button"
-                    onClick={() => {
-                      if (g.dates.length === 1) { setDetailKey(''); openDateEdit(g, g.dates[0]) }
-                      else show('该产品有多个日期，请点下方具体日期修改数量')
-                    }}
-                    title={g.dates.length === 1 ? '点击修改发布数量' : '多日期：请点下方日期修改数量'}
-                    style={{ flex: 1, minWidth: 0, background: '#fafbfc', borderRadius: 10, padding: '9px 12px', textAlign: 'left', border: 'none', cursor: 'pointer' }}
-                  >
-                    <div style={{ fontSize: 11, color: '#8a8f98', marginBottom: 3 }}>发布数量 ✎</div>
-                    <div style={{ fontSize: 15, fontWeight: 600, color: '#b8517f' }}>{g.qty}</div>
-                  </button>
-                </div>
-
-                <div className="pcv-field-label" style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-                  发布日期
-                  <span style={{ fontSize: 11, fontWeight: 400, color: '#9aa0a9' }}>共 {g.dates.length} 个</span>
-                </div>
-                <div className="pcv-detaildates">
-                  {g.dates.map((d) => (
-                    <span key={d} className="pcv-detaildate">
-                      <button
-                        className="pcv-date-plain"
-                        title="点击修改发布日期"
-                        onClick={() => { setDetailKey(''); openDateEdit(g, d) }}
-                      >{d}</button>
-                      <button
-                        className="pcv-x"
-                        title={`删除 ${d} 的发布记录`}
-                        onClick={() => setDelTarget({ group: g, date: d })}
-                      >×</button>
-                    </span>
-                  ))}
-                </div>
-              </div>
-
-              <div className="pcv-dialog-f">
-                <span style={{ fontSize: 11, color: '#9aa0a9' }}>点数量或日期可改，点 × 可删当天记录</span>
-                <div className="pcv-spacer" />
-                <button className="pcv-btn" onClick={() => setDetailKey('')}>关闭</button>
-              </div>
-            </div>
+      {/* 当天明细浮层 */}
+      {hoverPop && byDate.get(hoverPop.date) && createPortal(
+        <div
+          className="ordcal-pop ordcal-pop--fixed"
+          style={{ left: hoverPop.left, top: hoverPop.top, transform: hoverPop.up ? 'translateY(-100%)' : 'none' }}
+          onMouseEnter={cancelHide}
+          onMouseLeave={hidePopSoon}
+          onClick={(e) => e.stopPropagation()}
+        >
+          <div className="ordcal-pop-head">
+            <span className="ordcal-pop-date">
+              {Number(hoverPop.date.slice(5, 7))}月{Number(hoverPop.date.slice(8))}日{' '}
+              {WEEK[new Date(`${hoverPop.date}T00:00:00`).getDay()]}
+            </span>
+            <span className="ordcal-pop-meta">
+              {recordQty8(byDate.get(hoverPop.date))} 条 · {byDate.get(hoverPop.date).recs.length} 笔
+            </span>
           </div>
-        )
-      })()}
+          <div className="ordcal-pop-list">
+            {[...byDate.get(hoverPop.date).items.entries()]
+              .map(([k, it]) => it)
+              .sort((x, y) => {
+                const ix = ACCOUNTS.indexOf(x.acc), iy = ACCOUNTS.indexOf(y.acc)
+                return (ix < 0 ? 99 : ix) - (iy < 0 ? 99 : iy) || y.qty - x.qty
+              })
+              .map((it) => {
+                const col = ACCOUNT_COLOR[it.acc] || {}
+                const g = { name: it.pname, account: it.acc, records: it.recs }
+                return (
+                  <div key={`${it.acc}::${it.pname}`} className="ordcal-pop-item">
+                    <span className="ordcal-dot" style={{ background: col.c || '#c1c7cf' }} />
+                    <span className="ordcal-pop-acc">{accountWithPlatform(it.acc, hiddenAccounts)}</span>
+                    <span className="ordcal-pop-name">{it.pname}</span>
+                    <span className="ordcal-pop-qty">×{it.qty}</span>
+                    <span className="ordcal-pop-act">
+                      <button className="ordcal-mini" title="修改日期 / 数量" onClick={() => openDateEdit(g, hoverPop.date)}>✎</button>
+                      <button className="ordcal-mini ordcal-mini--danger" title="删除这一条" onClick={() => setDelTarget({ group: g, date: hoverPop.date })}>×</button>
+                    </span>
+                  </div>
+                )
+              })}
+          </div>
+        </div>,
+        document.body,
+      )}
 
-      {/* 修改发布日期 / 发布数量：点日期胶囊打开 */}
+      {/* 修改发布记录 */}
       {dateEdit && (
         <div className="pcv-overlay pcv-overlay--top" onClick={() => setDateEdit(null)}>
           <div className="pcv-dialog" style={{ maxWidth: 380 }} onClick={(e) => e.stopPropagation()}>
@@ -479,7 +353,7 @@ export function PcPublishRecords() {
             <div className="pcv-dialog-b">
               <div className="pcv-field-label">产品 / 账号</div>
               <div style={{ fontSize: 14, color: '#333a45', marginBottom: 14 }}>
-                {dateEdit.group.name}{dateEdit.group.account ? ` · ${dateEdit.group.account}` : ''}
+                {dateEdit.group.name}{dateEdit.group.account ? ` · ${accountWithPlatform(dateEdit.group.account, hiddenAccounts)}` : ''}
               </div>
 
               <div style={{ display: 'flex', gap: 10 }}>
@@ -496,7 +370,7 @@ export function PcPublishRecords() {
                   />
                 </div>
                 <div style={{ width: 96 }}>
-                  <div className="pcv-field-label">发布数量</div>
+                  <div className="pcv-field-label">发布条数</div>
                   <input
                     className="pcv-input"
                     style={{ width: '100%' }}
@@ -511,12 +385,7 @@ export function PcPublishRecords() {
               </div>
 
               <div style={{ fontSize: 11, color: '#9aa0a9', marginTop: 8, lineHeight: 1.6 }}>
-                日期改的是这一组里同一天的全部记录；数量记在当天第一条记录上。
-                {dateEdit.group.records.filter((r) => r.publishDate === dateEdit.date).length > 1 && (
-                  <span style={{ color: '#b1702c' }}>
-                    {' '}这一天有 {dateEdit.group.records.filter((r) => r.publishDate === dateEdit.date).length} 条记录，数量只改第一条。
-                  </span>
-                )}
+                同上一天的多条记录会一起改日期；条数记在当天第一条记录上。
               </div>
             </div>
             <div className="pcv-dialog-f">
@@ -532,22 +401,13 @@ export function PcPublishRecords() {
         </div>
       )}
 
-      {/* 每日发布日历：点产品名打开，整个产品跨账号聚合。
-          条目上的 ✎ 进修改弹窗（临时组，只含当天该账号该产品的记录），弹窗里可改日期/数量、可删除 */}
-      {calProduct && (
-        <PublishCalendar
-          name={calProduct.name}
-          records={calRecords}
-          sampleMap={sampleMap}
-          hiddenAccounts={hiddenAccounts}
-          onClose={() => setCalProduct(null)}
-          onEditItem={(date, acc, pname, recs) => {
-            const g = { name: pname, account: acc, records: recs || [] }
-            openDateEdit(g, date)
-          }}
-          onDeleteDate={deleteCalDate}
-        />
-      )}
+      <ConfirmModal
+        open={!!delTarget}
+        onClose={() => setDelTarget(null)}
+        onConfirm={doDelete}
+        title="删除发布记录"
+        message={delTarget ? `确定删除「${delTarget.group.name}${delTarget.group.account ? ` · ${delTarget.group.account}` : ''}」${delTarget.date || ''} 的发布记录吗？此操作不可撤销。` : ''}
+      />
 
       {/* 记录发布：弹窗，不跳页面 */}
       {publishDialog !== undefined && (
@@ -559,4 +419,12 @@ export function PcPublishRecords() {
       )}
     </>
   )
+}
+
+// 当天合计条数：按「账号×产品」条目累加（避免多账号记录被重复计数）
+function recordQty8(cur) {
+  if (!cur) return 0
+  let s = 0
+  cur.items.forEach((it) => { s += it.qty })
+  return s
 }
