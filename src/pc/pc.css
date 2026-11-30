@@ -1323,11 +1323,13 @@ select.pcv-input {
   overflow-y: auto;
 }
 
-/* 高弹窗（记出单 / 记录发布）：给定高度、内容区吃掉剩余空间。
-   原来是「内容撑多高就多高」——选样面板一展开弹窗就突然变高、列表还只能露 7 条；
-   现在固定 min(760px, 88vh)，面板展开只占内容区，弹窗本身不跳动。 */
+/* 高弹窗（记出单 / 记录发布）：高度跟内容走，只给上限。
+   之前写死 min(760px, 88vh)，编辑单笔出单时只剩一条产品，下半屏全是空白
+   （用户反馈「编辑弹窗不要这么高」）；现在 height:auto，选样面板自己限高
+   （.pcv-drop 的 min(520px, 52vh)），展开也不会把弹窗顶出屏幕。 */
 .pcv-dialog--tall {
-  height: min(760px, 88vh);
+  height: auto;
+  max-height: min(760px, 88vh);
 }
 .pcv-dialog--tall .pcv-dialog-h,
 .pcv-dialog--tall .pcv-dialog-f {
