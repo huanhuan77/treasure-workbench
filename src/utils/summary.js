@@ -10,6 +10,13 @@
 import { ACCOUNTS, mapAccount, isVideoAccount } from './accounts'
 import { recordQty } from './helpers'
 
+// 平台口径：抖音 / 视频号（用户要求「按平台分开统计，抖音是抖音、视频号是视频号」）
+export const PLATFORMS = [
+  { key: 'dy', name: '抖音', color: '#2a9d8f' },
+  { key: 'video', name: '视频号', color: '#3b7fc4' },
+]
+
+
 const pad = (n) => String(n).padStart(2, '0')
 export const ymd = (d) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`
 
@@ -213,7 +220,23 @@ export function buildSummary(data, range) {
   const products = [...prodMap.values()]
     .filter((r) => r.publish > 0 || r.orderQty > 0)
     .sort((a, b) => (b.publish + b.orderQty) - (a.publish + a.orderQty))
-    .map((r) => ({ ...r, accounts: [...r.accounts].sort((x, y) => accOrder(x) - accOrder(y)) }))
+    .map((r) => {
+      const accounts = [...r.accounts].sort((x, y) => accOrder(x) - accOrder(y))
+      // 各平台单量 / 发布条数：账号按 isVideoAccount 归到抖音或视频号
+      const perPlatform = PLATFORMS.map((pl) => {
+        const wantVideo = pl.key === 'video'
+        const accs = accounts.filter((a) => isVideoAccount(mapAccount(a)) === wantVideo)
+        return {
+          key: pl.key,
+          name: pl.name,
+          color: pl.color,
+          orderQty: accs.reduce((t, a) => t + (r.accOrder[a] || 0), 0),
+          publish: accs.reduce((t, a) => t + (r.accPublish[a] || 0), 0),
+          accs,
+        }
+      }).filter((p) => p.orderQty > 0 || p.publish > 0)
+      return { ...r, accounts, perPlatform }
+    })
 
   // ── 按天明细（只列有数据的日期，日期升序）──
   const dayMap = new Map()
@@ -270,12 +293,6 @@ export function buildSummary(data, range) {
 // 出单 Top N 产品（用户要求「列出出单前 10 的产品，标上账号，可按账号筛选」）
 //   · account = 'all' → 合计出单件数排序，parts 保留全部账号（用于按颜色分段标注）
 //   · account = 某账号 → 只看这个号，只保留该号那一段，按该号的单量排序
-// 平台口径：抖音 / 视频号（用户要求「按平台分开统计，抖音是抖音、视频号是视频号」）
-export const PLATFORMS = [
-  { key: 'dy', name: '抖音', color: '#2a9d8f' },
-  { key: 'video', name: '视频号', color: '#3b7fc4' },
-]
-
 export function buildTopProductRows(products = [], { limit = 10, account = 'all', groupBy = 'account', platform = 'all' } = {}) {
   const rows = []
   for (const r of (products || [])) {
