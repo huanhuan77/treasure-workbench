@@ -677,6 +677,9 @@
 .pcv-btn-text:hover {
   color: #6b7280;
 }
+/* 文字按钮的删除态：红字 */
+.pcv-btn-text--danger { color: #c25a55; }
+.pcv-btn-text--danger:hover { color: #a8463f; }
 
 /* 行内的小圆删除按钮（发布记录/出单明细里的 ×） */
 .pcv-x {

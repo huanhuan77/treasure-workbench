@@ -221,13 +221,19 @@ export function PcPublishRecords() {
   // 账号筛选固定列全集，没有发布记录的账号也能选
   const accountOptions = ACCOUNTS
 
-  // 按日期删（一条记录挂多账号时按 id 去重）
+  // 删除：date 有值 = 删这一天；date 为空 = 删该组「产品×账号」的全部记录
+  //（一条记录挂多账号时按 id 去重，避免重复删同一条）
   const doDeleteDate = () => {
     if (!delTarget) return
     const { group, date } = delTarget
-    const ids = [...new Set(group.records.filter((r) => r.publishDate === date).map((r) => r.id))]
+    const list = date ? group.records.filter((r) => r.publishDate === date) : group.records
+    const ids = [...new Set(list.map((r) => r.id))]
     ids.forEach((id) => deletePublishRecord(id))
-    show(ids.length > 1 ? `已删除 ${date} 的 ${ids.length} 条发布记录` : `已删除 ${date} 的发布记录`, 'success')
+    if (date) {
+      show(ids.length > 1 ? `已删除 ${date} 的 ${ids.length} 条发布记录` : `已删除 ${date} 的发布记录`, 'success')
+    } else {
+      show(`已删除「${group.name}${group.account ? ` · ${group.account}` : ''}」共 ${ids.length} 条记录`, 'success')
+    }
     setDelTarget(null)
     setDateEdit(null)
   }
@@ -295,6 +301,7 @@ export function PcPublishRecords() {
                 <th style={{ width: 120 }} className="pcv-th-sort" onClick={() => toggleSort('count')}>
                   发布数量{sortDirOf('count') ? (sortDirOf('count') === 'asc' ? ' ↑' : ' ↓') : ''}
                 </th>
+                <th style={{ width: 120 }}>操作</th>
                 <th />{/* 吸收剩余宽度，避免被某一列独占 */}
               </tr>
             </thead>
@@ -302,7 +309,7 @@ export function PcPublishRecords() {
               {groups.length === 0 ? (
                 <tr>
                   {/* 区分两种空：本机根本没有记录（要去同步）vs 被筛选挡掉了 */}
-                  <td colSpan={5} className="pcv-empty">
+                  <td colSpan={6} className="pcv-empty">
                     {records.length === 0
                       ? '本机还没有发布记录 —— 点右上角「同步」从云端拉取一次'
                       : '当前筛选下暂无记录，试试把日期切到「全部」'}
@@ -350,6 +357,21 @@ export function PcPublishRecords() {
                     {/* 发布数量加色（用户要求）：品牌粉 + 常规字重，
                         与「日期/产品/账号」的灰黑文字拉开层次，扫一列数字更醒目 */}
                     <td className="pcv-num" style={{ color: '#b8517f', fontWeight: 400 }}>{g.qty}</td>
+                    {/* 操作列：只管这一行（最新日期那一条）；同组其它日期去「发布详情」里逐条改删 */}
+                    <td>
+                      <span className="pcv-actions">
+                        <button
+                          className="pcv-btn-text"
+                          title={g.dates.length > 1 ? `修改 ${g.dates[0]} 这一条（其余 ${g.dates.length - 1} 个日期点日期进详情改）` : '修改这条记录的日期与数量'}
+                          onClick={() => openDateEdit(g, g.dates[0])}
+                        >修改</button>
+                        <button
+                          className="pcv-btn-text pcv-btn-text--danger"
+                          title={g.dates.length > 1 ? `删除 ${g.dates[0]} 这一条（其余 ${g.dates.length - 1} 个日期点日期进详情删）` : `删除 ${g.dates[0]} 这条记录`}
+                          onClick={() => setDelTarget({ group: g, date: g.dates[0] })}
+                        >删除</button>
+                      </span>
+                    </td>
                     <td />{/* 吸收列 */}
                   </tr>
                   </Fragment>
@@ -365,7 +387,9 @@ export function PcPublishRecords() {
         onClose={() => setDelTarget(null)}
         onConfirm={doDeleteDate}
         title="删除发布记录"
-        message={delTarget ? `确定删除 ${delTarget.date} 的发布记录吗？此操作不可撤销。` : ''}
+        message={delTarget ? (delTarget.date
+          ? `确定删除「${delTarget.group.name}${delTarget.group.account ? ` · ${delTarget.group.account}` : ''}」${delTarget.date} 的发布记录吗？此操作不可撤销。`
+          : `确定删除「${delTarget.group.name}${delTarget.group.account ? ` · ${delTarget.group.account}` : ''}」的全部发布记录吗？共 ${delTarget.group.records.length} 条、${delTarget.group.dates.length} 个日期，此操作不可撤销。`) : ''}
       />
 
       {/* 发布详情弹窗：点行首三角打开（原来是行内展开，十几个日期会把表格撑得很长） */}
