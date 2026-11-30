@@ -14,9 +14,6 @@ const fmtDate = (d) => {
   return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`
 }
 const todayStr = () => fmtDate(new Date())
-// 发布计划默认日期 = **明天**（用户要求）：今天发的东西通常是当天就录完了，
-// 计划多数是「明天要发什么」，默认明天能省一次选择
-const tomorrowStr = () => fmtDate(new Date(Date.now() + 864e5))
 
 // 弹窗交互照「记录发布」弹窗（用户要求「改成图一这种」）：
 //   切账号分别填 → 每个账号下可加多条「产品 + 数量」（加减步进器）→ 一次保存写成多条计划。
@@ -37,7 +34,7 @@ export function PublishPlanCard() {
   const { show } = useToast()
   const [editing, setEditing] = useState(null)   // null=关闭 / 'new' / 条目对象
   const [account, setAccount] = useState(PLAN_ACCOUNTS[0] || '')
-  const [planDate, setPlanDate] = useState(tomorrowStr())
+  const [planDate, setPlanDate] = useState(todayStr())
   const [byAcc, setByAcc] = useState(emptyByAcc)  // 新增态：{ 账号: [{ name, qty }] }
   const [editEntry, setEditEntry] = useState(newEntry())  // 编辑态：只有这一行
   const [pickIdx, setPickIdx] = useState(-1)     // 正在为第几行选产品；-1 = 面板收起
@@ -248,7 +245,7 @@ export function PublishPlanCard() {
     setLockProduct(!!(prefill && prefill.name))
     setByAcc(base)
     setAccount(acc)
-    setPlanDate(tomorrowStr())
+    setPlanDate(todayStr())
     setEditEntry(newEntry())
     resetPicker()
     setEditing('new')
@@ -264,7 +261,7 @@ export function PublishPlanCard() {
   const openEdit = (p) => {
     setLockProduct(false)
     setAccount(p.account || PLAN_ACCOUNTS[0] || '')
-    setPlanDate(p.planDate || tomorrowStr())
+    setPlanDate(p.planDate || todayStr())
     setEditEntry({ name: p.name || '', qty: String(p.qty || 1), sampleId: p.sampleId || '' })
     resetPicker()
     setEditing(p)
