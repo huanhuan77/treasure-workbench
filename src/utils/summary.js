@@ -7,7 +7,7 @@
 //   · 收支：取「收支」的 date 落在区间内，收入/支出按 type 分，净额 = 收入 − 支出（待收的也计入收入）
 //   · 样品：新增按 createdAt 落在区间内；逾期 = 截止日已过且未发布/未放弃（按当前状态算）
 //   · 待办：完成数 = done 且 updatedAt 落在区间内
-import { ACCOUNTS } from './accounts'
+import { ACCOUNTS, isVideoAccount } from './accounts'
 import { recordQty } from './helpers'
 
 const pad = (n) => String(n).padStart(2, '0')
@@ -250,7 +250,13 @@ export function buildSummary(data, range) {
 // 出单 Top N 产品（用户要求「列出出单前 10 的产品，标上账号，可按账号筛选」）
 //   · account = 'all' → 合计出单件数排序，parts 保留全部账号（用于按颜色分段标注）
 //   · account = 某账号 → 只看这个号，只保留该号那一段，按该号的单量排序
-export function buildTopProductRows(products = [], { limit = 10, account = 'all' } = {}) {
+// 平台口径：抖音 / 视频号（用户要求「按平台分开统计，抖音是抖音、视频号是视频号」）
+export const PLATFORMS = [
+  { key: 'dy', name: '抖音', color: '#2a9d8f' },
+  { key: 'video', name: '视频号', color: '#3b7fc4' },
+]
+
+export function buildTopProductRows(products = [], { limit = 10, account = 'all', groupBy = 'account', platform = 'all' } = {}) {
   const rows = []
   for (const r of (products || [])) {
     const accOrder = r.accOrder || {}
@@ -259,11 +265,18 @@ export function buildTopProductRows(products = [], { limit = 10, account = 'all'
       .filter((p) => p.qty > 0)
       .sort((x, y) => y.qty - x.qty)
     if (!parts.length) continue
-    let total = parts.reduce((s, p) => s + p.qty, 0)
-    if (account !== 'all') {
+    if (groupBy === 'platform') {
+      // 把账号归到两个平台，颜色只区分平台
+      const sums = { dy: 0, video: 0 }
+      for (const p of parts) sums[isVideoAccount(p.account) ? 'video' : 'dy'] += p.qty
+      parts = PLATFORMS
+        .map((pl) => ({ account: pl.key, name: pl.name, color: pl.color, qty: sums[pl.key] }))
+        .filter((p) => p.qty > 0)
+      if (platform !== 'all') parts = parts.filter((p) => p.account === platform)
+    } else if (account !== 'all') {
       parts = parts.filter((p) => p.account === account)
-      total = parts.reduce((s, p) => s + p.qty, 0)
     }
+    const total = parts.reduce((s, p) => s + p.qty, 0)
     if (!parts.length || total <= 0) continue
     rows.push({ name: r.name, total, parts })
   }

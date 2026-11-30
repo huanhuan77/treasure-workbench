@@ -159,6 +159,16 @@ export function makeTopProductOption(rows = [], { maskFn = (x) => x, rotate = 0,
   }
   const totalOf = new Map(rows.map((r) => [r.name, r.total]))
   const accList = [...new Set(rows.flatMap((r) => r.parts.filter((p) => p.qty > 0).map((p) => p.account)))]
+  // 每个分段的显示名与颜色：部件自带 name/color（平台维度）时优先用它，否则按账号兜底
+  const metaOf = (k) => {
+    for (const r of rows) {
+      const hit = r.parts.find((p) => p.account === k && (p.name || p.color))
+      if (hit) return { name: hit.name || null, color: hit.color || null }
+    }
+    return { name: null, color: null }
+  }
+  const nameOf = (k) => metaOf(k).name || maskFn(k)
+  const colorOf = (k) => metaOf(k).color || (ACCOUNT_COLOR[k] || {}).c || '#8a8f98'
   // 横向条形（手机端用）：每个产品一行，条内按账号分段，左边产品名+合计，条形右侧标合计
   if (layout === 'horizontal') {
     const ordered = [...rows].reverse() // y 轴自下而上，第一行在最上面
@@ -202,11 +212,11 @@ export function makeTopProductOption(rows = [], { maskFn = (x) => x, rotate = 0,
         },
       },
       series: accList.map((a) => ({
-        name: maskFn(a),
+        name: nameOf(a),
         type: 'bar',
         stack: 'qty',
         barMaxWidth: 16,
-        itemStyle: { color: (ACCOUNT_COLOR[a] || {}).c || '#8a8f98' },
+        itemStyle: { color: colorOf(a) },
         label: { show: true, position: 'inside', fontSize: 10, color: '#fff' },
         data: ordered.map((r) => {
           const hit = r.parts.find((p) => p.account === a)
@@ -264,14 +274,14 @@ export function makeTopProductOption(rows = [], { maskFn = (x) => x, rotate = 0,
     },
     // 分组柱（每个产品下，各账号并排一根柱，柱顶标数值）——用户要求「改成这种」
     series: accList.map((a) => ({
-      name: maskFn(a),
+      name: nameOf(a),
       type: 'bar',
       barMaxWidth: 24,
       barGap: '18%',
-      itemStyle: { color: (ACCOUNT_COLOR[a] || {}).c || '#8a8f98', borderRadius: [3, 3, 0, 0] },
+      itemStyle: { color: colorOf(a), borderRadius: [3, 3, 0, 0] },
       label: {
         show: true, position: 'top', fontSize: 10,
-        color: (ACCOUNT_COLOR[a] || {}).c || '#6b7280',
+        color: colorOf(a),
         formatter: (p) => (Number(p.value) > 0 ? p.value : ''),
       },
       data: rows.map((r) => {

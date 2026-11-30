@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react'
 import { useStore } from '../../store'
 import { ACCOUNTS, ACCOUNT_COLOR, accountWithPlatform } from '../../utils/accounts'
-import { PERIODS, periodRange, buildSummary, buildMonthlyTrend, buildCategoryShare, buildTopProductRows, daysBetween } from '../../utils/summary'
+import { PERIODS, periodRange, buildSummary, buildMonthlyTrend, buildCategoryShare, buildTopProductRows, daysBetween, PLATFORMS } from '../../utils/summary'
 import { makeMonthlyOption, makePieOption, makeAccountOption, makeAccountOrderOption } from '../../utils/chartOptions'
 import { EChart } from '../../components/EChart'
 import { TopProductBars } from '../../components/TopProductBars'
@@ -101,10 +101,11 @@ export function PcSummary() {
     return list
   }, [sum.products, prodSort, prodQ, prodAcc])
   const prodFiltering = !!prodQ.trim() || prodAcc !== 'all'
-  // 出单 Top 10 产品：横向柱状图，按账号分段；跟随同一个账号筛选
+  // 出单 Top 10 产品：按平台分段（抖音 / 视频号），与账号筛选解耦
+  const [topPlatform, setTopPlatform] = useState('all')
   const topRows = useMemo(
-    () => buildTopProductRows(sum.products || [], { limit: 10, account: prodAcc }),
-    [sum.products, prodAcc],
+    () => buildTopProductRows(sum.products || [], { limit: 10, groupBy: 'platform', platform: topPlatform }),
+    [sum.products, topPlatform],
   )
   const topMax = topRows.length ? topRows[0].total : 1
   const sortMark = (key) => (prodSort.key === key ? (prodSort.dir === 'desc' ? ' ↓' : ' ↑') : '')
@@ -261,32 +262,31 @@ export function PcSummary() {
           <div className="pcv-card-h">
             <span style={{ fontWeight: 600 }}>出单 Top 10 产品</span>
             <span style={{ fontSize: 12, fontWeight: 400, color: '#94a3b8', marginLeft: 8 }}>
-              按出单件数 · {range.label}{prodAcc !== 'all' ? ` · 只看 ${mask(prodAcc)}` : ''}
+              按出单件数 · {range.label} · 分平台统计
             </span>
             <div className="pcv-spacer" />
             <div style={{ display: 'inline-flex', flexWrap: 'wrap', gap: 6, alignItems: 'center' }}>
               <button
-                className={prodAcc === 'all' ? 'pcv-btn' : 'pcv-btn pcv-btn-ghost'}
+                className={topPlatform === 'all' ? 'pcv-btn' : 'pcv-btn pcv-btn-ghost'}
                 style={{ height: 26 }}
-                onClick={() => setProdAcc('all')}
-              >全部账号</button>
-              {prodAccOptions.map((a) => {
-                const col = ACCOUNT_COLOR[a] || {}
-                const on = prodAcc === a
+                onClick={() => setTopPlatform('all')}
+              >全部平台</button>
+              {PLATFORMS.map((pl) => {
+                const on = topPlatform === pl.key
                 return (
                   <button
-                    key={a}
-                    onClick={() => setProdAcc(on ? 'all' : a)}
+                    key={pl.key}
+                    onClick={() => setTopPlatform(on ? 'all' : pl.key)}
                     style={{
                       height: 26, padding: '0 10px', borderRadius: 999, cursor: 'pointer', fontSize: 12,
                       display: 'inline-flex', alignItems: 'center', gap: 5,
-                      background: on ? (col.bg || 'rgba(0,0,0,0.06)') : '#fff',
-                      border: on ? `1px solid ${col.c || '#c1c7cf'}` : '1px solid #e5e7eb',
+                      background: on ? `${pl.color}1f` : '#fff',
+                      border: on ? `1px solid ${pl.color}` : '1px solid #e5e7eb',
                       color: on ? '#333a45' : '#6b7280', fontWeight: on ? 600 : 400,
                     }}
                   >
-                    <span aria-hidden="true" style={{ width: 6, height: 6, borderRadius: '50%', background: col.c || '#c1c7cf' }} />
-                    {mask(a)}
+                    <span aria-hidden="true" style={{ width: 6, height: 6, borderRadius: '50%', background: pl.color }} />
+                    {pl.name}
                   </button>
                 )
               })}
