@@ -3,6 +3,7 @@ import { useSearchParams } from 'react-router-dom'
 import { useStore } from '../../store'
 import { useToast } from '../../components/Toast'
 import { OrderDialog } from '../components/OrderDialog'
+import { OrdersListView } from '../components/OrdersListView'
 import { todayStr, addDays } from '../../utils/helpers'
 import {
   ACCOUNTS, ACCOUNT_COLOR, accountWithPlatform, accountLabel,
@@ -26,6 +27,8 @@ export function PcOrders() {
   const [modalOpen, setModalOpen] = useState(false)
   const [orderOpen, setOrderOpen] = useState(false)
   const [editing, setEditing] = useState(null)
+  // 视图模式：日历（默认）/ 列表（按产品×账号看合计，带时间区间）
+  const [view, setView] = useState('cal')
   const [prefill, setPrefill] = useState(null)
 
   // 从总览指标卡「新增」跳过来（/pc/orders?add=1）时直接打开记出单弹窗，随后清掉参数
@@ -116,7 +119,24 @@ export function PcOrders() {
     <>
       <div className="pcv-bar">
         <div>
-          <div className="pcv-title">出单记录</div>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+            <div className="pcv-title">出单记录</div>
+            <div style={{ display: 'inline-flex', background: '#f1f3f6', borderRadius: 999, padding: 2 }}>
+              {[{ k: 'cal', t: '日历' }, { k: 'list', t: '列表' }].map((m) => (
+                <button
+                  key={m.k}
+                  onClick={() => setView(m.k)}
+                  style={{
+                    height: 24, padding: '0 12px', borderRadius: 999, border: 'none', cursor: 'pointer', fontSize: 12,
+                    background: view === m.k ? '#fff' : 'transparent',
+                    color: view === m.k ? '#b8517f' : '#6b7280',
+                    fontWeight: view === m.k ? 600 : 400,
+                    boxShadow: view === m.k ? '0 1px 3px rgba(0,0,0,0.08)' : 'none',
+                  }}
+                >{m.t}</button>
+              ))}
+            </div>
+          </div>
           <div className="pcv-sub">{filtered.length} 笔 · 共 {totalQty} 件</div>
         </div>
         <div className="pcv-spacer" />
@@ -141,14 +161,19 @@ export function PcOrders() {
           ))}
         </div>
 
-        {/* 顶部统计卡 */}
+        {/* 顶部统计卡（列表模式有自己的时间区间合计，避免两套数字打架） */}
+        {view !== 'list' && (
         <div className="ordcal-stats">
           <div className="ordcal-stat"><span className="ordcal-stat-label">总出单</span><div className="ordcal-stat-main"><b>{totalQty}</b><span className="ordcal-stat-sub">{totalCount} 笔</span></div></div>
           <div className="ordcal-stat"><span className="ordcal-stat-label">抖音</span><div className="ordcal-stat-main"><b>{dyQty}</b><span className="ordcal-stat-sub">件</span></div></div>
           <div className="ordcal-stat"><span className="ordcal-stat-label">视频号</span><div className="ordcal-stat-main"><b>{videoQty}</b><span className="ordcal-stat-sub">件</span></div></div>
           <div className="ordcal-stat"><span className="ordcal-stat-label">本月</span><div className="ordcal-stat-main"><b>{monthQty}</b><span className="ordcal-stat-sub">{monthDays} 天有出单</span></div></div>
         </div>
+        )}
 
+        {view === 'list' ? (
+          <OrdersListView account={accountFilter} keyword={productFilter} />
+        ) : (
         <div className="ordcal-main">
           {/* 月历 */}
           <div className="ordcal-cal">
@@ -228,6 +253,7 @@ export function PcOrders() {
             <div className="ordcal-foot">本月：{monthQty} 单 · {monthDays} 天有出单</div>
           </div>
         </div>
+        )}
       </div>
 
       {/* 编辑单笔出单 */}
