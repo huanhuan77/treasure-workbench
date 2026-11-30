@@ -6,6 +6,7 @@ import { ConfirmModal } from '../../components/Modal'
 import { ACCOUNTS, ACCOUNT_COLOR, getAccounts, accountWithPlatform, accountLabel, mapAccount } from '../../utils/accounts'
 import { recordQty, todayStr } from '../../utils/helpers'
 import { PublishDialog } from '../components/PublishDialog'
+import { PublishListView } from '../components/PublishListView'
 
 const WEEK = ['周日', '周一', '周二', '周三', '周四', '周五', '周六']
 const pad = (n) => String(n).padStart(2, '0')
@@ -21,6 +22,8 @@ export function PcPublishRecords() {
 
   const [account, setAccount] = useState('')
   const [keyword, setKeyword] = useState('')
+  // 视图模式：日历（默认，按天看）/ 列表（按产品×账号看合计，带时间区间）
+  const [view, setView] = useState('cal')
   // 记录发布弹窗：undefined=关闭、对象=打开（可带预填）
   const [publishDialog, setPublishDialog] = useState(undefined)
 
@@ -183,7 +186,24 @@ export function PcPublishRecords() {
     <>
       <div className="pcv-bar">
         <div>
-          <div className="pcv-title">视频发布记录</div>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+            <div className="pcv-title">视频发布记录</div>
+            <div style={{ display: 'inline-flex', background: '#f1f3f6', borderRadius: 999, padding: 2 }}>
+              {[{ k: 'cal', t: '日历' }, { k: 'list', t: '列表' }].map((m) => (
+                <button
+                  key={m.k}
+                  onClick={() => setView(m.k)}
+                  style={{
+                    height: 24, padding: '0 12px', borderRadius: 999, border: 'none', cursor: 'pointer', fontSize: 12,
+                    background: view === m.k ? '#fff' : 'transparent',
+                    color: view === m.k ? '#b8517f' : '#6b7280',
+                    fontWeight: view === m.k ? 600 : 400,
+                    boxShadow: view === m.k ? '0 1px 3px rgba(0,0,0,0.08)' : 'none',
+                  }}
+                >{m.t}</button>
+              ))}
+            </div>
+          </div>
           <div className="pcv-sub">
             {keyword.trim() ? (
               <>
@@ -230,6 +250,9 @@ export function PcPublishRecords() {
           ))}
         </div>
 
+        {view === 'list' ? (
+          <PublishListView keyword={keyword} account={account} />
+        ) : (
         <div className="ordcal-main">
           <div className="ordcal-cal">
             <div className="ordcal-nav">
@@ -302,6 +325,7 @@ export function PcPublishRecords() {
             <div className="ordcal-foot">本月：{monthQty} 条 · {monthDays} 天有记录</div>
           </div>
         </div>
+        )}
       </div>
 
       {/* 修改发布记录 */}
