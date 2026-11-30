@@ -3,7 +3,7 @@ import { useSearchParams } from 'react-router-dom'
 import { useStore } from '../../store'
 import { useToast } from '../../components/Toast'
 import { OrderDialog } from '../components/OrderDialog'
-import { todayStr } from '../../utils/helpers'
+import { todayStr, addDays } from '../../utils/helpers'
 import {
   ACCOUNTS, ACCOUNT_COLOR, accountWithPlatform, accountLabel,
   mapAccount, isVideoAccount,
@@ -70,9 +70,10 @@ export function PcOrders() {
   const dyQty = filtered.filter((o) => !isVideoAccount(o.account)).reduce((s, o) => s + qtyOf(o), 0)
   const videoQty = filtered.filter((o) => isVideoAccount(o.account)).reduce((s, o) => s + qtyOf(o), 0)
 
-  const latest = dates[dates.length - 1] || todayStr()
-  const [viewYM, setViewYM] = useState(ymOf(latest))
-  const [selDate, setSelDate] = useState(latest)
+  // 默认落在「昨天」：出单基本都是事后补记，跟最新记录所在月容易错位
+  const yesterday = addDays(todayStr(), -1)
+  const [viewYM, setViewYM] = useState(ymOf(yesterday))
+  const [selDate, setSelDate] = useState(yesterday)
 
   const [vy, vm] = viewYM.split('-').map(Number)
   const firstWeek = new Date(vy, vm - 1, 1).getDay()
@@ -133,7 +134,7 @@ export function PcOrders() {
           title="按产品名搜索（包含匹配）"
         />
         {productFilter && <button className="pcv-btn-text" onClick={() => setProductFilter('')} title="清空搜索">×</button>}
-        <button className="pcv-btn" onClick={() => { setPrefill(accountFilter ? { account: accountFilter, date: selDate } : { date: selDate }); setOrderOpen(true) }}>记出单</button>
+        <button className="pcv-btn" onClick={() => { setPrefill(accountFilter ? { account: accountFilter } : {}); setOrderOpen(true) }}>记出单</button>
       </div>
 
       <div className="pcv-body pcv-body--fill">
