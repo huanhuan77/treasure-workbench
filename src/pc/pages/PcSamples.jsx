@@ -58,7 +58,7 @@ export function PcSamples() {
   // 是否出单筛选：all=全部 / yes=已出单 / no=未出单（口径同「是否出单」列，以出单记录表为准）
   const [orderFilter, setOrderFilter] = useState('all')
   const [hideAccount, setHideAccount] = useState(() => isAccountsHidden())
-  const [sortKey, setSortKey] = useState('custom')
+  const [sortKey, setSortKey] = useState('receiveDate')   // 默认按收货日期（新的在前）
   const [sortDir, setSortDir] = useState('desc')
   // 样品新增/编辑走弹窗：undefined=关闭、null=新增、对象=编辑
   const [sampleDialog, setSampleDialog] = useState(undefined)

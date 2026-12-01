@@ -63,7 +63,7 @@ export function SamplesPage() {
   // 已出单/未出单子筛选（仅在已发布tab下显示）
   const [orderFilter, setOrderFilter] = useState('all') // all | has | none
   // 排序：默认＝自定义顺序（可拖动）；也可按收货日期/截止日期排序
-  const [sortKey, setSortKey] = useState('custom')
+  const [sortKey, setSortKey] = useState('receiveDate')   // 默认按收货日期（新的在前）
   const [sortDir, setSortDir] = useState('desc')
   const handleSortClick = (key) => {
     if (key === 'custom') { setSortKey('custom'); setSortDir('desc'); return }
