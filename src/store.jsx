@@ -2,7 +2,8 @@ import { createContext, useContext, useEffect, useState, useCallback, useRef } f
 import { DEFAULT_SENSITIVE_WORDS, generateTopics } from './utils/copyGenerator'
 import { todayStr, addDays, recordQty } from './utils/helpers'
 import { isHotAccount, sampleDays, accountDue } from './utils/publish'
-import { recordDelete, clearDelete, setWordTime, syncAll } from './utils/sync'
+import { recordDelete, clearDelete, setWordTime, syncAll, GIST_ID_KEY, LAST_SYNC_KEY } from './utils/sync'
+import { getStoredToken } from './utils/cloudBackup'
 import { dedupeCopies, dedupeProducts } from './utils/dedupe'
 import { ACCOUNT_MAP, mapAccount, isLegacyAccount } from './utils/accounts'
 import {
@@ -5157,6 +5158,66 @@ export function StoreProvider({ children }) {
   const setHiddenAccounts = useCallback((list) => {
     setData((d) => ({ ...d, hiddenAccounts: Array.isArray(list) ? [...list] : [] }))
   }, [])
+
+  // ── 自动云同步（用户反馈：手机端点开出单记录只有到 11/26 的旧数据，要手动点同步才更新）
+  // 原因：以前只有「删除记录」才会自动同步，新记的出单/发布一直留在本机，从不上云 → 另一台设备永远拉不到。
+  // 现在两端都自动：
+  //   1) 进页面静默拉一次（read-merge-write 按 id 取并集，不覆盖任何一端）；
+  //   2) 本地数据改动后防抖 12 秒自动推一次。
+  const autoSyncBusyRef = useRef(false)
+  const autoSyncMuteRef = useRef(false)      // applySyncResult 引起的 data 变化，不要再推回去
+  const autoSyncPulledRef = useRef(false)
+  const autoSyncFirstRef = useRef(true)
+  const autoSyncTimerRef = useRef(null)
+
+  useEffect(() => {
+    if (autoSyncPulledRef.current) return
+    autoSyncPulledRef.current = true
+    const token = getStoredToken()
+    if (!token) return
+    let last = 0
+    try { last = new Date(localStorage.getItem(LAST_SYNC_KEY) || 0).getTime() || 0 } catch (e) {}
+    if (Date.now() - last < 60e3) return   // 一分钟内刚同步过就不重复拉
+    const timer = setTimeout(async () => {
+      if (autoSyncBusyRef.current) return
+      autoSyncBusyRef.current = true
+      try {
+        const result = await syncAll(token, localStorage.getItem(GIST_ID_KEY))
+        if (result.gistId) localStorage.setItem(GIST_ID_KEY, result.gistId)
+        const merged = result.merged && result.merged['blogger_workbench_data_v1']
+        if (merged) {
+          autoSyncMuteRef.current = true
+          applySyncResult(merged)
+        }
+      } catch (e) {
+        console.warn('[autoSync] 拉取失败（不影响本地使用）:', e.message)
+      } finally {
+        autoSyncBusyRef.current = false
+      }
+    }, 1200)
+    return () => clearTimeout(timer)
+  }, [applySyncResult])
+
+  useEffect(() => {
+    if (autoSyncFirstRef.current) { autoSyncFirstRef.current = false; return }
+    if (autoSyncMuteRef.current) { autoSyncMuteRef.current = false; return }
+    const token = getStoredToken()
+    if (!token) return
+    clearTimeout(autoSyncTimerRef.current)
+    autoSyncTimerRef.current = setTimeout(async () => {
+      if (autoSyncBusyRef.current) return
+      autoSyncBusyRef.current = true
+      try {
+        const result = await syncAll(token, localStorage.getItem(GIST_ID_KEY))
+        if (result.gistId) localStorage.setItem(GIST_ID_KEY, result.gistId)
+      } catch (e) {
+        console.warn('[autoSync] 上传失败（稍后手动同步即可）:', e.message)
+      } finally {
+        autoSyncBusyRef.current = false
+      }
+    }, 12000)
+    return () => clearTimeout(autoSyncTimerRef.current)
+  }, [data])
 
   const value = {
     ...data,
