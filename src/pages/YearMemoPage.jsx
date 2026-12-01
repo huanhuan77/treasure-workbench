@@ -235,14 +235,15 @@ export default function YearMemoPage() {
               >{syncBusy ? '同步中…' : '☁ 同步'}</button>
               <span style={{ fontSize: 11.5, opacity: 0.78 }}>{lastSyncText}</span>
             </div>
+            {/* 标题跟同步状态、年份按钮同一行，省掉一行高度 */}
+            <div style={{ fontSize: 22, fontWeight: 800, letterSpacing: 1, marginLeft: 6, whiteSpace: 'nowrap' }}>
+              {year} 年 · 年度备忘录
+            </div>
             <div style={{ marginLeft: 'auto', display: 'flex', alignItems: 'center', gap: 8 }}>
               <button onClick={() => setYear((y) => y - 1)} style={topBtn}>‹ {year - 1}</button>
               <button onClick={() => setYear((y) => y + 1)} style={topBtn}>{year + 1} ›</button>
               <button onClick={jumpToday} style={{ ...topBtn, background: '#dcefd0' }}>回到今天</button>
             </div>
-          </div>
-          <div style={{ display: 'flex', flexDirection: 'column', gap: 3, marginLeft: 12 }}>
-            <div style={{ fontSize: 22, fontWeight: 800, letterSpacing: 1 }}>{year} 年 · 年度备忘录</div>
           </div>
         </div>
         <div style={{ width: '90%', margin: '10px auto 0', display: 'flex', gap: 6, flexWrap: 'wrap', alignItems: 'center' }}>
