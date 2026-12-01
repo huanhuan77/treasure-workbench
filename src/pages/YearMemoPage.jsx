@@ -220,7 +220,7 @@ export default function YearMemoPage() {
     <div style={{ minHeight: '100vh', background: G.bg, color: G.text }}>
       {/* 顶栏 */}
       <div className="ym-head" style={{ background: G.head, color: '#fff', padding: '14px 20px' }}>
-        <div style={{ maxWidth: 1240, margin: '0 auto', display: 'flex', flexDirection: 'column', gap: 10 }}>
+        <div style={{ width: '90%', margin: '0 auto', display: 'flex', flexDirection: 'column', gap: 10 }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: 14, flexWrap: 'wrap' }}>
             <div className="ym-sync-slot">
               <button
@@ -245,7 +245,7 @@ export default function YearMemoPage() {
             <div style={{ fontSize: 22, fontWeight: 800, letterSpacing: 1 }}>{year} 年 · 年度备忘录</div>
           </div>
         </div>
-        <div style={{ maxWidth: 1240, margin: '10px auto 0', display: 'flex', gap: 6, flexWrap: 'wrap', alignItems: 'center' }}>
+        <div style={{ width: '90%', margin: '10px auto 0', display: 'flex', gap: 6, flexWrap: 'wrap', alignItems: 'center' }}>
           {MONTH_LABEL.map((label, i) => {
             const on = i === month
             return (
@@ -268,7 +268,7 @@ export default function YearMemoPage() {
       </div>
 
       {/* 一次只显示一个月 */}
-      <div style={{ maxWidth: 1240, margin: '0 auto', padding: '18px 20px 50px' }}>
+      <div style={{ width: '90%', margin: '0 auto', padding: '18px 0 50px' }}>
         <div className="ym-card" style={{ background: '#fff', borderRadius: 14, overflow: 'hidden', boxShadow: '0 2px 10px rgba(47,93,52,0.07)' }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '12px 16px', borderBottom: `1px solid ${G.line}` }}>
             <span style={{ fontSize: 18, fontWeight: 800, color: G.head }}>{year} 年 {month + 1} 月</span>
