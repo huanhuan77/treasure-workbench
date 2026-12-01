@@ -10,6 +10,8 @@ import {
   runOcr,
   INVEST_TYPE_STYLE as TYPE_STYLE,
   investUid as uid,
+  invSortDay,
+  fmtDay,
 } from '../../pages/InvestmentPage'
 import { ResetButton } from '../components/ResetButton'
 
@@ -67,7 +69,7 @@ export function PcInvestment() {
       map.get(key).push(inv)
     }
     return [...map.entries()].map(([code, items]) => {
-      const sorted = [...items].sort((a, b) => String(b.sellDate || '').localeCompare(String(a.sellDate || '')))
+      const sorted = [...items].sort((a, b) => invSortDay(b).localeCompare(invSortDay(a)))
       const latest = sorted[0] || {}
       const buyShares = items.filter((i) => (i.type || 'buy') === 'buy').reduce((s, i) => s + (Number(i.shares) || 0), 0)
       const sellShares = items.filter((i) => i.type === 'sell').reduce((s, i) => s + (Number(i.shares) || 0), 0)
@@ -87,7 +89,7 @@ export function PcInvestment() {
         sellAmount,
         change: latest.change,
       }
-    }).sort((a, b) => String(b.latest.sellDate || '').localeCompare(String(a.latest.sellDate || '')))
+    }).sort((a, b) => invSortDay(b.latest).localeCompare(invSortDay(a.latest)))
   }, [investments])
 
   const stockCount = investments.filter((i) => getAssetType(i) === 'stock').length
@@ -402,7 +404,7 @@ export function PcInvestment() {
                       <td style={{ fontVariantNumeric: 'tabular-nums' }}>
                         <span className="pcv-chip" style={pctStyle(g.change)}>{pctText(g.change)}</span>
                       </td>
-                      <td style={{ color: '#333a45', fontVariantNumeric: 'tabular-nums', whiteSpace: 'nowrap' }}>{g.latest.sellDate || '—'}</td>
+                      <td style={{ color: '#333a45', fontVariantNumeric: 'tabular-nums', whiteSpace: 'nowrap' }}>{g.latest.sellDate || (g.latest.updatedAt ? `录入 ${fmtDay(g.latest.updatedAt)}` : '—')}</td>
                       <td onClick={(e) => e.stopPropagation()} style={{ whiteSpace: 'nowrap' }}>
                         {/* 打开的是**空白表单**（只认代码/名称），不再带入上一笔的份额与价格 */}
                         <button
@@ -444,7 +446,7 @@ export function PcInvestment() {
                         <td style={{ fontVariantNumeric: 'tabular-nums' }}>
                           <span className="pcv-chip" style={pctStyle(inv.change)}>{pctText(inv.change)}</span>
                         </td>
-                        <td style={{ color: '#333a45', fontVariantNumeric: 'tabular-nums', whiteSpace: 'nowrap' }}>{inv.sellDate || '—'}</td>
+                        <td style={{ color: '#333a45', fontVariantNumeric: 'tabular-nums', whiteSpace: 'nowrap' }}>{inv.sellDate || (inv.updatedAt ? `录入 ${fmtDay(inv.updatedAt)}` : '—')}</td>
                         <td style={{ whiteSpace: 'nowrap' }}>
                           <button className="pcv-btn pcv-btn-ghost" style={{ padding: '5px 10px' }} onClick={() => openEdit(inv)}>编辑</button>
                           <button

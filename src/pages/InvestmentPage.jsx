@@ -9,6 +9,19 @@ function uid() {
   return Date.now().toString(36) + Math.random().toString(36).slice(2, 8)
 }
 
+// 记录时间：优先取填写的交易日期，缺日期时用录入时间兜底，保证始终按时间排序
+export function fmtDay(ts) {
+  const d = new Date(ts)
+  if (isNaN(d.getTime())) return ''
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
+}
+
+export function invSortDay(it) {
+  if (it && it.sellDate) return String(it.sellDate)
+  if (it && it.updatedAt) return fmtDay(it.updatedAt)
+  return ''
+}
+
 function loadInvestments() {
   try {
     const raw = localStorage.getItem(STORAGE_KEY)
@@ -564,7 +577,7 @@ export function InvestmentPage() {
 
         {/* 分组列表 */}
         {filteredGroups.map(([key, items]) => {
-          items.sort((a, b) => (b.sellDate || '').localeCompare(a.sellDate || ''))
+          items.sort((a, b) => invSortDay(b).localeCompare(invSortDay(a)))
           const latest = items[0]
           const expanded = expandedInv === key
           const at = getAssetType(latest)
@@ -688,7 +701,9 @@ export function InvestmentPage() {
                         <div style={{ display:'flex', gap:'12px', fontSize:'11px', color:'#94a3b8', paddingLeft:'2px' }}>
                           {inv.shares > 0 && <span style={{ color:'#6366f1', fontWeight:600 }}>{inv.shares}份</span>}
                           {inv.amount > 0 && <span style={{ fontWeight:700 }}>¥{inv.amount.toFixed(2)}</span>}
-                          {inv.sellDate && <span>{inv.sellDate}</span>}
+                          {inv.sellDate
+                            ? <span>{inv.sellDate}</span>
+                            : (inv.updatedAt ? <span style={{ color:'#cbd5e1' }}>录入 {fmtDay(inv.updatedAt)}</span> : null)}
                         </div>
                       </div>
                     )
