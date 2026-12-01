@@ -404,7 +404,7 @@ export function PcInvestment() {
                       <td style={{ fontVariantNumeric: 'tabular-nums' }}>
                         <span className="pcv-chip" style={pctStyle(g.change)}>{pctText(g.change)}</span>
                       </td>
-                      <td style={{ color: '#333a45', fontVariantNumeric: 'tabular-nums', whiteSpace: 'nowrap' }}>{g.latest.sellDate || (g.latest.updatedAt ? `录入 ${fmtDay(g.latest.updatedAt)}` : '—')}</td>
+                      <td style={{ color: '#333a45', fontVariantNumeric: 'tabular-nums', whiteSpace: 'nowrap' }}>{invSortDay(g.latest) || '—'}</td>
                       <td onClick={(e) => e.stopPropagation()} style={{ whiteSpace: 'nowrap' }}>
                         {/* 打开的是**空白表单**（只认代码/名称），不再带入上一笔的份额与价格 */}
                         <button
@@ -446,7 +446,7 @@ export function PcInvestment() {
                         <td style={{ fontVariantNumeric: 'tabular-nums' }}>
                           <span className="pcv-chip" style={pctStyle(inv.change)}>{pctText(inv.change)}</span>
                         </td>
-                        <td style={{ color: '#333a45', fontVariantNumeric: 'tabular-nums', whiteSpace: 'nowrap' }}>{inv.sellDate || (inv.updatedAt ? `录入 ${fmtDay(inv.updatedAt)}` : '—')}</td>
+                        <td style={{ color: '#333a45', fontVariantNumeric: 'tabular-nums', whiteSpace: 'nowrap' }}>{invSortDay(inv) || '—'}</td>
                         <td style={{ whiteSpace: 'nowrap' }}>
                           <button className="pcv-btn pcv-btn-ghost" style={{ padding: '5px 10px' }} onClick={() => openEdit(inv)}>编辑</button>
                           <button
