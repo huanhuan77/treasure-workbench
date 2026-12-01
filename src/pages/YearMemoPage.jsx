@@ -220,7 +220,7 @@ export default function YearMemoPage() {
     <div style={{ minHeight: '100vh', background: G.bg, color: G.text }}>
       {/* 顶栏 */}
       <div className="ym-head" style={{ background: G.head, color: '#fff', padding: '14px 20px' }}>
-        <div style={{ width: '90%', margin: '0 auto', display: 'flex', flexDirection: 'column', gap: 10 }}>
+        <div style={{ width: '85%', margin: '0 auto', display: 'flex', flexDirection: 'column', gap: 10 }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: 14, flexWrap: 'wrap' }}>
             <div className="ym-sync-slot">
               <button
@@ -249,7 +249,7 @@ export default function YearMemoPage() {
       </div>
 
       {/* 一次只显示一个月 */}
-      <div style={{ width: '90%', margin: '0 auto', padding: '18px 0 50px' }}>
+      <div style={{ width: '85%', margin: '0 auto', padding: '18px 0 50px' }}>
         <div className="ym-card" style={{ background: '#fff', borderRadius: 14, overflow: 'hidden', boxShadow: '0 2px 10px rgba(47,93,52,0.07)' }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '12px 16px', borderBottom: `1px solid ${G.line}`, flexWrap: 'wrap' }}>
             <span style={{ fontSize: 18, fontWeight: 800, color: G.head }}>{year} 年 {month + 1} 月</span>
