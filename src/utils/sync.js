@@ -13,6 +13,7 @@ export const SYNC_KEYS = [
 ]
 
 import { dedupeCopies } from './dedupe'
+import { readGistText, buildFilesPayload, hasBackupFiles, LEGACY_FILENAME } from './gistChunks'
 
 export const GIST_ID_KEY = 'backup_gist_id'
 export const LAST_SYNC_KEY = 'backup_last_sync_at'
@@ -88,21 +89,9 @@ function getWordTimes() {
 }
 
 
-// 取备份文件全文。
-// 重要：Gist 单文件超过 1MB 时 API 返回的 content 是**截断**的（truncated=true），
-// 直接 JSON.parse 会报 "Expected '}'" —— 手机端「恢复/同步」失败就是这个原因。
-// 所以内容不完整时改走 raw_url 下载全文。
+// 取备份文件全文：分段文件走 readGistText，旧单文件兼容 truncated→raw_url
 async function gistFileText(token, gist) {
-  const f = gist && gist.files ? gist.files[GIST_FILENAME] : null
-  if (!f) return null
-  if (f.content && !f.truncated) return f.content
-  if (f.raw_url) {
-    try {
-      const res = await fetch(f.raw_url, { headers: { Authorization: `Bearer ${token}` }, cache: 'no-store' })
-      if (res.ok) return await res.text()
-    } catch (e) { /* 落到下面的兜底 */ }
-  }
-  return f.content || null
+  return readGistText(token, gist)
 }
 
 // ── Gist 读写 ─────────────────────────────────────────────
@@ -129,7 +118,7 @@ async function findBackupGist(token) {
       if (!res.ok) return null
       const gists = await res.json()
       if (!Array.isArray(gists) || gists.length === 0) return null
-      const found = gists.find((g) => g.files?.[GIST_FILENAME])
+      const found = gists.find((g) => hasBackupFiles(g.files))
       if (found) return found
       page++
     }
@@ -137,17 +126,25 @@ async function findBackupGist(token) {
   return null
 }
 
-async function saveGist(token, gistId, payload) {
+async function saveGist(token, gistId, payload, existingFiles) {
   const url = gistId
     ? `https://api.github.com/gists/${gistId}`
     : 'https://api.github.com/gists'
   const method = gistId ? 'PATCH' : 'POST'
+  // 超过 700KB 就切成多个小文件（Gist 单文件超 1MB 时 API 会截断 content，
+  // 手机端就会「下载失败」）。existingFiles 用于把上一次留下的多余分段删掉。
+  let known = existingFiles
+  if (gistId && !known) {
+    const cur = await fetchGist(token, gistId)
+    known = cur ? cur.files : null
+  }
+  const filesPayload = buildFilesPayload(JSON.stringify(payload), known)
   const body = gistId ? {
-    files: { [GIST_FILENAME]: { content: JSON.stringify(payload) } },
+    files: filesPayload,
   } : {
     description: '博主工作台数据备份',
     public: false,
-    files: { [GIST_FILENAME]: { content: JSON.stringify(payload) } },
+    files: filesPayload,
   }
   const res = await fetch(url, {
     method,
@@ -462,6 +459,7 @@ export async function syncAll(token, gistId, { forcePush = false } = {}) {
   let remoteData = null
   let remoteMeta = null
   let resolvedGistId = gistId || null
+  let remoteFiles = null   // 云端现有文件清单，写回时要据此删掉多余分段
   // 无本地 gistId 时（第二台手机首次使用）：按 token 查找云端已有备份
   if (!resolvedGistId) {
     const existing = await findBackupGist(token)
@@ -485,6 +483,7 @@ export async function syncAll(token, gistId, { forcePush = false } = {}) {
         gist = await fetchGist(token, resolvedGistId)
       }
     }
+    if (gist) remoteFiles = gist.files || null
     const remoteText = gist ? await gistFileText(token, gist) : null
     if (gist) {
       // 云端明明有这份备份却读不出来时**必须报错**，绝不能当成「云端没有数据」往下走：
@@ -554,7 +553,7 @@ export async function syncAll(token, gistId, { forcePush = false } = {}) {
   writeLocalOthers(merged, mergedMeta)
   // 4. 推送云端
   const payload = { data: merged, meta: mergedMeta, syncedAt: new Date().toISOString() }
-  const savedId = await saveGist(token, resolvedGistId, payload)
+  const savedId = await saveGist(token, resolvedGistId, payload, remoteFiles)
   if (savedId) {
     localStorage.setItem(GIST_ID_KEY, savedId)
     localStorage.setItem(LAST_SYNC_KEY, new Date().toISOString())

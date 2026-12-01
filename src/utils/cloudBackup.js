@@ -11,6 +11,8 @@
 // Token 存在 localStorage.backup_github_token（用户在备份页手填，需 gist 权限）。
 // Gist ID 缓存在 localStorage.backup_gist_id，避免每次都翻 Gist 列表。
 
+import { readGistText, buildFilesPayload, hasBackupFiles, LEGACY_FILENAME } from './gistChunks'
+
 export const KEYS = [
   'blogger_workbench_data_v1',
   'blogger_investments_v1',
@@ -25,7 +27,7 @@ export const TOKEN_KEY = 'backup_github_token'
 export const GIST_ID_KEY = 'backup_gist_id'
 export const LAST_SYNC_KEY = 'backup_last_sync_at'
 
-const FILE_NAME = 'treasure-workbench-backup.json'
+const FILE_NAME = LEGACY_FILENAME // 兼容旧单文件命名
 const API = 'https://api.github.com'
 
 /** 读出本机全部要备份的数据（单个 key 解析失败不影响其它） */
@@ -77,7 +79,7 @@ export async function findLatestGist(token) {
     const gists = await listRes.json()
     if (!Array.isArray(gists) || gists.length === 0) break
     // API 返回按更新时间倒序，第一个命中的就是最新的
-    found = gists.find((g) => g.files?.[FILE_NAME])
+    found = gists.find((g) => hasBackupFiles(g.files))
     page++
   }
   if (found) localStorage.setItem(GIST_ID_KEY, found.id)
@@ -142,6 +144,20 @@ export async function uploadBackup(token) {
   const content = JSON.stringify(getAllData(), null, 2)
   let gistId = localStorage.getItem(GIST_ID_KEY)
 
+  // 先拿一次云端现有文件清单：数据超过 700KB 会切成多个小文件（Gist 单文件超 1MB
+  // 时 API 返回的 content 是截断的，手机端恢复就会「下载失败」），顺便清掉多余旧分段。
+  let existingFiles = null
+  if (gistId) {
+    try {
+      const cur = await fetch(`${API}/gists/${gistId}`, { headers: { Authorization: `Bearer ${tk}` } })
+      if (cur.ok) {
+        const j = await cur.json()
+        existingFiles = j.files || null
+      }
+    } catch (e) { /* 拿不到就按无旧文件处理 */ }
+  }
+  const filesPayload = buildFilesPayload(content, existingFiles)
+
   const send = (id) => fetch(id ? `${API}/gists/${id}` : `${API}/gists`, {
     method: id ? 'PATCH' : 'POST',
     headers: {
@@ -149,8 +165,8 @@ export async function uploadBackup(token) {
       'Content-Type': 'application/json',
     },
     body: JSON.stringify(id
-      ? { files: { [FILE_NAME]: { content } } }
-      : { description: '博主工作台数据备份', public: false, files: { [FILE_NAME]: { content } } }),
+      ? { files: filesPayload }
+      : { description: '博主工作台数据备份', public: false, files: filesPayload }),
   })
 
   let res = await send(gistId)
@@ -194,22 +210,15 @@ export async function restoreBackup(token) {
       if (res.ok) gist = await res.json()
     }
   }
-  const file = gist?.files?.[FILE_NAME]
-  if (!file) {
+  if (!gist || !hasBackupFiles(gist.files)) {
     const hint = await explain404(tk)
-    throw new Error(hint || `未找到云端备份：Token 的 Gist 列表里没有 ${FILE_NAME}。请先在备份页填写 Gist ID，或先点「上传到云端」`)
+    throw new Error(hint || `未找到云端备份：Token 的 Gist 列表里没有 ${LEGACY_FILENAME}。请先在备份页填写 Gist ID，或先点「上传到云端」`)
   }
   if (usedId) localStorage.setItem(GIST_ID_KEY, usedId)
 
-  // 文件超过 1MB 时 API 返回的 content 是截断的（truncated），必须改用 raw_url 拿全文，
-  // 否则 JSON.parse 直接报 "Expected '}'"，用户看到的提示是「下载失败」。
-  let content = file.content
-  if (!content || file.truncated) {
-    if (!file.raw_url) throw new Error('云端备份读取失败（文件过大且没有下载地址），请稍后重试')
-    const r = await fetch(file.raw_url, { headers: { Authorization: `Bearer ${tk}` }, cache: 'no-store' })
-    if (!r.ok) throw new Error(`下载云端备份失败：HTTP ${r.status}`)
-    content = await r.text()
-  }
+  // 备份可能是「多个分段文件」也可能是「旧的单文件」，统一交给 readGistText 拼回来
+  const content = await readGistText(tk, gist)
+  if (!content) throw new Error('云端备份读取失败（拿不到文件内容），请稍后重试')
   const updatedAt = gist.updated_at
   let backup = null
   try { backup = JSON.parse(content) } catch (e) { backup = null }
