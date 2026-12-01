@@ -5,7 +5,7 @@ import { ConfirmModal } from '../../components/Modal'
 import { syncAll } from '../../utils/sync'
 import {
   getStoredToken, TOKEN_KEY, GIST_ID_KEY, LAST_SYNC_KEY,
-  markSynced, formatSyncTime, restoreBackup,
+  markSynced, formatSyncTime, restoreBackup, uploadBackup,
 } from '../../utils/cloudBackup'
 import { SyncStatusDialog } from '../components/SyncStatusDialog'
 
@@ -37,6 +37,8 @@ export function PcBackup() {
   const [syncing, setSyncing] = useState(false)
   const [restoring, setRestoring] = useState(false)
   const [confirmRestore, setConfirmRestore] = useState(false)
+  const [confirmUpload, setConfirmUpload] = useState(false)
+  const [uploading, setUploading] = useState(false)
   const [showStatus, setShowStatus] = useState(false)
   // 同步后会重渲染，这里存一份「上次同步时间」用于展示
   const [lastSync, setLastSync] = useState(() => localStorage.getItem(LAST_SYNC_KEY) || '')
@@ -110,6 +112,27 @@ export function PcBackup() {
     }
   }
 
+  // 用本机数据**完整覆盖云端**。
+  // 用在云端那份坏了/读不出来的时候（比如旧版留下的超 1MB 备份），点一次重建云端，
+  // 之后别的设备再「恢复」就能正常拿到数据。
+  const handleUpload = async () => {
+    setConfirmUpload(false)
+    const tk = getStoredToken()
+    if (!tk) { show('请先填写 GitHub Token', 'error'); return }
+    if (uploading) return
+    setUploading(true)
+    try {
+      await uploadBackup(tk)
+      setLastSync(markSynced())
+      setGistId(localStorage.getItem(GIST_ID_KEY) || gistId)
+      show('✅ 已用本机数据覆盖云端', 'success')
+    } catch (e) {
+      show('上传失败：' + e.message, 'error')
+    } finally {
+      setUploading(false)
+    }
+  }
+
   return (
     <>
       <div className="pcv-bar">
@@ -122,6 +145,11 @@ export function PcBackup() {
         <button className="pcv-btn" disabled={syncing} onClick={handleSync}>
           {syncing ? '同步中…' : '🔄 同步'}
         </button>
+        <button
+          className="pcv-btn pcv-btn-ghost"
+          disabled={uploading}
+          onClick={() => setConfirmUpload(true)}
+        >{uploading ? '上传中…' : '⬆️ 覆盖上传'}</button>
         <button
           className="pcv-btn pcv-btn-ghost"
           disabled={restoring}
@@ -239,6 +267,16 @@ export function PcBackup() {
         title="从云端恢复"
         message="会用云端备份覆盖本机全部数据（产品、样品、收支、投资、日记等），本机未上传的内容会丢失。恢复后页面会自动刷新，确定继续？"
         confirmText="覆盖并恢复"
+        danger
+      />
+
+      <ConfirmModal
+        open={confirmUpload}
+        onClose={() => setConfirmUpload(false)}
+        onConfirm={handleUpload}
+        title="用本机数据覆盖云端"
+        message="会把本机全部数据（产品、样品、收支、投资、日记等）完整写到云端，替换掉云端现有备份。云端原有内容不再保留。云端那份读不出来/已损坏时用这个重建，确定继续？"
+        confirmText="覆盖云端"
         danger
       />
     </>

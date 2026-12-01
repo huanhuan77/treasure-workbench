@@ -156,7 +156,7 @@ export async function uploadBackup(token) {
       }
     } catch (e) { /* 拿不到就按无旧文件处理 */ }
   }
-  const filesPayload = buildFilesPayload(content, existingFiles)
+  const filesPayload = await buildFilesPayload(content, existingFiles)
 
   const send = (id) => fetch(id ? `${API}/gists/${id}` : `${API}/gists`, {
     method: id ? 'PATCH' : 'POST',

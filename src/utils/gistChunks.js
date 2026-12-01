@@ -10,14 +10,52 @@
 //    同时留一份 twb-index.json 记录段数，读的时候按索引拼接。
 
 export const LEGACY_FILENAME = 'treasure-workbench-backup.json'
+// 压缩后的备份文件：gzip 再 base64，900KB 的 JSON 通常只剩 100~200KB，
+// 一个文件就装得下，绝不会撞上「单文件超过 1MB 内容被截断」那条线。
+export const GZ_FILENAME = 'twb-backup-v3.gz.b64'
 export const INDEX_FILENAME = 'twb-index.json'
 export const PART_PREFIX = 'twb-part-'
 export const PART_SUFFIX = '.json'
 
 // 单段字符数上限。最坏情况一个字符 3~4 字节，200000 字符 ≈ 600~800KB，仍在 1MB 截断线以下。
 const PART_CHARS = 200000
+// 旧版（分段/单文件）备份超过 Gist 的响应上限时，怎么读都是残的，只能让用户重建云端。
+const OLD_BROKEN_HINT = '云端那份是旧版的大备份，GitHub 返回时被截断了，读不完整。请到电脑的「数据备份」页点「⬆️ 覆盖上传」，用本机完整数据重建云端，之后手机再点「恢复」就能拿到'
 // 超过这个大小就分段（单文件 1MB 会被截断，留足余量）
 const CHUNK_THRESHOLD = 700 * 1024
+
+export function supportsCompression() {
+  return typeof CompressionStream !== 'undefined' && typeof DecompressionStream !== 'undefined'
+}
+
+function u8ToBase64(u8) {
+  let bin = ''
+  const STEP = 0x8000   // 分块，避免 String.fromCharCode 参数过多爆栈
+  for (let i = 0; i < u8.length; i += STEP) {
+    bin += String.fromCharCode.apply(null, u8.subarray(i, i + STEP))
+  }
+  return btoa(bin)
+}
+
+function base64ToU8(b64) {
+  const bin = atob(String(b64).replace(/\s+/g, ''))
+  const u8 = new Uint8Array(bin.length)
+  for (let i = 0; i < bin.length; i++) u8[i] = bin.charCodeAt(i)
+  return u8
+}
+
+export async function gzipToBase64(text) {
+  const bytes = new TextEncoder().encode(text)
+  const stream = new Blob([bytes]).stream().pipeThrough(new CompressionStream('gzip'))
+  const buf = await new Response(stream).arrayBuffer()
+  return u8ToBase64(new Uint8Array(buf))
+}
+
+export async function gunzipFromBase64(b64) {
+  const u8 = base64ToU8(b64)
+  const stream = new Blob([u8]).stream().pipeThrough(new DecompressionStream('gzip'))
+  return await new Response(stream).text()
+}
 
 export function partName(i) {
   return `${PART_PREFIX}${i}${PART_SUFFIX}`
@@ -47,18 +85,33 @@ export function splitText(text) {
 }
 
 // 生成 PATCH 用的 files 对象。existingFiles 是当前云端 gist.files 的键集合，
-// 用来把「上一次分段留下的多余段」和「旧版单文件」删掉（value 传 null 即删除）。
-export function buildFilesPayload(text, existingFiles) {
+// 用来把「旧版单文件」「旧版分段」删掉（value 传 null 即删除）。
+//
+// 这一版改为**压缩存单文件**：Gist 的 GET 响应整体超过 1MB 时，content 会被截断
+// （分段也没用，因为所有段都在同一次响应里返回）。gzip+base64 后只有原来的 1/5 左右，
+// 单文件就够，彻底不碰这条线。
+export async function buildFilesPayload(text, existingFiles) {
   const files = {}
   const existing = existingFiles && typeof existingFiles === 'object'
     ? Object.keys(existingFiles)
     : []
   const oldParts = existing.filter((n) => n.startsWith(PART_PREFIX))
+  const stale = [...oldParts]
+  if (existing.includes(INDEX_FILENAME)) stale.push(INDEX_FILENAME)
+  if (existing.includes(LEGACY_FILENAME)) stale.push(LEGACY_FILENAME)
+
+  if (supportsCompression()) {
+    try {
+      const b64 = await gzipToBase64(text)
+      files[GZ_FILENAME] = { content: b64 }
+      for (const n of stale) files[n] = null
+      return files
+    } catch (e) { /* 压缩失败就退回明文，别让同步整个挂掉 */ }
+  }
 
   if (!needChunk(text)) {
     files[LEGACY_FILENAME] = { content: text }
-    if (existing.includes(INDEX_FILENAME)) files[INDEX_FILENAME] = null
-    for (const n of oldParts) files[n] = null
+    for (const n of stale) if (n !== LEGACY_FILENAME) files[n] = null
     return files
   }
 
@@ -100,6 +153,12 @@ async function fetchRaw(url) {
 export async function readGistText(token, gist) {
   const files = (gist && gist.files) || {}
 
+  const gzFile = files[GZ_FILENAME]
+  if (gzFile && gzFile.content && !gzFile.truncated) {
+    if (!supportsCompression()) throw new Error('当前浏览器不支持解压云端备份，请升级系统/浏览器后再试')
+    return await gunzipFromBase64(gzFile.content)
+  }
+
   const idxFile = files[INDEX_FILENAME]
   if (idxFile && idxFile.content) {
     let idx = null
@@ -109,10 +168,10 @@ export async function readGistText(token, gist) {
       const chunks = []
       for (let i = 1; i <= n; i++) {
         const f = files[partName(i)]
-        if (!f) throw new Error(`云端备份缺少第 ${i}/${n} 段，请到电脑端重新点一次「同步」`)
+        if (!f) throw new Error(OLD_BROKEN_HINT)
         if (f.content && !f.truncated) { chunks.push(f.content); continue }
-        if (f.truncated) throw new Error(`云端备份第 ${i} 段过大，请到电脑端重新点一次「同步」`)
-        if (!f.raw_url) throw new Error(`云端备份第 ${i} 段读取失败，请稍后重试`)
+        if (f.truncated) throw new Error(OLD_BROKEN_HINT)
+        if (!f.raw_url) throw new Error(OLD_BROKEN_HINT)
         chunks.push(await fetchRaw(f.raw_url))
       }
       return chunks.join('')
@@ -129,6 +188,6 @@ export async function readGistText(token, gist) {
 // 云端是否已有本项目的备份（旧单文件或新分段都算）
 export function hasBackupFiles(files) {
   if (!files || typeof files !== 'object') return false
-  if (files[LEGACY_FILENAME] || files[INDEX_FILENAME]) return true
+  if (files[LEGACY_FILENAME] || files[INDEX_FILENAME] || files[GZ_FILENAME]) return true
   return Object.keys(files).some((n) => n.startsWith(PART_PREFIX))
 }

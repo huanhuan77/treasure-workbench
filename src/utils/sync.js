@@ -138,7 +138,7 @@ async function saveGist(token, gistId, payload, existingFiles) {
     const cur = await fetchGist(token, gistId)
     known = cur ? cur.files : null
   }
-  const filesPayload = buildFilesPayload(JSON.stringify(payload), known)
+  const filesPayload = await buildFilesPayload(JSON.stringify(payload), known)
   const body = gistId ? {
     files: filesPayload,
   } : {
