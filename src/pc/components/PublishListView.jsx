@@ -4,7 +4,7 @@ import { useToast } from '../../components/Toast'
 import { ConfirmModal } from '../../components/Modal'
 import { getAccounts, accountWithPlatform, mapAccount } from '../../utils/accounts'
 import { recordQty } from '../../utils/helpers'
-import { dateBounds } from '../../components/DateFilterBar'
+import { dateBounds, parseDayTs } from '../../components/DateFilterBar'
 
 // 列表模式的时间区间快捷项（与手机版 DateFilterBar 同一套 key，交给 dateBounds 解析）
 const RANGES = [
@@ -17,11 +17,8 @@ const RANGES = [
 ]
 
 // 解析 YYYY/MM/DD 或 YYYY-MM-DD
-function parseTs(v) {
-  if (!v) return null
-  const d = new Date(String(v).replace(/\//g, '-'))
-  return Number.isNaN(d.getTime()) ? null : d.getTime()
-}
+// 日期解析统一走 DateFilterBar.parseDayTs（纯日期按本地零点，避免时区偏移漏数据）
+const parseTs = (v) => parseDayTs(v)
 
 // 发布记录的「列表模式」——用户要求保留原表格视图：
 // 按「产品 × 账号」分组，能直接看到这个品一共发了多少条，并带时间区间筛选。

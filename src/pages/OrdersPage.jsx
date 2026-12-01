@@ -7,15 +7,12 @@ import { ConfirmModal } from '../components/Modal'
 import { ACCOUNTS, ACCOUNT_COLOR, cleanAccountOption } from '../utils/accounts'
 import { ProductOrdersSheet } from '../components/ProductOrdersSheet'
 import { DraggableFab } from '../components/DraggableFab'
-import { DateFilterBar, dateBounds } from '../components/DateFilterBar'
+import { DateFilterBar, dateBounds, parseDayTs } from '../components/DateFilterBar'
 
 
 // 把 YYYY/MM/DD 或 YYYY-MM-DD 解析成可排序时间戳
-function parseTs(v) {
-  if (!v) return null
-  const d = new Date(String(v).replace(/\//g, '-'))
-  return Number.isNaN(d.getTime()) ? null : d.getTime()
-}
+// 日期解析统一走 DateFilterBar.parseDayTs（纯日期按本地零点，避免时区偏移漏数据）
+const parseTs = (v) => parseDayTs(v)
 // 统一显示出单数量：X 单
 const fmtQty = (q) => (q && q > 1 ? `${q}单` : '1单')
 // 显示日期（可能为空则"未填日期"）

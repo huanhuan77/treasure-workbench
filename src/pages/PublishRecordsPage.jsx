@@ -6,7 +6,7 @@ import { ACCOUNTS, ACCOUNT_COLOR, getAccounts, mapAccount } from '../utils/accou
 import { recordQty } from '../utils/helpers'
 import { DraggableFab } from '../components/DraggableFab'
 import { ConfirmModal } from '../components/Modal'
-import { DateFilterBar, dateBounds } from '../components/DateFilterBar'
+import { DateFilterBar, dateBounds, parseDayTs } from '../components/DateFilterBar'
 
 const chipBase = {
   padding: '6px 12px', borderRadius: '999px', fontSize: '12px', fontWeight: 600,
@@ -23,11 +23,8 @@ const sortChipStyle = (sel) => ({
 })
 
 // 解析 YYYY/MM/DD 或 YYYY-MM-DD
-function parseTs(v) {
-  if (!v) return null
-  const d = new Date(String(v).replace(/\//g, '-'))
-  return Number.isNaN(d.getTime()) ? null : d.getTime()
-}
+// 日期解析统一走 DateFilterBar.parseDayTs（纯日期按本地零点，避免时区偏移漏数据）
+const parseTs = (v) => parseDayTs(v)
 
 export function PublishRecordsPage() {
   const navigate = useNavigate()

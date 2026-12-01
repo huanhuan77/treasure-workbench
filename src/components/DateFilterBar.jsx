@@ -16,6 +16,21 @@ const PAD = (n) => String(n).padStart(2, '0')
 export const dayKey = (d) => `${d.getFullYear()}-${PAD(d.getMonth() + 1)}-${PAD(d.getDate())}`
 
 // 计算筛选区间 [startTs, endTs)；'' 返回 null（不过滤）
+// 统一的日期解析：把 'YYYY-MM-DD' / 'YYYY/MM/DD' / 'YYYY-MM-DD HH:mm' 解析成**本地**时间戳。
+// 注意不能用 new Date('2026-11-29')——ISO 纯日期会被当成 UTC 零点，东八区等于当天 08:00，
+// 会让「某一天」的筛选漏掉当天 0~8 点的记录。纯日期一律按本地零点算。
+export function parseDayTs(v) {
+  if (v === undefined || v === null || v === '') return null
+  const s = String(v).trim().replace(/\//g, '-')
+  const m = s.match(/^(\d{4})-(\d{1,2})-(\d{1,2})(?:[ T](\d{1,2}):(\d{2}))?/)
+  if (m) {
+    const d = new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3]), Number(m[4] || 0), Number(m[5] || 0))
+    return Number.isNaN(d.getTime()) ? null : d.getTime()
+  }
+  const t = new Date(s).getTime()
+  return Number.isNaN(t) ? null : t
+}
+
 export function dateBounds(value) {
   if (!value) return null
   const n = new Date()
@@ -38,9 +53,8 @@ export function dateBounds(value) {
   // 时间段 range:2026-09-01~2026-09-14
   const rm = String(value).match(/^range:(\d{4}-\d{2}-\d{2})~(\d{4}-\d{2}-\d{2})$/)
   if (rm) {
-    const s = new Date(rm[1]).getTime()
-    const ed = new Date(rm[2])
-    const e = new Date(ed.getFullYear(), ed.getMonth(), ed.getDate() + 1).getTime()
+    const s = parseDayTs(rm[1])
+    const e = parseDayTs(rm[2]) + 864e5
     return [s, e]
   }
   // 兼容旧格式 day:YYYY-MM-DD

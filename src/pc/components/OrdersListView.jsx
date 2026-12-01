@@ -3,7 +3,7 @@ import { useStore } from '../../store'
 import { useToast } from '../../components/Toast'
 import { ConfirmModal } from '../../components/Modal'
 import { accountWithPlatform, mapAccount } from '../../utils/accounts'
-import { dateBounds } from '../../components/DateFilterBar'
+import { dateBounds, parseDayTs } from '../../components/DateFilterBar'
 import { OrderDialog } from './OrderDialog'
 
 // 列表模式的时间区间快捷项（与发布记录列表同一套）
@@ -19,11 +19,8 @@ const RANGES = [
 const qtyOf = (o) => (Number(o.qty) > 0 ? Number(o.qty) : 1)
 const normDate = (v) => (v ? String(v).replace(/\//g, '-') : '')
 
-function parseTs(v) {
-  if (!v) return null
-  const d = new Date(String(v).replace(/\//g, '-'))
-  return Number.isNaN(d.getTime()) ? null : d.getTime()
-}
+// 日期解析统一走 DateFilterBar.parseDayTs（纯日期按本地零点，避免时区偏移漏数据）
+const parseTs = (v) => parseDayTs(v)
 
 // 出单记录的「列表模式」：按「产品 × 账号」聚合，能直接看某个品出了多少件，
 // 带时间区间筛选，并在下方给出「产品合计」。搜索词 / 账号筛选由父级传入。
