@@ -2,20 +2,24 @@ import { defineConfig } from 'vite'
 import react from '@vitejs/plugin-react'
 import { writeFileSync, mkdirSync } from 'fs'
 
-// 每次构建生成 dist/version.json，前端据此检测是否需要更新
+// 每次构建生成 dist/version.json，前端据此检测是否需要更新。
+// 同一个 buildId 还会通过 define 注入代码（__BUILD_ID__），这样「页面里跑的这份代码是哪一版」
+// 可以被直接读出来 —— 只比 localStorage 记录会陷入「以为已更新、其实还是旧文件」的死循环。
+const BUILD_ID = String(Date.now())
+
 function versionPlugin() {
   return {
     name: 'version-json',
     closeBundle() {
       mkdirSync('dist', { recursive: true })
-      const buildId = String(Date.now())
-      writeFileSync('dist/version.json', JSON.stringify({ buildId }))
+      writeFileSync('dist/version.json', JSON.stringify({ buildId: BUILD_ID }))
     },
   }
 }
 
 export default defineConfig({
   base: process.env.BASE_PATH || '/',
+  define: { __BUILD_ID__: JSON.stringify(BUILD_ID) },
   plugins: [react(), versionPlugin()],
   // 拆分大 chunk 以便走 Contents API 部署（单文件 base64 限 1MB）
   build: {

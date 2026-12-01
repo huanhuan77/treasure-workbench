@@ -309,6 +309,8 @@ export function DashboardPage() {
         window.navigator.standalone === true ||
         (window.matchMedia && window.matchMedia('display-mode: standalone)').matches)
       if (standalone) setTimeout(() => location.reload(true), 800)
+    } else if (result === 'stale') {
+      show('已检测到新版本，但被浏览器缓存挡住：请用无痕模式打开，或清理浏览器缓存后再试', 'error')
     } else if (result === 'error') show('检查更新失败，请重试', 'error')
   }
 

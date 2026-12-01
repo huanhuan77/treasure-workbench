@@ -60,13 +60,16 @@ try {
   }
 } catch (e) { /* 隐私模式等场景忽略 */ }
 
-// 检测构建版本，若与本地不一致则强制硬刷新以加载最新资源
-// force=true 时即使版本一致也提示用户结果（供「检查更新」按钮调用）
+// 本页面实际加载的是哪一版代码（构建时由 vite 注入），用来和线上的 version.json 对比
+const RUNNING_BUILD = typeof __BUILD_ID__ !== 'undefined' ? String(__BUILD_ID__) : ''
+
+// 检测构建版本：跑的代码版本 ≠ 线上版本 → 清缓存 + 注销 Service Worker + 硬刷新。
+// 注意不能只比 localStorage 里记的 buildId —— 那次自动刷新若被 CDN 缓存挡住（拿回的还是旧文件），
+// 记录却已经写成新版本，之后就会一直判定「已是最新」，手机端永远卡在旧页面（用户遇到的就是这个）。
+// 所以现在每次都拿「实际运行的版本」比；最多自动刷 2 次，避免缓存死死卡住时无限刷新。
 export async function checkForUpdate(force = false) {
   try {
-    // 主路径：跟随 Vite BASE_URL（构建时替换为 './' 等相对路径）
     const base = import.meta.env.BASE_URL || ''
-    // fallback：从当前页面路径推断基础目录（兼容各种部署场景）
     const fallbackBase = location.pathname.replace(/[^/]*$/, '')
     const ts = '_=' + Date.now()
 
@@ -77,24 +80,25 @@ export async function checkForUpdate(force = false) {
         if (res.ok) { data = await res.json(); break }
       } catch (_) { /* 继续试下一个 */ }
     }
-    if (!data) return 'error'
-    const saved = localStorage.getItem(BUILD_ID_KEY)
-    if (saved && saved !== data.buildId) {
+    if (!data || !data.buildId) return 'error'
+
+    if (data.buildId === RUNNING_BUILD) {
+      try { sessionStorage.removeItem('update_reload_n') } catch (e) {}
       localStorage.setItem(BUILD_ID_KEY, data.buildId)
-      // 清空所有缓存 + 注销旧 Service Worker，强制拿最新代码
-      try {
-        if ('caches' in window) {
-          caches.keys().then((keys) => keys.forEach((k) => caches.delete(k)))
-        }
-        if ('serviceWorker' in navigator) {
-          navigator.serviceWorker.getRegistrations().then((regs) => regs.forEach((r) => r.unregister()))
-        }
-      } catch (_) {}
-      setTimeout(() => location.reload(true), 300)
-      return 'reloading'
+      return force ? 'latest' : 'ok'
     }
+
+    let n = 0
+    try { n = Number(sessionStorage.getItem('update_reload_n') || 0) || 0 } catch (e) {}
+    if (n >= 2) return 'stale'   // 自动刷过两次还是旧文件：交回界面提示用户手动清缓存
+    try { sessionStorage.setItem('update_reload_n', String(n + 1)) } catch (e) {}
     localStorage.setItem(BUILD_ID_KEY, data.buildId)
-    return force ? 'latest' : 'ok'
+    try {
+      if ('caches' in window) caches.keys().then((keys) => keys.forEach((k) => caches.delete(k)))
+      if ('serviceWorker' in navigator) navigator.serviceWorker.getRegistrations().then((regs) => regs.forEach((r) => r.unregister()))
+    } catch (_) {}
+    setTimeout(() => location.reload(true), 300)
+    return 'reloading'
   } catch (e) {
     return 'error'
   }
