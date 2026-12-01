@@ -128,7 +128,7 @@ export function SampleDialog({ sample, onClose, onSaved }) {
   return (
     <>
       <div className="pcv-overlay" onClick={onClose}>
-        <div className="pcv-dialog" onClick={(e) => e.stopPropagation()}>
+        <div className="pcv-dialog pcv-dialog--md" onClick={(e) => e.stopPropagation()}>
           <div className="pcv-dialog-h">
             <span>{isNew ? '添加样品' : '编辑样品'}</span>
             <div className="pcv-spacer" />

@@ -1275,6 +1275,11 @@ select.pcv-input {
 .pcv-dialog--lg .pcv-drop-list {
   max-height: 300px;
 }
+/* 中号弹窗（编辑样品）：账号按钮 + 日期两列在 520 里会折行，
+   放宽到 720 后账号胶囊、收货/截止两列表单都能各自一行放完。 */
+.pcv-dialog--md {
+  max-width: 720px;
+}
 
 /* 日期输入框右侧的原生日历图标：默认约 14px，太小不好点（用户要求「图标大一点」）。
    全站 PC 侧的 <input type="date" class="pcv-input"> 一起放大到 20px，hover 提亮。 */
