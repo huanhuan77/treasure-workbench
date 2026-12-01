@@ -87,6 +87,24 @@ function getWordTimes() {
   } catch (e) { return {} }
 }
 
+
+// 取备份文件全文。
+// 重要：Gist 单文件超过 1MB 时 API 返回的 content 是**截断**的（truncated=true），
+// 直接 JSON.parse 会报 "Expected '}'" —— 手机端「恢复/同步」失败就是这个原因。
+// 所以内容不完整时改走 raw_url 下载全文。
+async function gistFileText(token, gist) {
+  const f = gist && gist.files ? gist.files[GIST_FILENAME] : null
+  if (!f) return null
+  if (f.content && !f.truncated) return f.content
+  if (f.raw_url) {
+    try {
+      const res = await fetch(f.raw_url, { headers: { Authorization: `Bearer ${token}` }, cache: 'no-store' })
+      if (res.ok) return await res.text()
+    } catch (e) { /* 落到下面的兜底 */ }
+  }
+  return f.content || null
+}
+
 // ── Gist 读写 ─────────────────────────────────────────────
 async function fetchGist(token, gistId) {
   if (!gistId) return null
@@ -422,7 +440,7 @@ export async function readRemoteBackup(token, gistId) {
   if (!id) return { data: null, meta: null, gistId: null, updatedAt: null }
   const gist = await fetchGist(token, id)
   if (!gist) return { data: null, meta: null, gistId: id, updatedAt: null }
-  const content = gist?.files?.[GIST_FILENAME]?.content
+  const content = await gistFileText(token, gist)
   if (!content) return { data: null, meta: null, gistId: id, updatedAt: gist.updated_at || null }
   try {
     const parsed = JSON.parse(content)
@@ -467,17 +485,21 @@ export async function syncAll(token, gistId, { forcePush = false } = {}) {
         gist = await fetchGist(token, resolvedGistId)
       }
     }
-    if (gist?.files?.[GIST_FILENAME]?.content) {
-      try {
-        const parsed = JSON.parse(gist.files[GIST_FILENAME].content)
-        if (parsed && parsed.data && parsed.meta) {
-          remoteData = parsed.data
-          remoteMeta = parsed.meta
-        } else {
-          remoteData = parsed  // 兼容旧格式（直接是各键值）
-          remoteMeta = {}
-        }
-      } catch (e) {}
+    const remoteText = gist ? await gistFileText(token, gist) : null
+    if (gist) {
+      // 云端明明有这份备份却读不出来时**必须报错**，绝不能当成「云端没有数据」往下走：
+      // 那样会拿本机（可能已被清空/半残的）数据把云端覆盖掉。
+      if (!remoteText) throw new Error('云端备份读取失败（拿不到文件内容），请稍后重试')
+      let parsed = null
+      try { parsed = JSON.parse(remoteText) } catch (e) { parsed = null }
+      if (!parsed) throw new Error('云端备份解析失败（文件可能被截断），请稍后重试或从电脑端重新上传一次')
+      if (parsed.data && parsed.meta) {
+        remoteData = parsed.data
+        remoteMeta = parsed.meta
+      } else {
+        remoteData = parsed   // 兼容旧格式（直接是各键值）
+        remoteMeta = {}
+      }
     }
   }
 

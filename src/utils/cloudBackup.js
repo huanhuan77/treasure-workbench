@@ -194,17 +194,31 @@ export async function restoreBackup(token) {
       if (res.ok) gist = await res.json()
     }
   }
-  if (!gist?.files?.[FILE_NAME]?.content) {
+  const file = gist?.files?.[FILE_NAME]
+  if (!file) {
     const hint = await explain404(tk)
     throw new Error(hint || `未找到云端备份：Token 的 Gist 列表里没有 ${FILE_NAME}。请先在备份页填写 Gist ID，或先点「上传到云端」`)
   }
   if (usedId) localStorage.setItem(GIST_ID_KEY, usedId)
 
-  const content = gist.files[FILE_NAME].content
+  // 文件超过 1MB 时 API 返回的 content 是截断的（truncated），必须改用 raw_url 拿全文，
+  // 否则 JSON.parse 直接报 "Expected '}'"，用户看到的提示是「下载失败」。
+  let content = file.content
+  if (!content || file.truncated) {
+    if (!file.raw_url) throw new Error('云端备份读取失败（文件过大且没有下载地址），请稍后重试')
+    const r = await fetch(file.raw_url, { headers: { Authorization: `Bearer ${tk}` }, cache: 'no-store' })
+    if (!r.ok) throw new Error(`下载云端备份失败：HTTP ${r.status}`)
+    content = await r.text()
+  }
   const updatedAt = gist.updated_at
-  const backup = JSON.parse(content)
+  let backup = null
+  try { backup = JSON.parse(content) } catch (e) { backup = null }
+  if (!backup) throw new Error('云端备份内容损坏（JSON 解析失败），请到电脑端重新点一次「同步/上传」后再恢复')
+  // 兼容两种结构：新版 { data: { 各键… }, meta, syncedAt } / 老版 { 各键… }
+  const payload = (backup && backup.data && backup.meta) ? backup.data : backup
   let count = 0
-  for (const [key, value] of Object.entries(backup)) {
+  for (const [key, value] of Object.entries(payload)) {
+    if (value === undefined || key === 'meta' || key === 'syncedAt' || key === 'data') continue
     localStorage.setItem(key, JSON.stringify(value))
     count++
   }
