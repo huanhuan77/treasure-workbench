@@ -16,6 +16,10 @@ export function BackupPage() {
   const [token, setToken] = useState(() => localStorage.getItem('backup_github_token') || '')
   const [showToken, setShowToken] = useState(false)
   const [lastSync, setLastSync] = useState(() => localStorage.getItem(LAST_SYNC_KEY) || '')
+  // 自动同步的最近一次失败原因（store 里的自动同步会写进来），用于自助排查「手机看不到新数据」
+  const [autoErr] = useState(() => {
+    try { return JSON.parse(localStorage.getItem('auto_sync_error') || 'null') } catch (e) { return null }
+  })
   const [gistId, setGistId] = useState(() => localStorage.getItem(GIST_ID_KEY) || '')
   const [editingGistId, setEditingGistId] = useState(false)
 
@@ -167,6 +171,11 @@ export function BackupPage() {
           <div style={{ fontSize: '12px', color: 'var(--text-sub)' }}>
             上次同步：<span style={{ color: 'var(--text-main)', fontWeight: 500 }}>{formatSyncTime(lastSync)}</span>
           </div>
+          {autoErr && (
+            <div style={{ marginTop: '6px', fontSize: '11px', color: '#b91c1c', background: 'rgba(239,68,68,0.08)', padding: '6px 8px', borderRadius: '8px', wordBreak: 'break-all' }}>
+              自动同步失败：{autoErr.msg}
+            </div>
+          )}
           <div style={{ fontSize: '11px', color: '#9ca3af', marginTop: '6px', wordBreak: 'break-all', display: 'flex', alignItems: 'center', gap: '6px' }}>
             {editingGistId || !gistId ? (
               <>

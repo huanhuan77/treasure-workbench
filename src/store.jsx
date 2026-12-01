@@ -5184,6 +5184,7 @@ export function StoreProvider({ children }) {
       try {
         const result = await syncAll(token, localStorage.getItem(GIST_ID_KEY))
         if (result.gistId) localStorage.setItem(GIST_ID_KEY, result.gistId)
+        try { localStorage.removeItem('auto_sync_error') } catch (_) {}
         const merged = result.merged && result.merged['blogger_workbench_data_v1']
         if (merged) {
           autoSyncMuteRef.current = true
@@ -5191,6 +5192,8 @@ export function StoreProvider({ children }) {
         }
       } catch (e) {
         console.warn('[autoSync] 拉取失败（不影响本地使用）:', e.message)
+        // 失败原因留给「更多 → 备份与同步」显示，否则用户只会觉得「数据没同步」却查不到原因
+        try { localStorage.setItem('auto_sync_error', JSON.stringify({ at: Date.now(), msg: String(e.message || e) })) } catch (_) {}
       } finally {
         autoSyncBusyRef.current = false
       }
@@ -5212,6 +5215,7 @@ export function StoreProvider({ children }) {
         if (result.gistId) localStorage.setItem(GIST_ID_KEY, result.gistId)
       } catch (e) {
         console.warn('[autoSync] 上传失败（稍后手动同步即可）:', e.message)
+        try { localStorage.setItem('auto_sync_error', JSON.stringify({ at: Date.now(), msg: String(e.message || e) })) } catch (_) {}
       } finally {
         autoSyncBusyRef.current = false
       }
