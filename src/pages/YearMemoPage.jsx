@@ -246,38 +246,38 @@ export default function YearMemoPage() {
             </div>
           </div>
         </div>
-        <div style={{ width: '90%', margin: '10px auto 0', display: 'flex', gap: 6, flexWrap: 'wrap', alignItems: 'center' }}>
-          {MONTH_LABEL.map((label, i) => {
-            const on = i === month
-            return (
-              <button
-                key={label}
-                onClick={() => setMonth(i)}
-                style={{
-                  background: on ? '#fff' : 'rgba(255,255,255,0.16)',
-                  color: on ? G.head : '#fff',
-                  border: 'none', borderRadius: 999, padding: '4px 12px', fontSize: 12.5,
-                  cursor: 'pointer', fontWeight: on ? 800 : 600,
-                }}
-              >{label}</button>
-            )
-          })}
-          <span style={{ marginLeft: 8, fontSize: 12, opacity: 0.85 }}>
-            点格子开弹窗编辑，格子里可直接勾完成、点 × 删除 · 条数不限
-          </span>
-        </div>
       </div>
 
       {/* 一次只显示一个月 */}
       <div style={{ width: '90%', margin: '0 auto', padding: '18px 0 50px' }}>
         <div className="ym-card" style={{ background: '#fff', borderRadius: 14, overflow: 'hidden', boxShadow: '0 2px 10px rgba(47,93,52,0.07)' }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '12px 16px', borderBottom: `1px solid ${G.line}` }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '12px 16px', borderBottom: `1px solid ${G.line}`, flexWrap: 'wrap' }}>
             <span style={{ fontSize: 18, fontWeight: 800, color: G.head }}>{year} 年 {month + 1} 月</span>
             <span style={{ fontSize: 12, color: G.muted }}>
               本月记了 {Object.keys(memo).filter((k) => k.startsWith(`${year}-${pad2(month + 1)}`)).length} 天
             </span>
-            <div style={{ marginLeft: 'auto', display: 'flex', gap: 8 }}>
-              <button onClick={goPrevMonth} style={{ ...topBtn, background: '#f2f6ec', color: G.head, border: `1px solid ${G.line}` }}>‹ 上一月</button>
+            <span style={{ fontSize: 11.5, color: G.muted, opacity: 0.9 }}>
+              点格子开弹窗编辑 · 格子里可直接勾完成、点 × 删除
+            </span>
+            {/* 月份胶囊从顶栏挪到日历卡头部，顶栏就能压成一行 */}
+            <div style={{ marginLeft: 'auto', display: 'flex', alignItems: 'center', gap: 5, flexWrap: 'wrap' }}>
+              {MONTH_LABEL.map((label, i) => {
+                const on = i === month
+                return (
+                  <button
+                    key={label}
+                    onClick={() => setMonth(i)}
+                    style={{
+                      background: on ? G.head : '#f2f6ec',
+                      color: on ? '#fff' : G.head,
+                      border: `1px solid ${on ? G.head : G.line}`,
+                      borderRadius: 999, padding: '3px 10px', fontSize: 12,
+                      cursor: 'pointer', fontWeight: on ? 800 : 600,
+                    }}
+                  >{label}</button>
+                )
+              })}
+              <button onClick={goPrevMonth} style={{ ...topBtn, marginLeft: 8, background: '#f2f6ec', color: G.head, border: `1px solid ${G.line}` }}>‹ 上一月</button>
               <button onClick={goNextMonth} style={{ ...topBtn, background: '#f2f6ec', color: G.head, border: `1px solid ${G.line}` }}>下一月 ›</button>
             </div>
           </div>
