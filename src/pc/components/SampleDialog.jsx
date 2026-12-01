@@ -80,7 +80,11 @@ export function SampleDialog({ sample, onClose, onSaved }) {
     }))
   }
 
+  // 只有用户亲手点过状态段，才把 archived/isShot 写回：否则「只改备注」也会被
+  // 当成「手动取消放弃」，把自动放弃的样品从归档里放出来。
+  const [statusTouched, setStatusTouched] = useState(false)
   const setStatus = (v) => {
+    setStatusTouched(true)
     if (v === 'archived') setForm((f) => ({ ...f, archived: true, isShot: false }))
     else if (v === 'shot') setForm((f) => ({ ...f, archived: false, isShot: true }))
     else setForm((f) => ({ ...f, archived: false, isShot: false }))
@@ -101,6 +105,7 @@ export function SampleDialog({ sample, onClose, onSaved }) {
     // 口径来自手机版 NewSamplePage（SampleForm 那条老路径不校验，但那条路已经不走新增了）。
     if (isNew && form.accounts.length === 0) { show('请选择归属账号', 'error'); return }
     const f = { ...form, name: form.name.trim(), account: form.accounts[0] || '', accounts: [...form.accounts] }
+    if (!isNew && !statusTouched) { delete f.archived; delete f.isShot }
     const rd = Number(f.reminderDays)
     f.reminderDays = f.reminderDays === '' || !Number.isFinite(rd) || rd < 1 ? null : Math.round(rd)
     f.accountReminderDays = Object.fromEntries(

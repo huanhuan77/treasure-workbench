@@ -34,6 +34,9 @@ export function EditSamplePage() {
   const [logistics, setLogisticsState] = useState(getLogistics(sample))
   const [isShot, setIsShot] = useState(sample?.isShot ?? isShotSample(sample))   // 拍摄（样品级共享）
   const [archived, setArchived] = useState(!!sample?.archived)                    // 归档（放弃）
+  // 用户是否亲手点过「状态」段。没点过就不把 archived/isShot 写回，
+  // 否则「只改个备注」也会被当成「手动取消放弃」，把自动放弃的样品放出来。
+  const [statusTouched, setStatusTouched] = useState(false)
   const [receiveDate, setReceiveDate] = useState(sample?.receiveDate || new Date().toISOString().slice(0, 10))
   const [deadline, setDeadline] = useState(sample?.deadline || addDays(sample?.receiveDate || new Date().toISOString().slice(0, 10), 15))
   const [reminderDays, setReminderDays] = useState(sample?.reminderDays ?? '')
@@ -74,8 +77,7 @@ export function EditSamplePage() {
       account: accounts[0],
       accounts: [...accounts],
       logistics,
-      isShot,
-      archived,
+      ...(statusTouched ? { isShot, archived } : {}),
       receiveDate,
       deadline,
       remark,
@@ -168,6 +170,7 @@ export function EditSamplePage() {
               const active = archived ? it.v === 'archived' : (it.v === 'shot' ? isShot : it.v === 'unshot' ? !isShot : false)
               return (
                 <button key={it.v} onClick={() => {
+                  setStatusTouched(true)
                   if (it.v === 'archived') { setArchived(true); setIsShot(false) }
                   else if (it.v === 'shot') { setArchived(false); setIsShot(true) }
                   else { setArchived(false); setIsShot(false) }

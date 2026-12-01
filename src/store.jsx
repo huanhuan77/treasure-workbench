@@ -4630,6 +4630,28 @@ export function StoreProvider({ children }) {
           }
         }
         if (dismissChanged) next.abandonDismissedByAccount = dismiss
+        // 手动把状态从「放弃」改回未拍/已拍：isArchivedSample 有「所有账号都是 abandoned 也算放弃」的兜底，
+        // 只把 archived 写成 false 并不会生效（正是「改了状态不生效」的根因），
+        // 必须同时把按账号的 abandoned 标记还原、清掉自动放弃/建议放弃记录，并按发布数还原执行状态。
+        if (patch && patch.archived === false && isArchivedSample(old)) {
+          const exec2 = { ...(next.execByAccount || {}) }
+          const counts2 = { ...(next.countsByAccount || {}) }
+          const dismiss2 = {}
+          for (const a of accounts) {
+            if (exec2[a] === 'abandoned') {
+              const pub = Number(counts2[a]?.publishCount) || 0
+              exec2[a] = pub > 0 ? 'published' : null
+            }
+            counts2[a] = { ...(counts2[a] || {}), publishesSinceLastOrder: 0 }
+            dismiss2[a] = true
+          }
+          next.execByAccount = exec2
+          next.countsByAccount = counts2
+          next.autoAbandoned = false
+          next.autoAbandonedByAccount = {}
+          next.suggestAbandonedByAccount = {}
+          next.abandonDismissedByAccount = dismiss2
+        }
         if (!next.logistics) next.logistics = getLogistics(next)
         next.status = recomputeTopStatus(next)
         return next
