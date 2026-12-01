@@ -325,7 +325,7 @@ export default function YearMemoPage() {
                         <span
                           title={it.t}
                           style={{
-                            flex: 1, minWidth: 0, paddingRight: 6, fontSize: 15, lineHeight: '22px', color: '#111',
+                            flex: '0 1 auto', minWidth: 0, fontSize: 15, lineHeight: '22px', color: '#111',
                             whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis',
                             textDecoration: it.done ? 'line-through' : 'none', opacity: it.done ? 0.5 : 1,
                           }}
