@@ -173,21 +173,40 @@ export default function GoalPage() {
           })}
         </div>
 
-        {/* 汇总 */}
+        {/* 汇总：累计目标 vs 累计达成 */}
         <div style={{ background: '#fff', borderRadius: 14, padding: 14, boxShadow: '0 1px 3px rgba(0,0,0,0.05)' }}>
-          <div style={{ fontSize: 13, fontWeight: 800, color: '#374151', marginBottom: 10 }}>本月（已过 {summary.passedDays} 天）</div>
+          <div style={{ display: 'flex', alignItems: 'baseline', gap: 6, marginBottom: 12 }}>
+            <span style={{ fontSize: 13, fontWeight: 800, color: '#374151' }}>本月累计</span>
+            <span style={{ fontSize: 11, color: '#9ca3af' }}>已过 {summary.passedDays} 天 · 每天累加</span>
+          </div>
           {PLATFORMS.map((p) => {
             const s = summary[p.key]
+            const pct = s.targetAmount ? Math.min(100, (s.doneAmount / s.targetAmount) * 100) : 0
             return (
-              <div key={p.key} style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 8 }}>
-                <span style={{ width: 8, height: 8, borderRadius: '50%', background: p.color }} />
-                <span style={{ fontSize: 12, color: '#6b7280', width: 44 }}>{p.label}</span>
-                <span style={{ fontSize: 15, fontWeight: 800, color: DEEP }}>{s.doneDays}</span>
-                <span style={{ fontSize: 11, color: '#9ca3af' }}>/ {summary.passedDays} 天达标</span>
+              <div key={p.key} style={{ marginBottom: 12 }}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 6 }}>
+                  <span style={{ width: 8, height: 8, borderRadius: '50%', background: p.color }} />
+                  <span style={{ fontSize: 13, fontWeight: 700, color: '#374151' }}>{p.label}</span>
+                  <span style={{ fontSize: 11, color: '#9ca3af' }}>{p.target} 元 × {summary.passedDays} 天</span>
+                  <span style={{ marginLeft: 'auto', fontSize: 12, fontWeight: 800, color: DEEP }}>
+                    ¥{s.doneAmount} <span style={{ color: '#c1c7d0', fontWeight: 500 }}>/ ¥{s.targetAmount}</span>
+                  </span>
+                </div>
+                <div style={{ height: 8, borderRadius: 4, background: '#f3f4f6', overflow: 'hidden' }}>
+                  <div style={{ width: `${pct}%`, height: '100%', background: p.color, transition: 'width .3s' }} />
+                </div>
+                <div style={{ display: 'flex', gap: 10, marginTop: 5, fontSize: 11, color: '#9ca3af' }}>
+                  <span>{s.doneDays} / {summary.passedDays} 天已勾选</span>
+                  {s.gapAmount > 0
+                    ? <span style={{ color: '#e11d48' }}>还差 ¥{s.gapAmount}</span>
+                    : <span style={{ color: '#15803d' }}>已跟上目标</span>}
+                </div>
               </div>
             )
           })}
-          <div style={{ fontSize: 11, color: '#9ca3af', marginTop: 4 }}>两个平台都达标：{summary.bothDone} 天</div>
+          <div style={{ fontSize: 11, color: '#9ca3af', paddingTop: 2, borderTop: '1px solid #f7f1f4' }}>
+            两个平台都达标：{summary.bothDone} 天
+          </div>
         </div>
       </div>
     </div>

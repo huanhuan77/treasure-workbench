@@ -82,20 +82,26 @@ export function PcGoal() {
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 12, marginBottom: 12 }}>
           {PLATFORMS.map((p) => {
             const s = summary[p.key]
-            const rate = summary.passedDays ? s.doneDays / summary.passedDays : 0
+            const rate = s.targetAmount ? Math.min(1, s.doneAmount / s.targetAmount) : 0
             return (
               <div key={p.key} className="pcv-card" style={{ padding: '14px 16px' }}>
                 <div style={{ display: 'flex', alignItems: 'center', gap: 6, marginBottom: 8 }}>
                   <span style={{ width: 8, height: 8, borderRadius: '50%', background: p.color }} />
                   <span style={{ fontSize: 13, fontWeight: 700, color: '#374151' }}>{p.label}</span>
-                  <span style={{ fontSize: 11, color: '#9ca3af' }}>{p.target} 元/天</span>
+                  <span style={{ fontSize: 11, color: '#9ca3af' }}>{p.target} 元 × {summary.passedDays} 天</span>
                 </div>
-                <div style={{ display: 'flex', alignItems: 'baseline', gap: 4 }}>
-                  <span style={{ fontSize: 26, fontWeight: 800, color: '#b8517f' }}>{s.doneDays}</span>
-                  <span style={{ fontSize: 12, color: '#9ca3af' }}>/ {summary.passedDays} 天达标</span>
+                <div style={{ display: 'flex', alignItems: 'baseline', gap: 6 }}>
+                  <span style={{ fontSize: 26, fontWeight: 800, color: '#b8517f' }}>¥{s.doneAmount}</span>
+                  <span style={{ fontSize: 13, color: '#9ca3af' }}>/ ¥{s.targetAmount}</span>
                 </div>
-                <div style={{ height: 6, borderRadius: 3, background: '#f3f4f6', marginTop: 8, overflow: 'hidden' }}>
-                  <div style={{ width: `${Math.min(100, rate * 100)}%`, height: '100%', background: p.color }} />
+                <div style={{ height: 6, borderRadius: 3, background: '#f3f4f6', margin: '8px 0 6px', overflow: 'hidden' }}>
+                  <div style={{ width: `${rate * 100}%`, height: '100%', background: p.color }} />
+                </div>
+                <div style={{ fontSize: 11, color: '#9ca3af' }}>
+                  {s.doneDays} / {summary.passedDays} 天已勾选
+                  {s.gapAmount > 0
+                    ? <span style={{ color: '#e11d48' }}> · 还差 ¥{s.gapAmount}</span>
+                    : <span style={{ color: '#15803d' }}> · 已跟上目标</span>}
                 </div>
               </div>
             )

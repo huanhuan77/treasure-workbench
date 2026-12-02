@@ -62,7 +62,14 @@ export function monthSummary(goals, year, month, today = todayStr()) {
   const dates = monthDates(year, month).filter((d) => d <= today)
   const res = { passedDays: dates.length }
   for (const p of PLATFORMS) {
-    res[p.key] = { doneDays: dates.filter((d) => dayStats(goals, d)[p.key]).length }
+    const doneDays = dates.filter((d) => dayStats(goals, d)[p.key]).length
+    // 累计口径：过了 N 天，累计应达成 N × 单日目标；勾了 M 天，累计已达成 M × 单日目标
+    res[p.key] = {
+      doneDays,
+      targetAmount: dates.length * p.target,
+      doneAmount: doneDays * p.target,
+      gapAmount: Math.max(0, (dates.length - doneDays) * p.target),
+    }
   }
   res.bothDone = dates.filter((d) => dayStats(goals, d).allDone).length
   return res
