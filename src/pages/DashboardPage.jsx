@@ -15,6 +15,7 @@ import { useIsDesktop } from '../utils/useIsDesktop'
 import { syncAll } from '../utils/sync'
 import { getStoredToken } from '../utils/cloudBackup'
 import { recordQty } from '../utils/helpers'
+import { PLATFORMS as GOAL_PLATFORMS, loadGoals, dayStats as goalDayStats, monthSummary as goalMonthSummary, todayStr as goalToday } from '../utils/dailyGoal'
 
 // 「账号 + 该账号多少天没发」的双段小胶囊 —— 与 PC 总览的 AccountDays 同一套观感：
 // 左半段用账号主题色底放账号名，右半段放天数；超过该账号阈值的天数标红。
@@ -243,6 +244,21 @@ export function DashboardPage() {
   const [checking, setChecking] = useState(false)
   const [syncing, setSyncing] = useState(false)
   const [editingSample, setEditingSample] = useState(null)
+  // 今日目标：数据与「目标进度」页同一份（daily_goal_v1），这里的勾是只读展示，点卡片去 /goal 改
+  const [goals, setGoals] = useState(() => loadGoals())
+  useEffect(() => {
+    const refresh = () => setGoals(loadGoals())
+    refresh()
+    window.addEventListener('storage', refresh)
+    window.addEventListener('twb-sync-poke', refresh)
+    const onVis = () => { if (document.visibilityState === 'visible') refresh() }
+    document.addEventListener('visibilitychange', onVis)
+    return () => {
+      window.removeEventListener('storage', refresh)
+      window.removeEventListener('twb-sync-poke', refresh)
+      document.removeEventListener('visibilitychange', onVis)
+    }
+  }, [])
   // 待投流：选择已发布样品→账号 的弹窗开关
   const [adPickerOpen, setAdPickerOpen] = useState(false)
   const [adSearch, setAdSearch] = useState('')
@@ -930,6 +946,13 @@ export function DashboardPage() {
   const now = new Date()
   const todayLabel = `${now.getMonth()+1}月${now.getDate()}日`
 
+  // 今日目标 / 本月累计（与目标进度页同一口径：过了 n 天，应达成 n × 单日目标）
+  const goalDay = goalDayStats(goals, goalToday())
+  const goalMonth = goalMonthSummary(goals, now.getFullYear(), now.getMonth() + 1)
+  const goalDoneAmt = goalMonth.dy.doneAmount + goalMonth.sp.doneAmount
+  const goalTargetAmt = goalMonth.dy.targetAmount + goalMonth.sp.targetAmount
+  const goalDoneCount = GOAL_PLATFORMS.filter((p) => goalDay[p.key]).length
+
   // 统计卡点击跳转
   const go = (p) => navigate(p)
 
@@ -984,6 +1007,57 @@ export function DashboardPage() {
       </div>
 
       {/* 收支卡片已移到「更多」侧边栏（/finance），总览不再占位 */}
+
+      {/* 今日目标：两条平台目标 + 本月累计，点一下进「目标进度」页去勾 */}
+      <div style={{ padding: '6px 8px 0' }}>
+        <div
+          className="pc-card"
+          onClick={() => go('/goal')}
+          style={{ background: '#fff', border: '1px solid #ece3e6', borderRadius: '10px', padding: '12px 14px', boxShadow: '0 1px 3px rgba(120,90,100,0.06)', cursor: 'pointer' }}
+        >
+          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '8px' }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: '8px', minWidth: 0 }}>
+              <span style={{ fontSize: '13px', fontWeight: 700, color: '#111' }}>今日目标</span>
+              <span style={{
+                fontSize: '11px', fontWeight: 700, padding: '1px 7px', borderRadius: '8px', whiteSpace: 'nowrap',
+                color: goalDay.allDone ? '#059669' : (goalDay.anyDone ? '#b45309' : '#b8517f'),
+                background: goalDay.allDone ? '#d1fae5' : (goalDay.anyDone ? '#fef3c7' : '#fdf2f8'),
+              }}>{goalDay.allDone ? '今天都完成' : `完成 ${goalDoneCount}/${GOAL_PLATFORMS.length}`}</span>
+            </div>
+            <span style={{ fontSize: '11px', color: '#9ca3af', whiteSpace: 'nowrap' }}>
+              本月 ¥{goalDoneAmt} / ¥{goalTargetAmt} ›
+            </span>
+          </div>
+
+          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '8px', marginTop: '10px' }}>
+            {GOAL_PLATFORMS.map((p) => {
+              const done = goalDay[p.key]
+              return (
+                <div key={p.key} style={{
+                  display: 'flex', alignItems: 'center', gap: '7px', padding: '7px 9px', borderRadius: '9px',
+                  border: `1px solid ${done ? '#bbf7d0' : '#efe6ea'}`, background: done ? '#f2fdf6' : '#fff',
+                }}>
+                  <span style={{
+                    width: '16px', height: '16px', borderRadius: '5px', flexShrink: 0, textAlign: 'center',
+                    border: done ? 'none' : '1.5px solid #e3cfd9', background: done ? p.color : '#fff',
+                    color: '#fff', fontSize: '10px', fontWeight: 900, lineHeight: '16px',
+                  }}>{done ? '✓' : ''}</span>
+                  <span style={{ fontSize: '12.5px', fontWeight: 600, color: done ? '#374151' : '#111' }}>{p.label}</span>
+                  <span style={{ marginLeft: 'auto', fontSize: '11.5px', color: '#9ca3af' }}>{p.target} 元</span>
+                </div>
+              )
+            })}
+          </div>
+
+          <div style={{ display: 'flex', alignItems: 'center', gap: '10px', marginTop: '9px', fontSize: '11px', color: '#9ca3af', flexWrap: 'wrap' }}>
+            <span style={{ color: '#2a9d8f', fontWeight: 600 }}>抖音 ¥{goalMonth.dy.doneAmount}/¥{goalMonth.dy.targetAmount}</span>
+            <span style={{ color: '#3b7fc4', fontWeight: 600 }}>视频号 ¥{goalMonth.sp.doneAmount}/¥{goalMonth.sp.targetAmount}</span>
+            <span style={{ marginLeft: 'auto', fontWeight: 700, color: (goalMonth.dy.gapAmount + goalMonth.sp.gapAmount) > 0 ? '#e11d48' : '#059669' }}>
+              {(goalMonth.dy.gapAmount + goalMonth.sp.gapAmount) > 0 ? `还差 ¥${goalMonth.dy.gapAmount + goalMonth.sp.gapAmount}` : '已跟上目标'}
+            </span>
+          </div>
+        </div>
+      </div>
 
       {/* 待办清单（独立事项池：截止日期可有可无；管理入口 /todos） */}
       <div style={{ padding: '6px 8px 0' }}>
