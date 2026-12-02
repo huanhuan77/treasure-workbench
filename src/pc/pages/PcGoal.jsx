@@ -22,7 +22,11 @@ export function PcGoal() {
   }
 
   const summary = useMemo(() => monthSummary(goals, view.y, view.m, today), [goals, view, today])
-  const list = monthDates(view.y, view.m).filter((d) => d <= today).reverse()
+  const allDays = monthDates(view.y, view.m)
+  const firstWeekday = (() => {
+    const w = new Date(view.y, view.m - 1, 1).getDay()
+    return (w + 6) % 7
+  })()
 
   const shiftMonth = (delta) => {
     setView((v) => {
@@ -116,37 +120,60 @@ export function PcGoal() {
           </div>
         </div>
 
-        <div className="pcv-card pcv-card--scroll" style={{ flex: 1, minHeight: 0 }}>
-          <table className="pcv-table">
-            <thead>
-              <tr>
-                <th style={{ width: 130 }}>日期</th>
-                <th style={{ width: 240 }}>抖音 · {PLATFORMS[0].target} 元</th>
-                <th style={{ width: 240 }}>视频号 · {PLATFORMS[1].target} 元</th>
-                <th>状态</th>
-              </tr>
-            </thead>
-            <tbody>
-              {list.length === 0 ? (
-                <tr><td colSpan={4} className="pcv-empty">这个月还没有记录</td></tr>
-              ) : list.map((date) => {
-                const s = dayStats(goals, date)
-                const isToday = date === today
-                return (
-                  <tr key={date} style={{ background: isToday ? '#fff8fb' : undefined }}>
-                    <td style={{ fontWeight: isToday ? 700 : 400, color: isToday ? '#b8517f' : '#333a45', fontVariantNumeric: 'tabular-nums' }}>
-                      {date.slice(5)} {isToday ? '（今天）' : ''}
-                    </td>
-                    <td>{box(date, PLATFORMS[0])}</td>
-                    <td>{box(date, PLATFORMS[1])}</td>
-                    <td style={{ fontSize: 12, color: s.allDone ? '#15803d' : '#c9cdd4' }}>
-                      {s.allDone ? '两个平台都完成' : (s.anyDone ? '完成 1 个' : '—')}
-                    </td>
-                  </tr>
-                )
-              })}
-            </tbody>
-          </table>
+        <div className="pcv-card" style={{ flex: 1, minHeight: 0, overflow: 'auto', padding: 14 }}>
+          {/* 月历：每格标题日期 + 两行平台勾选（抖音、视频号），点方块即勾 */}
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(7, 1fr)', gap: 8, marginBottom: 8 }}>
+            {['星期一', '星期二', '星期三', '星期四', '星期五', '星期六', '星期日'].map((w) => (
+              <div key={w} style={{ textAlign: 'center', fontSize: 12, fontWeight: 700, color: '#9ca3af' }}>{w}</div>
+            ))}
+          </div>
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(7, 1fr)', gap: 8 }}>
+            {Array.from({ length: firstWeekday }).map((_, i) => <div key={'pad' + i} />)}
+            {allDays.map((date) => {
+              const st = dayStats(goals, date)
+              const isToday = date === today
+              const future = date > today
+              return (
+                <div key={date} style={{
+                  border: isToday ? '2px solid #ee8fb6' : '1px solid #f0e6ea',
+                  borderRadius: 10, padding: '8px 8px 10px', minHeight: 92,
+                  background: isToday ? '#fff8fb' : '#fff', opacity: future ? 0.45 : 1,
+                  display: 'flex', flexDirection: 'column', gap: 6,
+                }}>
+                  <div style={{ fontSize: 12, fontWeight: isToday ? 800 : 600, color: isToday ? '#b8517f' : '#6b7280' }}>
+                    {Number(date.slice(8, 10))} 日{isToday ? ' · 今天' : ''}
+                  </div>
+                  {PLATFORMS.map((p) => {
+                    const done = st[p.key]
+                    return (
+                      <button
+                        key={p.key}
+                        onClick={() => toggle(date, p.key)}
+                        title={`${p.label} ${p.target} 元 —— 点一下勾选 / 取消`}
+                        style={{
+                          display: 'flex', alignItems: 'center', gap: 6, padding: '4px 6px',
+                          borderRadius: 7, cursor: 'pointer', border: `1px solid ${done ? '#bbf7d0' : '#f0dfe7'}`,
+                          background: done ? '#f2fdf6' : '#fff', width: '100%',
+                        }}
+                      >
+                        <span style={{
+                          width: 14, height: 14, borderRadius: 4, flexShrink: 0,
+                          border: done ? 'none' : '1.5px solid #e3cfd9',
+                          background: done ? p.color : '#fff', color: '#fff',
+                          fontSize: 10, fontWeight: 900, lineHeight: '14px', textAlign: 'center',
+                        }}>{done ? '✓' : ''}</span>
+                        <span style={{
+                          fontSize: 11, color: done ? '#9ca3af' : '#6b7280',
+                          overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap',
+                          textDecoration: done ? 'line-through' : 'none',
+                        }}>{p.label}</span>
+                      </button>
+                    )
+                  })}
+                </div>
+              )
+            })}
+          </div>
         </div>
       </div>
     </>
