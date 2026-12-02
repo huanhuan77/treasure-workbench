@@ -5245,6 +5245,31 @@ export function StoreProvider({ children }) {
     return () => clearTimeout(autoSyncTimerRef.current)
   }, [data])
 
+  // 独立 localStorage 模块（如「目标进度」daily_goal_v1）改完后主动推一次云端：
+  // 这些 key 不在 data 里，不会触发上面基于 data 的自动同步，否则手机上填的收入永远上不了云。
+  useEffect(() => {
+    let timer = null
+    const poke = () => {
+      clearTimeout(timer)
+      timer = setTimeout(async () => {
+        const token = getStoredToken()
+        if (!token) return
+        if (autoSyncBusyRef.current) return
+        autoSyncBusyRef.current = true
+        try {
+          const result = await syncAll(token, localStorage.getItem(GIST_ID_KEY))
+          if (result.gistId) localStorage.setItem(GIST_ID_KEY, result.gistId)
+        } catch (e) {
+          console.warn('[autoSync] 目标进度上传失败:', e.message)
+        } finally {
+          autoSyncBusyRef.current = false
+        }
+      }, 2000)
+    }
+    window.addEventListener('twb-sync-poke', poke)
+    return () => { clearTimeout(timer); window.removeEventListener('twb-sync-poke', poke) }
+  }, [])
+
   const value = {
     ...data,
     toggleHiddenAccount,

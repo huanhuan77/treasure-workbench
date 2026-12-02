@@ -28,6 +28,7 @@ const sideTabs = [
   { to: '/brands', label: '品牌方', icon: '🤝' },
   { to: '/savings', label: '攒钱计划', icon: '🐷' },
   { to: '/investment', label: '投资跟踪', icon: '📈' },
+  { to: '/goal', label: '目标进度', icon: '🎯' },
   { to: '/sensitive', label: '违禁词', icon: '🚫' },
   // 与 PC 侧边栏同名：这页里有同步/恢复/诊断，叫「备份与同步」更贴合
   { to: '/backup', label: '备份与同步', icon: '💾' },
