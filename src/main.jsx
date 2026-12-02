@@ -60,6 +60,20 @@ try {
   }
 } catch (e) { /* 隐私模式等场景忽略 */ }
 
+// 一次性清理：日历（日记）与英语单词功能已下线，按用户要求把它们的本地数据一并删掉。
+// 同样用标记位保证只跑一次，日后若重新上线这两个功能，不会被反复清空。
+// 云端那份：这两个键已经从 KEYS / SYNC_KEYS 摘掉，之后任何一次备份或同步都不会再带上。
+const CAL_WORDS_CLEAN_FLAG = 'cleanup_calendar_words_removed_v1'
+try {
+  if (!localStorage.getItem(CAL_WORDS_CLEAN_FLAG)) {
+    localStorage.removeItem('blogger_calendar_v1')
+    localStorage.removeItem('cet_words_done_v1')
+    localStorage.removeItem('cet_words_batch_v1')
+    localStorage.removeItem('cet_words_last_study')
+    localStorage.setItem(CAL_WORDS_CLEAN_FLAG, '1')
+  }
+} catch (e) { /* 隐私模式等场景忽略 */ }
+
 // 本页面实际加载的是哪一版代码（构建时由 vite 注入），用来和线上的 version.json 对比
 const RUNNING_BUILD = typeof __BUILD_ID__ !== 'undefined' ? String(__BUILD_ID__) : ''
 
