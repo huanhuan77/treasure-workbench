@@ -156,19 +156,26 @@ export default function GoalPage() {
                 }}>
                   <span style={{ fontSize: 11, fontWeight: isToday ? 800 : 600, color: isToday ? DEEP : '#6b7280', lineHeight: 1 }}>{day}</span>
                   <div style={{ display: 'flex', gap: 3 }}>
-                    {PLATFORMS.map((p) => (
-                      <button
-                        key={p.key}
-                        onClick={() => toggle(date, p.key)}
-                        title={`${p.label} · ${p.target} 元`}
-                        style={{
-                          width: 15, height: 15, borderRadius: 4, padding: 0, cursor: 'pointer',
-                          border: s[p.key] ? 'none' : '1.5px solid #e3cfd9',
-                          background: s[p.key] ? p.color : '#fff',
-                          color: '#fff', fontSize: 9, fontWeight: 900, lineHeight: '15px', textAlign: 'center',
-                        }}
-                      >{s[p.key] ? '✓' : ''}</button>
-                    ))}
+                    {PLATFORMS.map((p) => {
+                      // 过去的日子锁定：没完成的方框变灰、不可点击（不能事后把自己勾成完成）
+                      const locked = date < today
+                      const miss = locked && !s[p.key]
+                      return (
+                        <button
+                          key={p.key}
+                          onClick={() => { if (!locked) toggle(date, p.key) }}
+                          disabled={locked}
+                          title={locked ? `${p.label} · ${miss ? '这天没完成' : '已完成'}（过去的日子不能改）` : `${p.label} · ${p.target} 元`}
+                          style={{
+                            width: 15, height: 15, borderRadius: 4, padding: 0,
+                            cursor: locked ? 'not-allowed' : 'pointer',
+                            border: s[p.key] ? 'none' : `1.5px solid ${miss ? '#cfd4dc' : '#e3cfd9'}`,
+                            background: s[p.key] ? p.color : (miss ? '#e7e9ee' : '#fff'),
+                            color: miss ? '#a3a9b3' : '#fff', fontSize: 9, fontWeight: 900, lineHeight: '15px', textAlign: 'center',
+                          }}
+                        >{s[p.key] ? '✓' : (miss ? '×' : '')}</button>
+                      )
+                    })}
                   </div>
                 </div>
               )
@@ -180,7 +187,7 @@ export default function GoalPage() {
                 <i style={{ width: 9, height: 9, borderRadius: 3, background: p.color }} />{p.label} {p.target} 元
               </span>
             ))}
-            <span>点方块直接打勾</span>
+            <span>点方块直接打勾 · 过去的日子锁定</span>
           </div>
         </div>
 

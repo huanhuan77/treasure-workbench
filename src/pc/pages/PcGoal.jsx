@@ -145,25 +145,31 @@ export function PcGoal() {
                   </div>
                   {PLATFORMS.map((p) => {
                     const done = st[p.key]
+                    // 过去的日子锁定：没完成的整块变灰、不可点击
+                    const locked = date < today
+                    const miss = locked && !done
                     return (
                       <button
                         key={p.key}
-                        onClick={() => toggle(date, p.key)}
-                        title={`${p.label} ${p.target} 元 —— 点一下勾选 / 取消`}
+                        onClick={() => { if (!locked) toggle(date, p.key) }}
+                        disabled={locked}
+                        title={locked ? `${p.label} · ${miss ? '这天没完成' : '已完成'}（过去的日子不能改）` : `${p.label} ${p.target} 元 —— 点一下勾选 / 取消`}
                         style={{
                           display: 'flex', alignItems: 'center', gap: 6, padding: '4px 6px',
-                          borderRadius: 7, cursor: 'pointer', border: `1px solid ${done ? '#bbf7d0' : '#f0dfe7'}`,
-                          background: done ? '#f2fdf6' : '#fff', width: '100%',
+                          borderRadius: 7, cursor: locked ? 'not-allowed' : 'pointer',
+                          border: `1px solid ${done ? '#bbf7d0' : (miss ? '#dcdfe5' : '#f0dfe7')}`,
+                          background: done ? '#f2fdf6' : (miss ? '#eef0f3' : '#fff'), width: '100%',
+                          opacity: miss ? 0.85 : 1,
                         }}
                       >
                         <span style={{
                           width: 14, height: 14, borderRadius: 4, flexShrink: 0,
-                          border: done ? 'none' : '1.5px solid #e3cfd9',
-                          background: done ? p.color : '#fff', color: '#fff',
+                          background: done ? p.color : (miss ? '#d7dbe2' : '#fff'), color: miss ? '#9aa1ac' : '#fff',
+                          border: done ? 'none' : `1.5px solid ${miss ? '#cbd0d9' : '#e3cfd9'}`,
                           fontSize: 10, fontWeight: 900, lineHeight: '14px', textAlign: 'center',
-                        }}>{done ? '✓' : ''}</span>
+                        }}>{done ? '✓' : (miss ? '×' : '')}</span>
                         <span style={{
-                          fontSize: 11, color: done ? '#9ca3af' : '#6b7280',
+                          fontSize: 11, color: miss ? '#b9bec7' : (done ? '#9ca3af' : '#6b7280'),
                           overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap',
                           textDecoration: done ? 'line-through' : 'none',
                         }}>{p.label}</span>
