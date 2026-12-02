@@ -545,6 +545,11 @@ export function PcDashboard() {
   const goalTargetAmt = goalMonth.dy.targetAmount + goalMonth.sp.targetAmount
   const goalGapAmt = goalMonth.dy.gapAmount + goalMonth.sp.gapAmount
   const goalDoneCount = GOAL_PLATFORMS.filter((p) => goalDay[p.key]).length
+
+  // 出单提醒：今天是否已记录
+  const todayOrderCount = (orders || []).filter((o) => (o.date || '') === todayStr()).length
+  const lastOrderDay = (orders || []).map((o) => o.date).filter(Boolean).sort().pop() || ''
+  const daysSinceOrder = lastOrderDay ? Math.round((new Date(todayStr()) - new Date(lastOrderDay)) / 86400000) : -1
   const toggleGoalToday = (e, key) => {
     if (e) e.stopPropagation()
     const d = goalToday()
@@ -620,6 +625,30 @@ export function PcDashboard() {
               </div>
             )
           })}
+        </div>
+
+        {/* 出单提醒：今天没记就是橙色条，点「去记」直接打开新增出单 */}
+        <div
+          className="pcv-card"
+          onClick={() => navigate('/pc/orders?add=1')}
+          style={{
+            padding: '10px 16px', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: 10,
+            background: todayOrderCount > 0 ? '#f0fdf4' : '#fff7ed',
+            border: `1px solid ${todayOrderCount > 0 ? '#bbf7d0' : '#fed7aa'}`,
+          }}
+        >
+          <span style={{ fontSize: 15 }}>{todayOrderCount > 0 ? '✅' : '⏰'}</span>
+          <span style={{ fontSize: 13, fontWeight: 700, color: todayOrderCount > 0 ? '#166534' : '#b45309' }}>
+            {todayOrderCount > 0 ? `今天已记 ${todayOrderCount} 条出单` : '今天还没记出单'}
+          </span>
+          <span style={{ fontSize: 12, color: '#9ca3af' }}>
+            {todayOrderCount > 0
+              ? '别忘了把今天的都补上'
+              : (lastOrderDay ? `上次记录 ${lastOrderDay}${daysSinceOrder > 0 ? `（${daysSinceOrder} 天前）` : '（今天）'}` : '还没有任何出单记录')}
+          </span>
+          <span style={{ marginLeft: 'auto', fontSize: 12, fontWeight: 700, color: '#b8517f' }}>
+            {todayOrderCount > 0 ? '看记录 ›' : '去记一笔 ›'}
+          </span>
         </div>
 
         {/* 今日目标：抖音 / 视频号两条日目标 + 本月累计（数据与「目标进度」页同一份），点击进 /pc/goal */}

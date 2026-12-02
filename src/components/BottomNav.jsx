@@ -18,11 +18,9 @@ const mainTabs = [
 // 更多侧边栏 tab（总览已有入口的不重复列出）
 // 「收支」「追剧」原先在总览页，按用户要求移到此处，总览不再占位
 const sideTabs = [
-  { to: '/words', label: '英语单词', icon: '📖' },
   { to: '/finance', label: '收支', icon: '💰' },
   { to: '/summary', label: '周月总结', icon: '📊' },
   { to: '/dramas', label: '追剧', icon: '📺' },
-  { to: '/calendar', label: '日历', icon: '📅' },
   { to: '/daily', label: '每日计划', icon: '📋' },
   { to: '/reading', label: '读书成长', icon: '📚' },
   { to: '/brands', label: '品牌方', icon: '🤝' },
@@ -363,7 +361,7 @@ export function BottomNav() {
         <div style={{ padding: '16px 20px 8px', borderBottom: '1px solid #f3f4f6' }}>
           <h2 style={{ margin: 0, fontSize: '17px', fontWeight: 700, color: 'var(--text-main)' }}>更多功能</h2>
         </div>
-        <div style={{ flex: 1, overflowY: 'auto', padding: '8px 12px' }}>
+        <div style={{ flex: 1, minHeight: 0, overflowY: 'auto', WebkitOverflowScrolling: 'touch', overscrollBehavior: 'contain', padding: '8px 12px', paddingBottom: 'calc(20px + var(--safe-bottom))' }}>
           {sideTabs.map((tab) => {
             const isActive = location.hash === `#${tab.to}` || location.hash.startsWith(`#${tab.to}?`)
             return (

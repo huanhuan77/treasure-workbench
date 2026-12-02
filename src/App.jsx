@@ -15,8 +15,6 @@ import { ProductDetailPage } from './pages/ProductDetailPage'
 import { SensitiveCenterPage } from './pages/SensitiveCenterPage'
 import { DramaPage } from './pages/DramaPage'
 import { NewDramaPage } from './pages/NewDramaPage'
-import { CalendarPage } from './pages/CalendarPage'
-import { CalendarDetailPage } from './pages/CalendarDetailPage'
 import { BackupPage } from './pages/BackupPage'
 import { BatchImportPage } from './pages/BatchImportPage'
 import { EditCopyPage } from './pages/EditCopyPage'
@@ -48,7 +46,6 @@ import { PcOrders } from './pc/pages/PcOrders'
 import { PcSensitive } from './pc/pages/PcSensitive'
 import { PcTodos } from './pc/pages/PcTodos'
 import { PcSavings } from './pc/pages/PcSavings'
-import { PcCalendar } from './pc/pages/PcCalendar'
 import { PcBackup } from './pc/pages/PcBackup'
 import { PcBrands } from './pc/pages/PcBrands'
 import { PcDramas } from './pc/pages/PcDramas'
@@ -57,8 +54,6 @@ import { PcFinance } from './pc/pages/PcFinance'
 import { PcDaily } from './pc/pages/PcDaily'
 import { PcInvestment } from './pc/pages/PcInvestment'
 import { PcSummary } from './pc/pages/PcSummary'
-import { WordsPage } from './pages/WordsPage'
-import { PcWords } from './pc/pages/PcWords'
 import YearMemoPage from './pages/YearMemoPage'
 import GoalPage from './pages/GoalPage'
 import { PcGoal } from './pc/pages/PcGoal'
@@ -79,7 +74,6 @@ const routes = [
       { path: 'sensitive', element: <PcSensitive /> },
       { path: 'todos', element: <PcTodos /> },
       { path: 'savings', element: <PcSavings /> },
-      { path: 'calendar', element: <PcCalendar /> },
       { path: 'brands', element: <PcBrands /> },
       { path: 'dramas', element: <PcDramas /> },
       { path: 'reading', element: <PcReading /> },
@@ -88,7 +82,6 @@ const routes = [
       { path: 'investment', element: <PcInvestment /> },
       { path: 'goal', element: <PcGoal /> },
       { path: 'summary', element: <PcSummary /> },
-      { path: 'words', element: <PcWords /> },
       { path: 'backup', element: <PcBackup /> },
     ],
   },
@@ -101,13 +94,10 @@ const routes = [
   { path: '/savings', element: <SavingsPage /> },
   { path: '/finance', element: <FinancePage /> },
   { path: '/sensitive', element: <SensitiveCenterPage /> },
-  { path: '/calendar', element: <CalendarPage /> },
-  { path: '/calendar/:date', element: <CalendarDetailPage /> },
   { path: '/backup', element: <BackupPage /> },
   { path: '/investment', element: <InvestmentPage /> },
   { path: '/goal', element: <GoalPage /> },
   { path: '/reading', element: <ReadingPage /> },
-  { path: '/words', element: <WordsPage /> },
   { path: '/brands', element: <BrandContactsPage /> },
   { path: '/daily', element: <DailyPlanPage /> },
   { path: '/todos', element: <TodoPage /> },

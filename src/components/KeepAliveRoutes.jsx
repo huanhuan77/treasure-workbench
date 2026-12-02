@@ -16,7 +16,6 @@ const KEEP_ALIVE = {
   '/brands': 'brands',
   '/todos': 'todos',
   '/daily': 'daily',
-  '/calendar': 'calendar',
 }
 // PC 版的多标签保活放在 PcShell 里（缓存 Outlet 子页面），
 // 不能在这里按整个 /pc/* 缓存 —— 否则会把侧边栏一起复制一份。

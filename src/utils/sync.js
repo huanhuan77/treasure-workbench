@@ -6,7 +6,6 @@
 export const SYNC_KEYS = [
   'blogger_workbench_data_v1',
   'blogger_investments_v1',
-  'blogger_calendar_v1',
   'daily_plan_v1',
   'brand_contacts_v1',
   'reading_growth_v1',

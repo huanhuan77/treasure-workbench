@@ -1,7 +1,7 @@
 // GitHub Gist 云备份（纯函数，不依赖 React，备份页与 PC 总览页共用）
 //
 // 数据全部在 localStorage，备份就是把下面这些 key 拼成一个 JSON 传到私密 Gist：
-//   blogger_workbench_data_v1 / blogger_investments_v1 / blogger_calendar_v1 /
+//   blogger_workbench_data_v1 / blogger_investments_v1 /
 //   daily_plan_v1 / brand_contacts_v1 / reading_growth_v1
 //
 // 两个动作的区别（都不可撤销，调用方要给确认/提示）：
@@ -16,7 +16,6 @@ import { readGistText, buildFilesPayload, hasBackupFiles, LEGACY_FILENAME } from
 export const KEYS = [
   'blogger_workbench_data_v1',
   'blogger_investments_v1',
-  'blogger_calendar_v1',
   'daily_plan_v1',
   'brand_contacts_v1',
   'reading_growth_v1',

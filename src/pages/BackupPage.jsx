@@ -112,8 +112,6 @@ export function BackupPage() {
           stats['产品'] = d.products?.length || 0
           stats['样品'] = d.samples?.length || 0
           stats['收支'] = d.transactions?.length || 0
-        } else if (key === 'blogger_calendar_v1') {
-          stats['日历'] = Object.keys(d).length
         } else if (key === 'blogger_investments_v1') {
           stats['投资'] = Array.isArray(d) ? d.length : 0
         } else if (key === 'daily_plan_v1') {

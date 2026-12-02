@@ -18,7 +18,6 @@ const COUNT_KEYS = [
   { key: 'dramas', label: '追剧', main: true },
   { key: 'blogger_investments_v1', label: '投资记录' },
   { key: 'brand_contacts_v1', label: '品牌方' },
-  { key: 'blogger_calendar_v1', label: '日历（有记录的天数）' },
   { key: 'daily_plan_v1', label: '每日计划（天数）' },
 ]
 

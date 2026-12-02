@@ -4,8 +4,8 @@ import { useStore } from '../store'
 import { useIsDesktop } from '../utils/useIsDesktop'
 import {
   HomeIcon, PenIcon, TagIcon, MoneyIcon, VideoIcon,
-  WalletIcon, TvIcon, CalendarIcon, ListIcon, BookIcon,
-  CardIcon, PiggyIcon, ChartIcon, BanIcon, WordIcon,
+  WalletIcon, TvIcon, ListIcon, BookIcon,
+  CardIcon, PiggyIcon, ChartIcon, BanIcon,
 } from '../components/navIcons'
 import { CloudActions } from './components/CloudActions'
 import { useDialogDrag } from './utils/dialogDrag'
@@ -26,12 +26,10 @@ const NAV = [
   { to: '/pc/samples', label: '样品', Icon: TagIcon, badgeKey: 'samples', color: '#7a5ea8' },
   { to: '/pc/publish-records', label: '发布', Icon: VideoIcon, color: '#3f6fa8' },
   { to: '/pc/orders', label: '出单', Icon: MoneyIcon, color: '#4f8a6d' },
-  { to: '/pc/words', label: '英语单词', Icon: WordIcon, color: '#3f7f8f' },
   { to: '/pc/finance', label: '收支', Icon: WalletIcon, color: '#a97c46' },
   { to: '/pc/summary', label: '周月总结', Icon: ChartIcon, color: '#4f7f8f' },
   { to: '/pc/dramas', label: '追剧', Icon: TvIcon, color: '#b96a66' },
   // 这一页已从「日历」改成日记本（用户要求），菜单名跟着改
-  { to: '/pc/calendar', label: '日记', Icon: CalendarIcon, color: '#4f7f8f' },
   { to: '/pc/daily', label: '每日计划', Icon: ListIcon, color: '#6b7280' },
   { to: '/pc/reading', label: '读书成长', Icon: BookIcon, color: '#8a6d3b' },
   { to: '/pc/brands', label: '品牌方', Icon: CardIcon, color: '#7a8a4f' },
