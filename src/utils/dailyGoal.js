@@ -1,14 +1,13 @@
-// 每日收入目标：抖音 100 元/天、视频号 20 元/天。
-// 规则（用户口径）：金额定死；每月 1 号清零；每天独立结算 ——
-// 当天收入 ≥ 当天单日目标即算完成，不累计跨天。
+// 每日目标清单：抖音 100 元/天、视频号 20 元/天。
+// 规则（用户口径）：金额定死；每月 1 号清零；每天独立结算。
+// 用法：像 todolist 一样，一天两条 —— 抖音一条、视频号一条，赚够目标就勾上。
 //
 // 数据形状（localStorage: daily_goal_v1）：
-//   { 'YYYY-MM-DD': { dy: 120, sp: 15, dyDone: true|false|null, spDone: null, updatedAt } }
-//   dyDone / spDone 为 null 表示「按金额自动判定」，true/false 表示用户手动勾选覆盖。
+//   { 'YYYY-MM-DD': { dy: true, sp: false, updatedAt } }
+//   dy / sp 就是「今天这个平台达标了吗」的勾选状态。
 
 export const GOAL_KEY = 'daily_goal_v1'
 
-// 平台配置：key 与数据字段一一对应，target 是单日目标（元）
 export const PLATFORMS = [
   { key: 'dy', label: '抖音', target: 100, color: '#2a9d8f' },
   { key: 'sp', label: '视频号', target: 20, color: '#3b7fc4' },
@@ -41,25 +40,16 @@ export function saveGoals(obj) {
   try { window.dispatchEvent(new Event('twb-sync-poke')) } catch (e) {}
 }
 
-// 某天的收入与达标情况。收入取 Number，空/非法一律当 0。
+// 某天的勾选情况
 export function dayStats(goals, date) {
   const rec = (goals && goals[date]) || {}
   const out = { date }
-  for (const p of PLATFORMS) {
-    const amount = Number(rec[p.key]) || 0
-    const manual = rec[p.key + 'Done']
-    const autoDone = amount >= p.target
-    out[p.key] = amount
-    out[p.key + 'Amount'] = amount
-    out[p.key + 'Done'] = (typeof manual === 'boolean') ? manual : autoDone
-    out[p.key + 'Auto'] = autoDone
-    out[p.key + 'Manual'] = (typeof manual === 'boolean') ? manual : null
-  }
-  out.allDone = PLATFORMS.every((p) => out[p.key + 'Done'])
+  for (const p of PLATFORMS) out[p.key] = rec[p.key] === true
+  out.allDone = PLATFORMS.every((p) => out[p.key])
+  out.anyDone = PLATFORMS.some((p) => out[p.key])
   return out
 }
 
-// 某月全部自然日（含未来日期，页面自己决定要不要标灰）
 export function monthDates(year, month) {
   const last = new Date(year, month, 0).getDate()
   const arr = []
@@ -67,27 +57,13 @@ export function monthDates(year, month) {
   return arr
 }
 
-// 月度汇总：只看「已经过去的日子」（含今天），未来日期不参与达标统计
+// 月度汇总：只统计已经过去的日子（含今天），未来日期不参与
 export function monthSummary(goals, year, month, today = todayStr()) {
   const dates = monthDates(year, month).filter((d) => d <= today)
-  const res = {}
+  const res = { passedDays: dates.length }
   for (const p of PLATFORMS) {
-    let doneDays = 0
-    let amount = 0
-    for (const d of dates) {
-      const s = dayStats(goals, d)
-      if (s[p.key + 'Done']) doneDays += 1
-      amount += s[p.key + 'Amount']
-    }
-    res[p.key] = {
-      doneDays,
-      passedDays: dates.length,
-      amount,
-      target: dates.length * p.target,   // 已过天数的累计目标，仅作参考展示
-    }
+    res[p.key] = { doneDays: dates.filter((d) => dayStats(goals, d)[p.key]).length }
   }
-  // 两个平台都完成的天数
   res.bothDone = dates.filter((d) => dayStats(goals, d).allDone).length
-  res.passedDays = dates.length
   return res
 }

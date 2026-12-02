@@ -1,6 +1,6 @@
-// 目标进度（PC 端）：抖音 100 元/天、视频号 20 元/天，每月 1 号清零，每天独立结算。
-// 与手机端共用同一份数据（localStorage: daily_goal_v1）与同一套判定（utils/dailyGoal）。
-// 交互：表格里直接填当天两个平台收入，够了自动 ✅；也可点状态列手动勾选覆盖。
+// 目标进度（PC 端）：抖音 100 元/天、视频号 20 元/天。
+// 形态与手机端一致 —— 一份 todolist：每天两行勾选（抖音、视频号），赚够了就勾上，每月 1 号清零。
+// 数据与判定全部复用 utils/dailyGoal，与手机端同一份 localStorage。
 import { useMemo, useState } from 'react'
 import {
   PLATFORMS, loadGoals, saveGoals, dayStats, monthDates, monthSummary, todayStr,
@@ -14,14 +14,15 @@ export function PcGoal() {
     return { y: d.getFullYear(), m: d.getMonth() + 1 }
   })
 
-  const setField = (date, key, value) => {
-    const next = { ...goals, [date]: { ...(goals[date] || {}), [key]: value, updatedAt: Date.now() } }
+  const toggle = (date, key) => {
+    const cur = dayStats(goals, date)[key]
+    const next = { ...goals, [date]: { ...(goals[date] || {}), [key]: !cur, updatedAt: Date.now() } }
     setGoals(next)
     saveGoals(next)
   }
 
   const summary = useMemo(() => monthSummary(goals, view.y, view.m, today), [goals, view, today])
-  const days = monthDates(view.y, view.m)
+  const list = monthDates(view.y, view.m).filter((d) => d <= today).reverse()
 
   const shiftMonth = (delta) => {
     setView((v) => {
@@ -32,35 +33,33 @@ export function PcGoal() {
     })
   }
 
-  // 收入输入格：改完立即落盘
-  const cellInput = (date, s, p) => (
-    <td>
-      <input
-        type="number"
-        className="pcv-input"
-        style={{ width: '100%' }}
-        placeholder="0"
-        value={s[p.key + 'Amount'] ? String(s[p.key + 'Amount']) : ''}
-        onChange={(e) => setField(date, p.key, e.target.value === '' ? 0 : Number(e.target.value))}
-      />
-    </td>
-  )
-
-  // 达标格：默认按金额自动判定，点一下改手动（覆盖自动结果）
-  const cellStatus = (date, s, p) => (
-    <td>
+  const box = (date, p) => {
+    const done = dayStats(goals, date)[p.key]
+    return (
       <button
-        onClick={() => setField(date, p.key + 'Done', !s[p.key + 'Done'])}
-        title="点一下可手动勾选 / 取消"
+        onClick={() => toggle(date, p.key)}
+        title={`${p.label} ${p.target} 元 —— 点一下勾选 / 取消`}
         style={{
-          border: 'none', borderRadius: 6, padding: '3px 8px', fontSize: 12,
-          fontWeight: 700, cursor: 'pointer',
-          background: s[p.key + 'Done'] ? '#dcfce7' : '#f3f4f6',
-          color: s[p.key + 'Done'] ? '#15803d' : '#9ca3af',
+          display: 'flex', alignItems: 'center', gap: 8, width: '100%',
+          padding: '7px 10px', borderRadius: 8, cursor: 'pointer',
+          border: `1px solid ${done ? '#bbf7d0' : '#f0dfe7'}`,
+          background: done ? '#f2fdf6' : '#fff',
         }}
-      >{s[p.key + 'Done'] ? '✅' : '❌'}</button>
-    </td>
-  )
+      >
+        <span style={{
+          width: 18, height: 18, borderRadius: 5, flexShrink: 0,
+          border: done ? 'none' : '1.5px solid #e3cfd9',
+          background: done ? '#22c55e' : '#fff',
+          color: '#fff', fontSize: 12, fontWeight: 900, lineHeight: '18px', textAlign: 'center',
+        }}>{done ? '✓' : ''}</span>
+        <span style={{ width: 7, height: 7, borderRadius: '50%', background: p.color, flexShrink: 0 }} />
+        <span style={{ fontSize: 13, fontWeight: 600, color: done ? '#9ca3af' : '#374151', textDecoration: done ? 'line-through' : 'none' }}>
+          {p.label}
+        </span>
+        <span style={{ marginLeft: 'auto', fontSize: 11, color: done ? '#86efac' : '#9ca3af' }}>{p.target} 元</span>
+      </button>
+    )
+  }
 
   return (
     <>
@@ -80,11 +79,10 @@ export function PcGoal() {
       </div>
 
       <div className="pcv-body pcv-body--fill">
-        {/* 汇总三块：两个平台各一块 + 双达标一块 */}
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 12, marginBottom: 12 }}>
           {PLATFORMS.map((p) => {
             const s = summary[p.key]
-            const rate = s.passedDays ? s.doneDays / s.passedDays : 0
+            const rate = summary.passedDays ? s.doneDays / summary.passedDays : 0
             return (
               <div key={p.key} className="pcv-card" style={{ padding: '14px 16px' }}>
                 <div style={{ display: 'flex', alignItems: 'center', gap: 6, marginBottom: 8 }}>
@@ -93,20 +91,19 @@ export function PcGoal() {
                   <span style={{ fontSize: 11, color: '#9ca3af' }}>{p.target} 元/天</span>
                 </div>
                 <div style={{ display: 'flex', alignItems: 'baseline', gap: 4 }}>
-                  <span style={{ fontSize: 24, fontWeight: 800, color: '#b8517f' }}>{s.doneDays}</span>
-                  <span style={{ fontSize: 12, color: '#9ca3af' }}>/ {s.passedDays} 天达标</span>
+                  <span style={{ fontSize: 26, fontWeight: 800, color: '#b8517f' }}>{s.doneDays}</span>
+                  <span style={{ fontSize: 12, color: '#9ca3af' }}>/ {summary.passedDays} 天达标</span>
                 </div>
-                <div style={{ height: 6, borderRadius: 3, background: '#f3f4f6', margin: '8px 0 6px', overflow: 'hidden' }}>
+                <div style={{ height: 6, borderRadius: 3, background: '#f3f4f6', marginTop: 8, overflow: 'hidden' }}>
                   <div style={{ width: `${Math.min(100, rate * 100)}%`, height: '100%', background: p.color }} />
                 </div>
-                <div style={{ fontSize: 11, color: '#9ca3af' }}>本月共收 ¥{s.amount.toFixed(2)}</div>
               </div>
             )
           })}
           <div className="pcv-card" style={{ padding: '14px 16px' }}>
             <div style={{ fontSize: 13, fontWeight: 700, color: '#374151', marginBottom: 8 }}>两个平台都达标</div>
             <div style={{ display: 'flex', alignItems: 'baseline', gap: 4 }}>
-              <span style={{ fontSize: 24, fontWeight: 800, color: '#b8517f' }}>{summary.bothDone}</span>
+              <span style={{ fontSize: 26, fontWeight: 800, color: '#b8517f' }}>{summary.bothDone}</span>
               <span style={{ fontSize: 12, color: '#9ca3af' }}>/ {summary.passedDays} 天</span>
             </div>
             <div style={{ fontSize: 11, color: '#9ca3af', marginTop: 10 }}>今天 {today}</div>
@@ -117,30 +114,27 @@ export function PcGoal() {
           <table className="pcv-table">
             <thead>
               <tr>
-                <th style={{ width: 120 }}>日期</th>
-                <th style={{ width: 180 }}>抖音收入（元）</th>
-                <th style={{ width: 100 }}>抖音达标</th>
-                <th style={{ width: 180 }}>视频号收入（元）</th>
-                <th style={{ width: 100 }}>视频号达标</th>
-                <th>备注</th>
+                <th style={{ width: 130 }}>日期</th>
+                <th style={{ width: 240 }}>抖音 · {PLATFORMS[0].target} 元</th>
+                <th style={{ width: 240 }}>视频号 · {PLATFORMS[1].target} 元</th>
+                <th>状态</th>
               </tr>
             </thead>
             <tbody>
-              {days.map((date) => {
+              {list.length === 0 ? (
+                <tr><td colSpan={4} className="pcv-empty">这个月还没有记录</td></tr>
+              ) : list.map((date) => {
                 const s = dayStats(goals, date)
-                const future = date > today
                 const isToday = date === today
                 return (
-                  <tr key={date} style={{ opacity: future ? 0.45 : 1, background: isToday ? '#fff8fb' : undefined }}>
-                    <td style={{ fontVariantNumeric: 'tabular-nums', color: isToday ? '#b8517f' : '#333a45', fontWeight: isToday ? 700 : 400 }}>
+                  <tr key={date} style={{ background: isToday ? '#fff8fb' : undefined }}>
+                    <td style={{ fontWeight: isToday ? 700 : 400, color: isToday ? '#b8517f' : '#333a45', fontVariantNumeric: 'tabular-nums' }}>
                       {date.slice(5)} {isToday ? '（今天）' : ''}
                     </td>
-                    {cellInput(date, s, PLATFORMS[0])}
-                    {cellStatus(date, s, PLATFORMS[0])}
-                    {cellInput(date, s, PLATFORMS[1])}
-                    {cellStatus(date, s, PLATFORMS[1])}
-                    <td style={{ color: '#c9cdd4', fontSize: 12 }}>
-                      {s.allDone ? '两个平台都完成' : (s.dyAmount || s.spAmount ? '已记收入' : '—')}
+                    <td>{box(date, PLATFORMS[0])}</td>
+                    <td>{box(date, PLATFORMS[1])}</td>
+                    <td style={{ fontSize: 12, color: s.allDone ? '#15803d' : '#c9cdd4' }}>
+                      {s.allDone ? '两个平台都完成' : (s.anyDone ? '完成 1 个' : '—')}
                     </td>
                   </tr>
                 )

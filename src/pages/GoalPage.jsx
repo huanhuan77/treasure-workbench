@@ -1,5 +1,5 @@
-// 目标进度（手机端）：抖音 100 元/天、视频号 20 元/天，每月 1 号清零，每天独立结算。
-// 页面上手填当天两个平台的实际收入，够了自动打勾；也可以手动勾/取消（例如漏记补记）。
+// 目标进度（手机端）：抖音 100 元/天、视频号 20 元/天。
+// 形态就是一份 todolist：一天两条（抖音、视频号），赚够了就勾上；每月 1 号清零重来。
 import { useMemo, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import {
@@ -28,31 +28,61 @@ function Header({ onBack }) {
   )
 }
 
+// 单条「待办」：一个平台的当天目标。点整行即可勾选/取消。
+function GoalItem({ platform, done, onToggle }) {
+  return (
+    <button
+      onClick={onToggle}
+      style={{
+        width: '100%', display: 'flex', alignItems: 'center', gap: 10,
+        padding: '12px 12px', borderRadius: 12, cursor: 'pointer',
+        border: `1px solid ${done ? '#bbf7d0' : '#f0dfe7'}`,
+        background: done ? '#f2fdf6' : '#fff',
+        textAlign: 'left',
+      }}
+    >
+      <span style={{
+        width: 22, height: 22, borderRadius: 7, flexShrink: 0,
+        border: done ? 'none' : '2px solid #e3cfd9',
+        background: done ? '#22c55e' : '#fff',
+        color: '#fff', fontSize: 14, fontWeight: 900, lineHeight: '22px', textAlign: 'center',
+      }}>{done ? '✓' : ''}</span>
+      <span style={{ display: 'flex', alignItems: 'center', gap: 6, minWidth: 0 }}>
+        <span style={{ width: 7, height: 7, borderRadius: '50%', background: platform.color, flexShrink: 0 }} />
+        <span style={{
+          fontSize: 14, fontWeight: 700,
+          color: done ? '#9ca3af' : '#374151',
+          textDecoration: done ? 'line-through' : 'none',
+        }}>{platform.label}</span>
+      </span>
+      <span style={{ marginLeft: 'auto', fontSize: 12, color: done ? '#86efac' : '#9ca3af', flexShrink: 0 }}>
+        {platform.target} 元
+      </span>
+    </button>
+  )
+}
+
 export default function GoalPage() {
   const navigate = useNavigate()
   const [goals, setGoals] = useState(() => loadGoals())
   const today = todayStr()
-  const [selDate, setSelDate] = useState(today)
   const [view, setView] = useState(() => {
     const d = new Date()
     return { y: d.getFullYear(), m: d.getMonth() + 1 }
   })
 
-  const setField = (date, key, value) => {
-    const next = { ...goals, [date]: { ...(goals[date] || {}), [key]: value, updatedAt: Date.now() } }
+  const toggle = (date, key) => {
+    const cur = dayStats(goals, date)[key]
+    const next = { ...goals, [date]: { ...(goals[date] || {}), [key]: !cur, updatedAt: Date.now() } }
     setGoals(next)
     saveGoals(next)
   }
 
-  const selStats = dayStats(goals, selDate)
   const summary = useMemo(() => monthSummary(goals, view.y, view.m, today), [goals, view, today])
 
-  // 日历：周一起始，前导空格补齐
-  const days = monthDates(view.y, view.m)
-  const firstWeekday = (() => {
-    const w = new Date(view.y, view.m - 1, 1).getDay()   // 0=周日
-    return (w + 6) % 7                                    // 变成 0=周一
-  })()
+  // 清单：当月已过的日子，从最新往回排（今天的在最上面）
+  const list = monthDates(view.y, view.m).filter((d) => d <= today).reverse()
+  const isThisMonth = view.y === Number(today.slice(0, 4)) && view.m === Number(today.slice(5, 7))
 
   const shiftMonth = (delta) => {
     setView((v) => {
@@ -63,34 +93,9 @@ export default function GoalPage() {
     })
   }
 
-  const cell = (date) => {
-    const s = dayStats(goals, date)
-    const day = Number(date.slice(8, 10))
-    const isToday = date === today
-    const isSel = date === selDate
-    const future = date > today
-    return (
-      <button
-        key={date}
-        onClick={() => setSelDate(date)}
-        style={{
-          aspectRatio: '1 / 1', border: isSel ? `2px solid ${PINK}` : '1px solid #f4e6ec',
-          borderRadius: 10, background: isToday ? '#fff6fa' : '#fff',
-          display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center',
-          gap: 3, cursor: 'pointer', padding: 0, opacity: future ? 0.45 : 1,
-        }}
-      >
-        <span style={{ fontSize: 12, fontWeight: isToday ? 800 : 600, color: isToday ? DEEP : '#6b7280' }}>{day}</span>
-        <span style={{ display: 'flex', gap: 3 }}>
-          {PLATFORMS.map((p) => (
-            <span key={p.key} style={{
-              width: 6, height: 6, borderRadius: '50%',
-              background: s[p.key + 'Done'] ? '#22c55e' : (s[p.key + 'Amount'] > 0 ? '#fbbf24' : '#e5e7eb'),
-            }} />
-          ))}
-        </span>
-      </button>
-    )
+  const weekdayOf = (date) => {
+    const [y, m, d] = date.split('-').map(Number)
+    return ['周日', '周一', '周二', '周三', '周四', '周五', '周六'][new Date(y, m - 1, d).getDay()]
   }
 
   return (
@@ -105,86 +110,70 @@ export default function GoalPage() {
           <button onClick={() => shiftMonth(1)} style={navBtn}>›</button>
         </div>
 
-        {/* 选中日期：今天 or 点选的某天 */}
-        <div style={{ background: '#fff', borderRadius: 14, padding: 14, boxShadow: '0 1px 3px rgba(0,0,0,0.05)', marginBottom: 12 }}>
-          <div style={{ display: 'flex', alignItems: 'baseline', gap: 6, marginBottom: 10 }}>
-            <span style={{ fontSize: 14, fontWeight: 800, color: '#1f2937' }}>
-              {selDate === today ? '今天' : selDate.slice(5).replace('-', ' 月 ') + ' 日'}
-            </span>
-            <span style={{ fontSize: 11, color: '#9ca3af' }}>{selDate}</span>
-            {selDate !== today && (
-              <button onClick={() => setSelDate(today)} style={{
-                marginLeft: 'auto', border: 'none', background: '#fdf1f6', color: DEEP,
-                fontSize: 11, padding: '3px 8px', borderRadius: 6, cursor: 'pointer',
-              }}>回到今天</button>
-            )}
+        {/* 今天：置顶的大条，一天两条 */}
+        {isThisMonth && (
+          <div style={{ background: '#fff', borderRadius: 14, padding: 12, boxShadow: '0 1px 3px rgba(0,0,0,0.05)', marginBottom: 12 }}>
+            <div style={{ display: 'flex', alignItems: 'baseline', gap: 6, marginBottom: 10, paddingLeft: 2 }}>
+              <span style={{ fontSize: 14, fontWeight: 800, color: '#1f2937' }}>今天</span>
+              <span style={{ fontSize: 11, color: '#9ca3af' }}>{today} {weekdayOf(today)}</span>
+            </div>
+            {PLATFORMS.map((p) => (
+              <div key={p.key} style={{ marginBottom: 8 }}>
+                <GoalItem platform={p} done={dayStats(goals, today)[p.key]} onToggle={() => toggle(today, p.key)} />
+              </div>
+            ))}
           </div>
+        )}
 
-          {PLATFORMS.map((p) => {
-            const amount = selStats[p.key + 'Amount']
-            const done = selStats[p.key + 'Done']
-            const pct = Math.min(100, p.target ? (amount / p.target) * 100 : 0)
+        {/* 本月清单 */}
+        <div style={{ background: '#fff', borderRadius: 14, padding: 12, boxShadow: '0 1px 3px rgba(0,0,0,0.05)', marginBottom: 12 }}>
+          <div style={{ fontSize: 13, fontWeight: 800, color: '#374151', marginBottom: 10, paddingLeft: 2 }}>
+            {view.m} 月清单 <span style={{ fontSize: 11, fontWeight: 500, color: '#9ca3af' }}>共 {list.length} 天</span>
+          </div>
+          {list.length === 0 && (
+            <div style={{ textAlign: 'center', padding: '24px 0', fontSize: 12, color: '#cbd5e1' }}>这个月还没有记录</div>
+          )}
+          {list.map((date) => {
+            const s = dayStats(goals, date)
+            const isToday = date === today
             return (
-              <div key={p.key} style={{ marginBottom: 12 }}>
-                <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 6 }}>
-                  <span style={{ width: 8, height: 8, borderRadius: '50%', background: p.color }} />
-                  <span style={{ fontSize: 13, fontWeight: 700, color: '#374151' }}>{p.label}</span>
-                  <span style={{ fontSize: 11, color: '#9ca3af' }}>目标 {p.target} 元/天</span>
+              <div key={date} style={{
+                display: 'flex', alignItems: 'center', gap: 8,
+                padding: '9px 2px', borderTop: '1px solid #f7f1f4',
+              }}>
+                <span style={{
+                  width: 46, flexShrink: 0, fontSize: 12, fontWeight: isToday ? 800 : 600,
+                  color: isToday ? DEEP : '#6b7280', fontVariantNumeric: 'tabular-nums',
+                }}>{date.slice(5)}</span>
+                <span style={{ width: 28, flexShrink: 0, fontSize: 10, color: '#c1c7d0' }}>{weekdayOf(date).replace('周', '')}</span>
+                {PLATFORMS.map((p) => (
                   <button
-                    onClick={() => setField(selDate, p.key + 'Done', !done)}
-                    title="手动勾选 / 取消"
+                    key={p.key}
+                    onClick={() => toggle(date, p.key)}
                     style={{
-                      marginLeft: 'auto', border: 'none', borderRadius: 8, cursor: 'pointer',
-                      padding: '4px 10px', fontSize: 12, fontWeight: 800,
-                      background: done ? '#dcfce7' : '#f3f4f6', color: done ? '#15803d' : '#9ca3af',
+                      flex: 1, minWidth: 0, display: 'flex', alignItems: 'center', gap: 5,
+                      padding: '6px 8px', borderRadius: 8, cursor: 'pointer',
+                      border: `1px solid ${s[p.key] ? '#bbf7d0' : '#f0dfe7'}`,
+                      background: s[p.key] ? '#f2fdf6' : '#fff',
                     }}
-                  >{done ? '✅ 完成' : '❌ 未完成'}</button>
-                </div>
-                <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-                  <input
-                    type="number" inputMode="decimal" placeholder="今天赚了多少"
-                    value={selStats[p.key + 'Amount'] ? String(selStats[p.key + 'Amount']) : ''}
-                    onChange={(e) => setField(selDate, p.key, e.target.value === '' ? 0 : Number(e.target.value))}
-                    style={{
-                      flex: 1, minWidth: 0, padding: '9px 12px', borderRadius: 10,
-                      border: '1px solid #f0dfe7', fontSize: 14, outline: 'none', background: '#fffafc',
-                    }}
-                  />
-                  <span style={{ fontSize: 12, color: '#9ca3af', flexShrink: 0 }}>元</span>
-                </div>
-                <div style={{ height: 6, borderRadius: 3, background: '#f3f4f6', marginTop: 8, overflow: 'hidden' }}>
-                  <div style={{ width: `${pct}%`, height: '100%', background: done ? '#22c55e' : p.color, transition: 'width .3s' }} />
-                </div>
+                  >
+                    <span style={{
+                      width: 16, height: 16, borderRadius: 5, flexShrink: 0,
+                      border: s[p.key] ? 'none' : '1.5px solid #e3cfd9',
+                      background: s[p.key] ? '#22c55e' : '#fff',
+                      color: '#fff', fontSize: 11, fontWeight: 900, lineHeight: '16px', textAlign: 'center',
+                    }}>{s[p.key] ? '✓' : ''}</span>
+                    <span style={{ fontSize: 11, color: s[p.key] ? '#9ca3af' : '#6b7280', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                      {p.label}
+                    </span>
+                  </button>
+                ))}
               </div>
             )
           })}
         </div>
 
-        {/* 月历 */}
-        <div style={{ background: '#fff', borderRadius: 14, padding: 12, boxShadow: '0 1px 3px rgba(0,0,0,0.05)', marginBottom: 12 }}>
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(7,1fr)', gap: 6, marginBottom: 6 }}>
-            {['一', '二', '三', '四', '五', '六', '日'].map((w) => (
-              <div key={w} style={{ textAlign: 'center', fontSize: 11, color: '#9ca3af', fontWeight: 700 }}>{w}</div>
-            ))}
-          </div>
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(7,1fr)', gap: 6 }}>
-            {Array.from({ length: firstWeekday }).map((_, i) => <div key={'b' + i} />)}
-            {days.map(cell)}
-          </div>
-          <div style={{ display: 'flex', gap: 12, marginTop: 10, fontSize: 10, color: '#9ca3af', alignItems: 'center' }}>
-            <span style={{ display: 'flex', alignItems: 'center', gap: 4 }}>
-              <i style={{ width: 6, height: 6, borderRadius: '50%', background: '#22c55e' }} />达标
-            </span>
-            <span style={{ display: 'flex', alignItems: 'center', gap: 4 }}>
-              <i style={{ width: 6, height: 6, borderRadius: '50%', background: '#fbbf24' }} />有钱但没到
-            </span>
-            <span style={{ display: 'flex', alignItems: 'center', gap: 4 }}>
-              <i style={{ width: 6, height: 6, borderRadius: '50%', background: '#e5e7eb' }} />没记
-            </span>
-          </div>
-        </div>
-
-        {/* 本月汇总 */}
+        {/* 汇总 */}
         <div style={{ background: '#fff', borderRadius: 14, padding: 14, boxShadow: '0 1px 3px rgba(0,0,0,0.05)' }}>
           <div style={{ fontSize: 13, fontWeight: 800, color: '#374151', marginBottom: 10 }}>本月（已过 {summary.passedDays} 天）</div>
           {PLATFORMS.map((p) => {
@@ -193,9 +182,8 @@ export default function GoalPage() {
               <div key={p.key} style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 8 }}>
                 <span style={{ width: 8, height: 8, borderRadius: '50%', background: p.color }} />
                 <span style={{ fontSize: 12, color: '#6b7280', width: 44 }}>{p.label}</span>
-                <span style={{ fontSize: 13, fontWeight: 800, color: DEEP }}>{s.doneDays}</span>
-                <span style={{ fontSize: 11, color: '#9ca3af' }}>/ {s.passedDays} 天达标</span>
-                <span style={{ marginLeft: 'auto', fontSize: 12, color: '#6b7280' }}>共 ¥{s.amount.toFixed(2)}</span>
+                <span style={{ fontSize: 15, fontWeight: 800, color: DEEP }}>{s.doneDays}</span>
+                <span style={{ fontSize: 11, color: '#9ca3af' }}>/ {summary.passedDays} 天达标</span>
               </div>
             )
           })}
