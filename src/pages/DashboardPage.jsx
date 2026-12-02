@@ -15,7 +15,7 @@ import { useIsDesktop } from '../utils/useIsDesktop'
 import { syncAll } from '../utils/sync'
 import { getStoredToken } from '../utils/cloudBackup'
 import { recordQty } from '../utils/helpers'
-import { PLATFORMS as GOAL_PLATFORMS, loadGoals, dayStats as goalDayStats, monthSummary as goalMonthSummary, todayStr as goalToday } from '../utils/dailyGoal'
+import { PLATFORMS as GOAL_PLATFORMS, loadGoals, saveGoals, dayStats as goalDayStats, monthSummary as goalMonthSummary, todayStr as goalToday } from '../utils/dailyGoal'
 
 // 「账号 + 该账号多少天没发」的双段小胶囊 —— 与 PC 总览的 AccountDays 同一套观感：
 // 左半段用账号主题色底放账号名，右半段放天数；超过该账号阈值的天数标红。
@@ -952,6 +952,14 @@ export function DashboardPage() {
   const goalDoneAmt = goalMonth.dy.doneAmount + goalMonth.sp.doneAmount
   const goalTargetAmt = goalMonth.dy.targetAmount + goalMonth.sp.targetAmount
   const goalDoneCount = GOAL_PLATFORMS.filter((p) => goalDay[p.key]).length
+  // 总览上直接勾当天（与目标进度页同一份数据）；打卡后 saveGoals 会派发 twb-sync-poke 触发云端同步
+  const toggleGoalToday = (e, key) => {
+    if (e) e.stopPropagation()
+    const d = goalToday()
+    const next = { ...goals, [d]: { ...(goals[d] || {}), [key]: !(goals[d]?.[key] === true), updatedAt: Date.now() } }
+    setGoals(next)
+    saveGoals(next)
+  }
 
   // 统计卡点击跳转
   const go = (p) => navigate(p)
@@ -1033,10 +1041,15 @@ export function DashboardPage() {
             {GOAL_PLATFORMS.map((p) => {
               const done = goalDay[p.key]
               return (
-                <div key={p.key} style={{
-                  display: 'flex', alignItems: 'center', gap: '7px', padding: '7px 9px', borderRadius: '9px',
-                  border: `1px solid ${done ? '#bbf7d0' : '#efe6ea'}`, background: done ? '#f2fdf6' : '#fff',
-                }}>
+                <button
+                  key={p.key}
+                  onClick={(e) => toggleGoalToday(e, p.key)}
+                  title={`${p.label} ${p.target} 元 —— 点一下勾今天`}
+                  style={{
+                    display: 'flex', alignItems: 'center', gap: '7px', padding: '7px 9px', borderRadius: '9px', cursor: 'pointer',
+                    border: `1px solid ${done ? '#bbf7d0' : '#efe6ea'}`, background: done ? '#f2fdf6' : '#fff', textAlign: 'left',
+                  }}
+                >
                   <span style={{
                     width: '16px', height: '16px', borderRadius: '5px', flexShrink: 0, textAlign: 'center',
                     border: done ? 'none' : '1.5px solid #e3cfd9', background: done ? p.color : '#fff',
@@ -1044,7 +1057,7 @@ export function DashboardPage() {
                   }}>{done ? '✓' : ''}</span>
                   <span style={{ fontSize: '12.5px', fontWeight: 600, color: done ? '#374151' : '#111' }}>{p.label}</span>
                   <span style={{ marginLeft: 'auto', fontSize: '11.5px', color: '#9ca3af' }}>{p.target} 元</span>
-                </div>
+                </button>
               )
             })}
           </div>

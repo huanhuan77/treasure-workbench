@@ -14,7 +14,7 @@ import { AdQueueCard } from '../components/AdQueueCard'
 import { PublishPlanCard } from '../components/PublishPlanCard'
 import QtyDetailModal from '../components/QtyDetailModal'
 import PlanBadge from '../../components/PlanBadge'
-import { PLATFORMS as GOAL_PLATFORMS, loadGoals, dayStats as goalDayStats, monthSummary as goalMonthSummary, todayStr as goalToday } from '../../utils/dailyGoal'
+import { PLATFORMS as GOAL_PLATFORMS, loadGoals, saveGoals, dayStats as goalDayStats, monthSummary as goalMonthSummary, todayStr as goalToday } from '../../utils/dailyGoal'
 
 // 顶部问候（按时段）
 function greeting() {
@@ -545,6 +545,13 @@ export function PcDashboard() {
   const goalTargetAmt = goalMonth.dy.targetAmount + goalMonth.sp.targetAmount
   const goalGapAmt = goalMonth.dy.gapAmount + goalMonth.sp.gapAmount
   const goalDoneCount = GOAL_PLATFORMS.filter((p) => goalDay[p.key]).length
+  const toggleGoalToday = (e, key) => {
+    if (e) e.stopPropagation()
+    const d = goalToday()
+    const next = { ...goals, [d]: { ...(goals[d] || {}), [key]: !(goals[d]?.[key] === true), updatedAt: Date.now() } }
+    setGoals(next)
+    saveGoals(next)
+  }
 
   return (
     <>
@@ -634,10 +641,15 @@ export function PcDashboard() {
             {GOAL_PLATFORMS.map((p) => {
               const done = goalDay[p.key]
               return (
-                <div key={p.key} style={{
-                  display: 'flex', alignItems: 'center', gap: 7, padding: '5px 11px', borderRadius: 9,
-                  border: `1px solid ${done ? '#bbf7d0' : '#efe6ea'}`, background: done ? '#f2fdf6' : '#fff',
-                }}>
+                <button
+                  key={p.key}
+                  onClick={(e) => toggleGoalToday(e, p.key)}
+                  title={`${p.label} ${p.target} 元 —— 点一下勾今天`}
+                  style={{
+                    display: 'flex', alignItems: 'center', gap: 7, padding: '5px 11px', borderRadius: 9, cursor: 'pointer',
+                    border: `1px solid ${done ? '#bbf7d0' : '#efe6ea'}`, background: done ? '#f2fdf6' : '#fff',
+                  }}
+                >
                   <span style={{
                     width: 16, height: 16, borderRadius: 5, flexShrink: 0, textAlign: 'center',
                     border: done ? 'none' : '1.5px solid #e3cfd9', background: done ? p.color : '#fff',
@@ -645,7 +657,7 @@ export function PcDashboard() {
                   }}>{done ? '✓' : ''}</span>
                   <span style={{ fontSize: 12.5, fontWeight: 600, color: done ? '#374151' : '#1f2430' }}>{p.label}</span>
                   <span style={{ fontSize: 11.5, color: '#9ca3af' }}>{p.target} 元</span>
-                </div>
+                </button>
               )
             })}
 
