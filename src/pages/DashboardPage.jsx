@@ -953,10 +953,12 @@ export function DashboardPage() {
   const goalTargetAmt = goalMonth.dy.targetAmount + goalMonth.sp.targetAmount
   const goalDoneCount = GOAL_PLATFORMS.filter((p) => goalDay[p.key]).length
 
-  // 出单提醒：今天有没有记过出单（orders[].date 是 YYYY-MM-DD）
-  const todayOrderCount = (orders || []).filter((o) => (o.date || '') === goalToday()).length
-  const lastOrderDay = (orders || []).map((o) => o.date).filter(Boolean).sort().pop() || ''
-  const daysSinceOrder = lastOrderDay ? Math.round((new Date(goalToday()) - new Date(lastOrderDay)) / 86400000) : -1
+  // 出单提醒：出单记的是「昨天」的数据，所以要盯昨天有没有记（orders[].date 是 YYYY-MM-DD）
+  const yDate = new Date(); yDate.setDate(yDate.getDate() - 1)
+  const goalYesterday = goalToday(yDate)
+  const yOrderCount = (orders || []).filter((o) => (o.date || '') === goalYesterday).length
+  const lastOrderDay = (orders || []).map((o) => o.date).filter((d) => d && d < goalYesterday).sort().pop() || ''
+  const daysSinceOrder = lastOrderDay ? Math.round((new Date(goalYesterday) - new Date(lastOrderDay)) / 86400000) : -1
   // 总览上直接勾当天（与目标进度页同一份数据）；打卡后 saveGoals 会派发 twb-sync-poke 触发云端同步
   const toggleGoalToday = (e, key) => {
     if (e) e.stopPropagation()
@@ -1028,26 +1030,26 @@ export function DashboardPage() {
           onClick={() => go('/orders/new')}
           style={{
             display: 'flex', alignItems: 'center', gap: '9px', padding: '10px 12px', borderRadius: '10px', cursor: 'pointer',
-            background: todayOrderCount > 0 ? '#f0fdf4' : '#fff7ed',
-            border: `1px solid ${todayOrderCount > 0 ? '#bbf7d0' : '#fed7aa'}`,
+            background: yOrderCount > 0 ? '#f0fdf4' : '#fff7ed',
+            border: `1px solid ${yOrderCount > 0 ? '#bbf7d0' : '#fed7aa'}`,
             boxShadow: '0 1px 3px rgba(120,90,100,0.06)',
           }}
         >
-          <span style={{ fontSize: '15px', flexShrink: 0 }}>{todayOrderCount > 0 ? '✅' : '⏰'}</span>
+          <span style={{ fontSize: '15px', flexShrink: 0 }}>{yOrderCount > 0 ? '✅' : '⏰'}</span>
           <div style={{ flex: 1, minWidth: 0 }}>
-            <div style={{ fontSize: '12.5px', fontWeight: 700, color: todayOrderCount > 0 ? '#166534' : '#b45309' }}>
-              {todayOrderCount > 0 ? `今天已记 ${todayOrderCount} 条出单` : '今天还没记出单'}
+            <div style={{ fontSize: '12.5px', fontWeight: 700, color: yOrderCount > 0 ? '#166534' : '#b45309' }}>
+              {yOrderCount > 0 ? `昨天已记 ${yOrderCount} 条出单` : `昨天（${Number(goalYesterday.slice(5, 7))}月${Number(goalYesterday.slice(8, 10))}日）的出单还没记`}
             </div>
             <div style={{ fontSize: '11px', color: '#9ca3af', marginTop: '2px', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-              {todayOrderCount > 0
-                ? '别忘了把今天的都补上'
+              {yOrderCount > 0
+                ? '今天的数据明天再记就行'
                 : (lastOrderDay
-                    ? `上次记录 ${lastOrderDay}${daysSinceOrder > 0 ? `（${daysSinceOrder} 天前）` : '（今天）'}`
+                    ? `最近一次记录 ${lastOrderDay}（${daysSinceOrder} 天前）`
                     : '还没有任何出单记录')}
             </div>
           </div>
           <span style={{ fontSize: '11px', fontWeight: 700, color: '#b8517f', whiteSpace: 'nowrap' }}>
-            {todayOrderCount > 0 ? '看记录 ›' : '去记一笔 ›'}
+            {yOrderCount > 0 ? '看记录 ›' : '去补记 ›'}
           </span>
         </div>
       </div>
