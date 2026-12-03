@@ -2435,7 +2435,14 @@ tr:hover .pcv-x--soft {
   position: relative; min-height: 86px; border: 0.5px solid rgba(15,23,42,0.08); border-radius: 10px;
   background: #fcfcfd; display: flex; flex-direction: column; align-items: stretch;
   gap: 3px; cursor: pointer; padding: 6px 6px; text-align: left;
+  /* 条目多的一天不再把整张日历撑高：格子限高，内部自己滚动（用户要求「太长了滚动吧」） */
+  max-height: 118px; overflow-y: auto; overscroll-behavior: contain;
 }
+/* 细滚动条，别把格子挤窄 */
+.ordcal-cell::-webkit-scrollbar { width: 6px; }
+.ordcal-cell::-webkit-scrollbar-thumb { background: rgba(238,143,182,0.45); border-radius: 3px; }
+.ordcal-cell::-webkit-scrollbar-thumb:hover { background: rgba(238,143,182,0.7); }
+.ordcal-cell::-webkit-scrollbar-track { background: transparent; }
 .ordcal-cell:hover { border-color: rgba(238,143,182,0.4); }
 .ordcal-cell--off { background: transparent; border-color: transparent; cursor: default; }
 .ordcal-cell--off .ordcal-day { color: #d3d6db; }
