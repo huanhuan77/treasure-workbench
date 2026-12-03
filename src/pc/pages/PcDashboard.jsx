@@ -614,9 +614,10 @@ export function PcDashboard() {
               ? `昨天已记 ${yOrderCount} 条出单`
               : `昨天（${Number(yOrderDay.slice(5, 7))}月${Number(yOrderDay.slice(8, 10))}日）的出单还没记`}
           </span>
-          <span style={{ fontSize: 12, fontWeight: 700, color: '#b8517f' }}>
-            {yOrderCount > 0 ? '看记录 ›' : '去补记 ›'}
-          </span>
+          {/* 已记的时候不再显示「看记录 ›」（用户要求去掉），只剩状态本身；点胶囊仍然能跳去记录 */}
+          {yOrderCount === 0 && (
+            <span style={{ fontSize: 12, fontWeight: 700, color: '#b8517f' }}>去补记 ›</span>
+          )}
         </div>
       </div>
 
