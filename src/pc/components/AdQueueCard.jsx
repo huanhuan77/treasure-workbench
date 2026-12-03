@@ -232,8 +232,8 @@ export function AdQueueCard() {
         {/* 账号筛选胶囊：只在「展开」时显示（与「发布计划」一致） */}
         {expanded && accOptions.length > 1 && (
           <div style={{
-            display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'nowrap',
-            overflowX: 'auto', padding: '0 12px 8px',
+            display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap',
+            rowGap: 6, padding: '0 12px 8px',
           }}>
             <button
               onClick={() => { setAccFilter('') }}

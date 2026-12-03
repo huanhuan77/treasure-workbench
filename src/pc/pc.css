@@ -376,6 +376,27 @@
   }
 }
 
+/* 四块并排（总览：今日目标 + 发布计划 + 待投流 + 待办清单） */
+.pcv-4col {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 16px;
+  align-items: start;
+}
+.pcv-4col > .pcv-card {
+  min-width: 0;
+}
+@media (max-width: 1600px) {
+  .pcv-4col {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+@media (max-width: 860px) {
+  .pcv-4col {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
 /* 待办为空时的一行提示，不要撑成一个大空块 */
 .pcv-inline-empty {
   display: flex;
