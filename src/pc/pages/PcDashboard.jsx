@@ -548,7 +548,8 @@ export function PcDashboard() {
 
   // 出单提醒：出单记的是「昨天」的数据，盯昨天有没有记
   const yDate0 = new Date(); yDate0.setDate(yDate0.getDate() - 1)
-  const yOrderDay = todayStr(yDate0)
+  // 注意：必须用 dailyGoal 的 todayStr（支持传日期），helpers 的 todayStr 不带参数、永远返回今天
+  const yOrderDay = goalToday(yDate0)
   const yOrderCount = (orders || []).filter((o) => (o.date || '') === yOrderDay).length
   const lastOrderDay = (orders || []).map((o) => o.date).filter((d) => d && d < yOrderDay).sort().pop() || ''
   const daysSinceOrder = lastOrderDay ? Math.round((new Date(yOrderDay) - new Date(lastOrderDay)) / 86400000) : -1
