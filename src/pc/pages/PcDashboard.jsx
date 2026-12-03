@@ -594,33 +594,32 @@ export function PcDashboard() {
             <span style={{ fontSize: 11, fontWeight: 700, color: '#fff', background: '#f59e0b', padding: '1px 8px', borderRadius: '8px', marginLeft: 6 }}>{abTotal}</span>
           </button>
         )}
-      </div>
-
-      <div className="pcv-body">
-        {/* 出单提醒：今天没记就是橙色条，点「去记」直接打开新增出单 */}
+        {/* 出单提醒：挪到页头右侧空白（用户要求「提醒放上面」），省掉一整行高度 */}
         <div
-          className="pcv-card"
           onClick={() => navigate('/pc/orders?add=1')}
+          title={yOrderCount > 0
+            ? '昨天已记出单，今天的数据明天再记就行'
+            : (lastOrderDay ? `最近一次记录 ${lastOrderDay}（${daysSinceOrder} 天前）` : '还没有任何出单记录')}
           style={{
-            padding: '10px 16px', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: 10,
+            flexShrink: 0, display: 'flex', alignItems: 'center', gap: 8,
+            padding: '6px 12px', borderRadius: 999, cursor: 'pointer',
             background: yOrderCount > 0 ? '#f0fdf4' : '#fff7ed',
             border: `1px solid ${yOrderCount > 0 ? '#bbf7d0' : '#fed7aa'}`,
           }}
         >
-          <span style={{ fontSize: 15 }}>{yOrderCount > 0 ? '✅' : '⏰'}</span>
-          <span style={{ fontSize: 13, fontWeight: 700, color: yOrderCount > 0 ? '#166534' : '#b45309' }}>
-            {yOrderCount > 0 ? `昨天已记 ${yOrderCount} 条出单` : `昨天（${Number(yOrderDay.slice(5, 7))}月${Number(yOrderDay.slice(8, 10))}日）的出单还没记`}
-          </span>
-          <span style={{ fontSize: 12, color: '#9ca3af' }}>
+          <span style={{ fontSize: 13 }}>{yOrderCount > 0 ? '✅' : '⏰'}</span>
+          <span style={{ fontSize: 12.5, fontWeight: 700, color: yOrderCount > 0 ? '#166534' : '#b45309' }}>
             {yOrderCount > 0
-              ? '今天的数据明天再记就行'
-              : (lastOrderDay ? `最近一次记录 ${lastOrderDay}（${daysSinceOrder} 天前）` : '还没有任何出单记录')}
+              ? `昨天已记 ${yOrderCount} 条出单`
+              : `昨天（${Number(yOrderDay.slice(5, 7))}月${Number(yOrderDay.slice(8, 10))}日）的出单还没记`}
           </span>
-          <span style={{ marginLeft: 'auto', fontSize: 12, fontWeight: 700, color: '#b8517f' }}>
+          <span style={{ fontSize: 12, fontWeight: 700, color: '#b8517f' }}>
             {yOrderCount > 0 ? '看记录 ›' : '去补记 ›'}
           </span>
         </div>
+      </div>
 
+      <div className="pcv-body">
         <div className="pcv-stack">
           {/* 今日目标 + 发布计划 / 待投流 / 待办清单：四块并排，各占 1/4 宽（用户要求把目标卡收进这一排） */}
           <div className="pcv-4col">
