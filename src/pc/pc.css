@@ -2436,7 +2436,7 @@ tr:hover .pcv-x--soft {
   background: #fcfcfd; display: flex; flex-direction: column; align-items: stretch;
   gap: 3px; cursor: pointer; padding: 6px 6px; text-align: left;
   /* 条目多的一天不再把整张日历撑高：格子限高，内部自己滚动（用户要求「太长了滚动吧」） */
-  max-height: 118px; overflow-y: auto; overscroll-behavior: contain;
+  max-height: 200px; overflow-y: auto; overscroll-behavior: contain;
 }
 /* 细滚动条，别把格子挤窄 */
 .ordcal-cell::-webkit-scrollbar { width: 6px; }
