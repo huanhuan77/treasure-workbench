@@ -31,11 +31,11 @@ const todayStr = () => {
   return ymd(t.getFullYear(), t.getMonth(), t.getDate())
 }
 
-// 每条记事 = { t: 文本, done: 是否完成 }；兼容早期存的纯字符串数组
+// 每条记事 = { t: 文本, done: 是否完成, important: 是否重要 }；兼容早期存的纯字符串数组
 const normItem = (it) => {
-  if (typeof it === 'string') return { t: it, done: false }
-  if (it && typeof it === 'object') return { t: String(it.t || ''), done: !!it.done }
-  return { t: '', done: false }
+  if (typeof it === 'string') return { t: it, done: false, important: false }
+  if (it && typeof it === 'object') return { t: String(it.t || ''), done: !!it.done, important: !!it.important }
+  return { t: '', done: false, important: false }
 }
 
 function loadMemo() {
@@ -113,7 +113,7 @@ export default function YearMemoPage() {
     touchDay(date) // 记这一天的改动时间，同步时用它判断哪边更新
     setMemo((prev) => {
       const copy = { ...prev }
-      const list = next.map((it) => ({ t: it.t || '', done: !!it.done }))
+      const list = next.map((it) => ({ t: it.t || '', done: !!it.done, important: !!it.important }))
       if (list.length) copy[date] = list
       else delete copy[date]
       return copy
@@ -208,10 +208,11 @@ export default function YearMemoPage() {
       label: `${d.getFullYear()} 年 ${d.getMonth() + 1} 月 ${d.getDate()} 日 · ${WEEK_LABEL[(d.getDay() + 6) % 7]}`,
       setItem: (i, v) => writeDay(dayModal, items.map((it, k) => (k === i ? { ...it, t: v } : it))),
       toggle: (i) => writeDay(dayModal, items.map((it, k) => (k === i ? { ...it, done: !it.done } : it))),
+      toggleImp: (i) => writeDay(dayModal, items.map((it, k) => (k === i ? { ...it, important: !it.important } : it))),
       del: (i) => writeDay(dayModal, items.filter((_, k) => k !== i)),
       add: () => {
         if (items.length >= MAX_PER_DAY) return
-        writeDay(dayModal, [...items, { t: '', done: false }])
+        writeDay(dayModal, [...items, { t: '', done: false, important: false }])
       },
     }
   })()
@@ -325,7 +326,10 @@ export default function YearMemoPage() {
                         <span
                           title={it.t}
                           style={{
-                            flex: '0 1 auto', minWidth: 0, fontSize: 15, lineHeight: '22px', color: '#111',
+                            flex: '0 1 auto', minWidth: 0, fontSize: 15, lineHeight: '22px',
+                            // 标了「重要」的条目在日历里显示红色（用户要求），完成状态仍然淡化 + 删除线
+                            color: it.important ? '#d92b2b' : '#111',
+                            fontWeight: it.important ? 700 : 400,
                             whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis',
                             textDecoration: it.done ? 'line-through' : 'none', opacity: it.done ? 0.5 : 1,
                           }}
@@ -437,10 +441,21 @@ export default function YearMemoPage() {
                   placeholder="写点什么…"
                   style={{
                     flex: 1, minWidth: 0, fontSize: 15, lineHeight: 1.5, padding: '8px 10px', fontFamily: 'inherit',
-                    border: `1.5px solid ${G.line}`, borderRadius: 10, outline: 'none', resize: 'vertical',
-                    background: '#fbfdf8', color: G.text,
+                    border: `1.5px solid ${it.important ? '#f0b3ae' : G.line}`, borderRadius: 10, outline: 'none', resize: 'vertical',
+                    background: it.important ? '#fffafa' : '#fbfdf8', color: it.important ? '#c0392b' : G.text,
                   }}
                 />
+                {/* 重要标记：点了星变红，日历里这条记事就显示红色 */}
+                <button
+                  onClick={() => modalInfo.toggleImp(i)}
+                  title={it.important ? '取消重要标记' : '标记为重要（日历里显示红色）'}
+                  style={{
+                    flex: '0 0 auto', width: 36, height: 36, marginTop: 2, padding: 0, borderRadius: 8, cursor: 'pointer',
+                    border: `1.5px solid ${it.important ? '#e02424' : G.line}`,
+                    background: it.important ? '#fdecea' : '#fff',
+                    color: it.important ? '#e02424' : '#b6c3ac', fontSize: 17, lineHeight: 1,
+                  }}
+                >{it.important ? '★' : '☆'}</button>
                 <button
                   onClick={() => modalInfo.del(i)}
                   style={{ border: 'none', background: '#fdecea', color: '#c0392b', borderRadius: 8, fontSize: 13, padding: '8px 12px', marginTop: 2, cursor: 'pointer' }}
