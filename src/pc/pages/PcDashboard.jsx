@@ -672,9 +672,6 @@ export function PcDashboard() {
           {/* 发布计划：产品 / 账号 / 数量 / 时间（store.publishPlans，随云同步） */}
           <PublishPlanCard />
 
-          {/* 待投流：与手机端同一份数据（store.adQueue），从已发布视频里挑，状态行内可改 */}
-          <AdQueueCard />
-
           {/* 待办清单：空的时候只占一行，不留大块空白 */}
           <div className="pcv-card">
             <div className="pcv-card-h">
@@ -736,6 +733,9 @@ export function PcDashboard() {
               </>
             )}
           </div>
+
+          {/* 待投流：与手机端同一份数据（store.adQueue），从已发布视频里挑，状态行内可改 */}
+          <AdQueueCard />
 
           </div>{/* /pcv-4col */}
 
