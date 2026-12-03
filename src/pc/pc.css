@@ -379,7 +379,8 @@
 /* 四块并排（总览：今日目标 + 发布计划 + 待投流 + 待办清单） */
 .pcv-4col {
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
+  /* 发布计划（第 2 块）需要放更多行，给它更大的宽度，其余三块相应收窄 */
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.7fr) minmax(0, 1fr) minmax(0, 1fr);
   gap: 16px;
   align-items: start;
 }
