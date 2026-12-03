@@ -1007,20 +1007,6 @@ export function DashboardPage() {
 
       {/* PC 工作台：顶部指标条。手机端整体隐藏（.pc-stats 默认 display:none），
           只在 ≥768px 由 index.css 打开成四列网格，所以手机端布局完全不受影响。 */}
-      <div className="pc-stats">
-        {[
-          { label: '样品总数', value: samples.length, to: '/samples' },
-          { label: '待办未完成', value: todoUndone, to: '/todos' },
-          { label: '发布提醒', value: remindTotal, to: '/publish-reminders' },
-          { label: '出单记录', value: orders.length, to: '/orders' },
-        ].map((m) => (
-          <button key={m.label} className="pc-stat" onClick={() => go(m.to)}>
-            <span className="pc-stat-label">{m.label}</span>
-            <span className="pc-stat-value">{m.value}</span>
-          </button>
-        ))}
-      </div>
-
       {/* 收支卡片已移到「更多」侧边栏（/finance），总览不再占位 */}
 
       {/* 出单提醒：今天没记就橙色提示，点一下直接去新增出单；记了就转绿报数 */}

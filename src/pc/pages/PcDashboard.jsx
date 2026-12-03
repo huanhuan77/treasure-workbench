@@ -597,38 +597,6 @@ export function PcDashboard() {
       </div>
 
       <div className="pcv-body">
-        <div className="pcv-metrics">
-          {/* 每张卡一个语义色：左侧 3px 色条 + 数字同色。
-              值为 0 时整卡转灰（「有数才亮」）——否则四个 0 会跟真数据抢注意力。
-              颜色仍只用现有那三档语义色 + 品牌粉，不新增色板。
-              每张卡右侧一个「＋」：就地新增对应的东西（用户要求加在卡片里）。 */}
-          {/* 「新增」统一改成「跳到对应页面并自动打开那页的新增弹窗」（?add=1），
-              这样加完能顺手在列表里看到刚加的那条，而不是在总览上弹一个孤立的表单。 */}
-          {[
-            /* 样品总数：**不含已放弃**，与样品记录页「N / N 个样品」「全部胶囊」同一口径（用户要求「只统计这个」） */
-            { label: '样品总数', value: samples.filter((s) => getTopStatus(s) !== 'abandoned').length, accent: '#b8517f', addLabel: '新增样品', onAdd: () => navigate('/pc/samples?add=1') },
-            { label: '待办未完成', value: todoUndone, accent: '#a97c46', addLabel: '新增待办', onAdd: () => navigate('/pc/todos') },
-            { label: '发布提醒', value: all.reminders.length, accent: '#b96a66', addLabel: '记一条发布', onAdd: () => navigate('/pc/publish-records?add=1') },
-            // 出单数量（件数合计），不是记录条数（用户要求「改成出单数量」）
-            { label: '出单数量', value: (orders || []).reduce((n, o) => n + (Number(o.qty) > 0 ? Number(o.qty) : 1), 0), accent: '#5f8a74', addLabel: '记出单', onAdd: () => navigate('/pc/orders?add=1') },
-          ].map((m) => {
-            const on = m.value > 0
-            return (
-              <div
-                key={m.label}
-                className="pcv-metric"
-                style={{ borderLeft: `3px solid ${on ? m.accent : '#e5e7eb'}` }}
-              >
-                <div className="pcv-metric-body">
-                  <div className="pcv-metric-label">{m.label}</div>
-                  <div className="pcv-metric-value" style={{ color: on ? m.accent : '#c9cdd4' }}>{m.value}</div>
-                </div>
-                <button className="pcv-metric-add" title={m.addLabel} onClick={m.onAdd}>新增</button>
-              </div>
-            )
-          })}
-        </div>
-
         {/* 出单提醒：今天没记就是橙色条，点「去记」直接打开新增出单 */}
         <div
           className="pcv-card"
