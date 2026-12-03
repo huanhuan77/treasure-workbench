@@ -10,6 +10,7 @@ import { OrderDialog } from './OrderDialog'
 const RANGES = [
   { key: '', label: '全部' },
   { key: 'today', label: '今天' },
+  { key: 'yesterday', label: '昨天' },
   { key: 'last7', label: '近7天' },
   { key: 'thisWeek', label: '本周' },
   { key: 'thisMonth', label: '本月' },
