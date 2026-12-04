@@ -595,30 +595,24 @@ export function PcDashboard() {
             <span style={{ fontSize: 11, fontWeight: 700, color: '#fff', background: '#f59e0b', padding: '1px 8px', borderRadius: '8px', marginLeft: 6 }}>{abTotal}</span>
           </button>
         )}
-        {/* 出单提醒：挪到页头右侧空白（用户要求「提醒放上面」），省掉一整行高度 */}
-        <div
-          onClick={() => navigate('/pc/orders?add=1')}
-          title={yOrderCount > 0
-            ? '昨天已记出单，今天的数据明天再记就行'
-            : (lastOrderDay ? `最近一次记录 ${lastOrderDay}（${daysSinceOrder} 天前）` : '还没有任何出单记录')}
-          style={{
-            flexShrink: 0, display: 'flex', alignItems: 'center', gap: 8,
-            padding: '6px 12px', borderRadius: 999, cursor: 'pointer',
-            background: yOrderCount > 0 ? '#f0fdf4' : '#fff7ed',
-            border: `1px solid ${yOrderCount > 0 ? '#bbf7d0' : '#fed7aa'}`,
-          }}
-        >
-          <span style={{ fontSize: 13 }}>{yOrderCount > 0 ? '✅' : '⏰'}</span>
-          <span style={{ fontSize: 12.5, fontWeight: 700, color: yOrderCount > 0 ? '#166534' : '#b45309' }}>
-            {yOrderCount > 0
-              ? `昨天已记 ${yOrderCount} 条出单`
-              : `昨天（${Number(yOrderDay.slice(5, 7))}月${Number(yOrderDay.slice(8, 10))}日）的出单还没记`}
-          </span>
-          {/* 已记的时候不再显示「看记录 ›」（用户要求去掉），只剩状态本身；点胶囊仍然能跳去记录 */}
-          {yOrderCount === 0 && (
+        {/* 出单提醒：只在昨天漏记时出现（用户要求：已经记了就整条不显示），点胶囊去补记 */}
+        {yOrderCount === 0 && (
+          <div
+            onClick={() => navigate('/pc/orders?add=1')}
+            title={lastOrderDay ? `最近一次记录 ${lastOrderDay}（${daysSinceOrder} 天前）` : '还没有任何出单记录'}
+            style={{
+              flexShrink: 0, display: 'flex', alignItems: 'center', gap: 8,
+              padding: '6px 12px', borderRadius: 999, cursor: 'pointer',
+              background: '#fff7ed', border: '1px solid #fed7aa',
+            }}
+          >
+            <span style={{ fontSize: 13 }}>⏰</span>
+            <span style={{ fontSize: 12.5, fontWeight: 700, color: '#b45309' }}>
+              昨天（{Number(yOrderDay.slice(5, 7))}月{Number(yOrderDay.slice(8, 10))}日）的出单还没记
+            </span>
             <span style={{ fontSize: 12, fontWeight: 700, color: '#b8517f' }}>去补记 ›</span>
-          )}
-        </div>
+          </div>
+        )}
       </div>
 
       <div className="pcv-body">

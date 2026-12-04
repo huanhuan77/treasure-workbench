@@ -1009,36 +1009,33 @@ export function DashboardPage() {
           只在 ≥768px 由 index.css 打开成四列网格，所以手机端布局完全不受影响。 */}
       {/* 收支卡片已移到「更多」侧边栏（/finance），总览不再占位 */}
 
-      {/* 出单提醒：今天没记就橙色提示，点一下直接去新增出单；记了就转绿报数 */}
-      <div style={{ padding: '6px 8px 0' }}>
-        <div
-          className="pc-card"
-          onClick={() => go('/orders/new')}
-          style={{
-            display: 'flex', alignItems: 'center', gap: '9px', padding: '10px 12px', borderRadius: '10px', cursor: 'pointer',
-            background: yOrderCount > 0 ? '#f0fdf4' : '#fff7ed',
-            border: `1px solid ${yOrderCount > 0 ? '#bbf7d0' : '#fed7aa'}`,
-            boxShadow: '0 1px 3px rgba(120,90,100,0.06)',
-          }}
-        >
-          <span style={{ fontSize: '15px', flexShrink: 0 }}>{yOrderCount > 0 ? '✅' : '⏰'}</span>
-          <div style={{ flex: 1, minWidth: 0 }}>
-            <div style={{ fontSize: '12.5px', fontWeight: 700, color: yOrderCount > 0 ? '#166534' : '#b45309' }}>
-              {yOrderCount > 0 ? `昨天已记 ${yOrderCount} 条出单` : `昨天（${Number(goalYesterday.slice(5, 7))}月${Number(goalYesterday.slice(8, 10))}日）的出单还没记`}
+      {/* 出单提醒：只在昨天漏记时出现（用户要求：已经记了就整条不显示），点一下直接去补记 */}
+      {yOrderCount === 0 && (
+        <div style={{ padding: '6px 8px 0' }}>
+          <div
+            className="pc-card"
+            onClick={() => go('/orders/new')}
+            style={{
+              display: 'flex', alignItems: 'center', gap: '9px', padding: '10px 12px', borderRadius: '10px', cursor: 'pointer',
+              background: '#fff7ed', border: '1px solid #fed7aa',
+              boxShadow: '0 1px 3px rgba(120,90,100,0.06)',
+            }}
+          >
+            <span style={{ fontSize: '15px', flexShrink: 0 }}>⏰</span>
+            <div style={{ flex: 1, minWidth: 0 }}>
+              <div style={{ fontSize: '12.5px', fontWeight: 700, color: '#b45309' }}>
+                昨天（{Number(goalYesterday.slice(5, 7))}月{Number(goalYesterday.slice(8, 10))}日）的出单还没记
+              </div>
+              <div style={{ fontSize: '11px', color: '#9ca3af', marginTop: '2px', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                {lastOrderDay
+                  ? `最近一次记录 ${lastOrderDay}（${daysSinceOrder} 天前）`
+                  : '还没有任何出单记录'}
+              </div>
             </div>
-            <div style={{ fontSize: '11px', color: '#9ca3af', marginTop: '2px', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-              {yOrderCount > 0
-                ? '今天的数据明天再记就行'
-                : (lastOrderDay
-                    ? `最近一次记录 ${lastOrderDay}（${daysSinceOrder} 天前）`
-                    : '还没有任何出单记录')}
-            </div>
+            <span style={{ fontSize: '11px', fontWeight: 700, color: '#b8517f', whiteSpace: 'nowrap' }}>去补记 ›</span>
           </div>
-          <span style={{ fontSize: '11px', fontWeight: 700, color: '#b8517f', whiteSpace: 'nowrap' }}>
-            {yOrderCount > 0 ? '看记录 ›' : '去补记 ›'}
-          </span>
         </div>
-      </div>
+      )}
 
       {/* 今日目标：两条平台目标 + 本月累计，点一下进「目标进度」页去勾 */}
       <div style={{ padding: '6px 8px 0' }}>
