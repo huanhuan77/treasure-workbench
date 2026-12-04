@@ -66,6 +66,8 @@ export default function GoalPage() {
   const navigate = useNavigate()
   const [goals, setGoals] = useState(() => loadGoals())
   const today = todayStr()
+  // 选中日期：月历里点某天 → 上方卡片变成那天，在卡片里勾选（用户要求：格子不再直接勾）
+  const [selDate, setSelDate] = useState(() => todayStr())
   const [view, setView] = useState(() => {
     const d = new Date()
     return { y: d.getFullYear(), m: d.getMonth() + 1 }
@@ -90,12 +92,18 @@ export default function GoalPage() {
 
   const shiftMonth = (delta) => {
     setView((v) => {
-      const m = v.m + delta
-      if (m < 1) return { y: v.y - 1, m: 12 }
-      if (m > 12) return { y: v.y + 1, m: 1 }
-      return { y: v.y, m }
+      let y = v.y
+      let m = v.m + delta
+      if (m < 1) { y -= 1; m = 12 }
+      if (m > 12) { y += 1; m = 1 }
+      const pad = (n) => String(n).padStart(2, '0')
+      // 切到当前月就落回今天，其它月落在 1 号，避免上方卡片停在上个月某天
+      setSelDate(`${y}-${pad(m)}-01` === today ? today : `${y}-${pad(m)}-01`)
+      return { y, m }
     })
   }
+
+  const monthOf = (date) => `${Number(date.slice(5, 7))} 月 ${Number(date.slice(8, 10))} 日`
 
   const weekdayOf = (date) => {
     const [y, m, d] = date.split('-').map(Number)
@@ -114,20 +122,29 @@ export default function GoalPage() {
           <button onClick={() => shiftMonth(1)} style={navBtn}>›</button>
         </div>
 
-        {/* 今天：置顶的大条，一天两条 */}
-        {isThisMonth && (
-          <div style={{ background: '#fff', borderRadius: 14, padding: 12, boxShadow: '0 1px 3px rgba(0,0,0,0.05)', marginBottom: 12 }}>
-            <div style={{ display: 'flex', alignItems: 'baseline', gap: 6, marginBottom: 10, paddingLeft: 2 }}>
-              <span style={{ fontSize: 14, fontWeight: 800, color: '#1f2937' }}>今天</span>
-              <span style={{ fontSize: 11, color: '#9ca3af' }}>{today} {weekdayOf(today)}</span>
-            </div>
-            {PLATFORMS.map((p) => (
-              <div key={p.key} style={{ marginBottom: 8 }}>
-                <GoalItem platform={p} done={dayStats(goals, today)[p.key]} onToggle={() => toggle(today, p.key)} />
-              </div>
-            ))}
+        {/* 选中那天：置顶的大条，点月历切换日期，勾选在这里做 */}
+        <div style={{ background: '#fff', borderRadius: 14, padding: 12, boxShadow: '0 1px 3px rgba(0,0,0,0.05)', marginBottom: 12 }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 6, marginBottom: 10, paddingLeft: 2 }}>
+            <span style={{ fontSize: 14, fontWeight: 800, color: '#1f2937' }}>
+              {selDate === today ? '今天' : `${Number(selDate.slice(5, 7))} 月 ${Number(selDate.slice(8, 10))} 日`}
+            </span>
+            <span style={{ fontSize: 11, color: '#9ca3af' }}>{selDate} {weekdayOf(selDate)}</span>
+            {selDate !== today && (
+              <button
+                onClick={() => setSelDate(today)}
+                style={{
+                  marginLeft: 'auto', border: '1px solid #f0dfe7', background: '#fff6fa', color: DEEP,
+                  borderRadius: 8, padding: '3px 10px', fontSize: 11, fontWeight: 700, cursor: 'pointer',
+                }}
+              >回到今天</button>
+            )}
           </div>
-        )}
+          {PLATFORMS.map((p) => (
+            <div key={p.key} style={{ marginBottom: 8 }}>
+              <GoalItem platform={p} done={dayStats(goals, selDate)[p.key]} onToggle={() => toggle(selDate, p.key)} />
+            </div>
+          ))}
+        </div>
 
         {/* 月历：每格两个小方块，抖音、视频号各一个，点一下就勾上 */}
         <div style={{ background: '#fff', borderRadius: 14, padding: 12, boxShadow: '0 1px 3px rgba(0,0,0,0.05)', marginBottom: 12 }}>
@@ -147,13 +164,19 @@ export default function GoalPage() {
               const isToday = date === today
               const future = date > today
               return (
-                <div key={date} style={{
-                  borderRadius: 9, padding: '5px 2px 6px',
-                  border: isToday ? `2px solid ${PINK}` : '1px solid #f4e6ec',
-                  background: isToday ? '#fff6fa' : '#fff',
-                  opacity: future ? 0.4 : 1,
-                  display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 4,
-                }}>
+                <div
+                  key={date}
+                  onClick={() => setSelDate(date)}
+                  title={`点一下，在上方勾选 ${monthOf(date)}`}
+                  style={{
+                    borderRadius: 9, padding: '5px 2px 6px',
+                    border: date === selDate ? `2px solid ${PINK}` : '1px solid #f4e6ec',
+                    background: date === selDate ? '#fff6fa' : '#fff',
+                    opacity: future ? 0.4 : 1,
+                    cursor: 'pointer',
+                    display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 4,
+                  }}
+                >
                   <span style={{ fontSize: 11, fontWeight: isToday ? 800 : 600, color: isToday ? DEEP : '#6b7280', lineHeight: 1 }}>{day}</span>
                   <div style={{ display: 'flex', gap: 3 }}>
                     {PLATFORMS.map((p) => {
@@ -161,18 +184,16 @@ export default function GoalPage() {
                       const past = date < today
                       const miss = past && !s[p.key]
                       return (
-                        <button
+                        <span
                           key={p.key}
-                          onClick={() => toggle(date, p.key)}
-                          title={miss ? `${p.label} · 这天没勾，点一下补勾` : `${p.label} · ${p.target} 元`}
+                          title={`${p.label} · ${p.target} 元`}
                           style={{
                             width: 15, height: 15, borderRadius: 4, padding: 0,
-                            cursor: 'pointer',
                             border: s[p.key] ? 'none' : `1.5px solid ${miss ? '#cfd4dc' : '#e3cfd9'}`,
                             background: s[p.key] ? p.color : (miss ? '#e7e9ee' : '#fff'),
                             color: miss ? '#a3a9b3' : '#fff', fontSize: 9, fontWeight: 900, lineHeight: '15px', textAlign: 'center',
                           }}
-                        >{s[p.key] ? '✓' : ''}</button>
+                        >{s[p.key] ? '✓' : ''}</span>
                       )
                     })}
                   </div>
@@ -186,7 +207,7 @@ export default function GoalPage() {
                 <i style={{ width: 9, height: 9, borderRadius: 3, background: p.color }} />{p.label} {p.target} 元
               </span>
             ))}
-            <span>点方块直接打勾 · 漏了可以补勾</span>
+            <span>点某一天，在上方勾选 · 漏了可以补勾</span>
           </div>
         </div>
 
