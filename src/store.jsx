@@ -4647,6 +4647,8 @@ export function StoreProvider({ children }) {
           }
           next.execByAccount = exec2
           next.countsByAccount = counts2
+          // 旧 status 字段会参与 isArchivedSample 兜底，先清掉再复算，避免「改了还是放弃」
+          delete next.status
           next.autoAbandoned = false
           next.autoAbandonedByAccount = {}
           next.suggestAbandonedByAccount = {}

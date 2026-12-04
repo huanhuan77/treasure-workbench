@@ -125,6 +125,9 @@ export function isArchivedSample(s) {
   const exec = (s.execByAccount && typeof s.execByAccount === 'object') ? s.execByAccount : {}
   const vals = Object.values(exec).filter(Boolean)
   if (vals.length && vals.every((v) => v === 'abandoned')) return true
+  // 显式 archived === false 时不再拿旧 status 兜底：否则「从放弃改回已拍」会被旧 status 自锁，
+  // 保存后 recomputeTopStatus 又算回 abandoned（用户反馈「改成已拍还是显示已放弃」）
+  if (s.archived === false) return false
   return s.status === 'abandoned'
 }
 
