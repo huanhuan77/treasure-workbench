@@ -9,6 +9,8 @@ import {
 export function PcGoal() {
   const today = todayStr()
   const [goals, setGoals] = useState(() => loadGoals())
+  // 选中日期：点月历某天 → 顶部勾选条切到那天，格子本身不再直接勾
+  const [selDate, setSelDate] = useState(() => todayStr())
   const [view, setView] = useState(() => {
     const d = new Date()
     return { y: d.getFullYear(), m: d.getMonth() + 1 }
@@ -30,11 +32,21 @@ export function PcGoal() {
 
   const shiftMonth = (delta) => {
     setView((v) => {
-      const m = v.m + delta
-      if (m < 1) return { y: v.y - 1, m: 12 }
-      if (m > 12) return { y: v.y + 1, m: 1 }
-      return { y: v.y, m }
+      let y = v.y
+      let m = v.m + delta
+      if (m < 1) { y -= 1; m = 12 }
+      if (m > 12) { y += 1; m = 1 }
+      const pad = (n) => String(n).padStart(2, '0')
+      const first = `${y}-${pad(m)}-01`
+      // 切回当前月就落今天，其它月落 1 号
+      setSelDate(first === today ? today : first)
+      return { y, m }
     })
+  }
+
+  const weekdayOf = (date) => {
+    const [y, m, d] = date.split('-').map(Number)
+    return ['周日', '周一', '周二', '周三', '周四', '周五', '周六'][new Date(y, m - 1, d).getDay()]
   }
 
   const box = (date, p) => {
@@ -121,7 +133,35 @@ export function PcGoal() {
         </div>
 
         <div className="pcv-card" style={{ flex: 1, minHeight: 0, overflow: 'auto', padding: 14 }}>
-          {/* 月历：每格标题日期 + 两行平台勾选（抖音、视频号），点方块即勾 */}
+          {/* 选中那天：勾选只在上面这条做 */}
+          <div style={{
+            display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap',
+            padding: '8px 10px', borderRadius: 10, background: '#fff8fb',
+            border: '1px solid #f7e4ed', marginBottom: 12,
+          }}>
+            <div style={{ display: 'flex', alignItems: 'baseline', gap: 6, minWidth: 150 }}>
+              <span style={{ fontSize: 14, fontWeight: 800, color: '#b8517f' }}>
+                {selDate === today ? '今天' : `${Number(selDate.slice(5, 7))} 月 ${Number(selDate.slice(8, 10))} 日`}
+              </span>
+              <span style={{ fontSize: 12, color: '#9ca3af' }}>{selDate} {weekdayOf(selDate)}</span>
+            </div>
+            <div style={{ display: 'flex', gap: 8, flex: 1, minWidth: 320 }}>
+              {PLATFORMS.map((p) => (
+                <div key={p.key} style={{ flex: 1, maxWidth: 320 }}>{box(selDate, p)}</div>
+              ))}
+            </div>
+            {selDate !== today && (
+              <button
+                onClick={() => setSelDate(today)}
+                style={{
+                  border: '1px solid #f0dfe7', background: '#fff', color: '#b8517f',
+                  borderRadius: 8, padding: '5px 12px', fontSize: 12, fontWeight: 700, cursor: 'pointer',
+                }}
+              >回到今天</button>
+            )}
+          </div>
+
+          {/* 月历：点某天选中，勾选在上面那条做 */}
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(7, 1fr)', gap: 8, marginBottom: 8 }}>
             {['星期一', '星期二', '星期三', '星期四', '星期五', '星期六', '星期日'].map((w) => (
               <div key={w} style={{ textAlign: 'center', fontSize: 12, fontWeight: 700, color: '#9ca3af' }}>{w}</div>
@@ -134,12 +174,18 @@ export function PcGoal() {
               const isToday = date === today
               const future = date > today
               return (
-                <div key={date} style={{
-                  border: isToday ? '2px solid #ee8fb6' : '1px solid #f0e6ea',
-                  borderRadius: 10, padding: '8px 8px 10px', minHeight: 92,
-                  background: isToday ? '#fff8fb' : '#fff', opacity: future ? 0.45 : 1,
-                  display: 'flex', flexDirection: 'column', gap: 6,
-                }}>
+                <div
+                  key={date}
+                  onClick={() => setSelDate(date)}
+                  title={`点一下，在上面勾选 ${Number(date.slice(5, 7))} 月 ${Number(date.slice(8, 10))} 日`}
+                  style={{
+                    border: date === selDate ? '2px solid #ee8fb6' : '1px solid #f0e6ea',
+                    borderRadius: 10, padding: '8px 8px 10px', minHeight: 92,
+                    background: date === selDate ? '#fff8fb' : '#fff', opacity: future ? 0.45 : 1,
+                    cursor: 'pointer',
+                    display: 'flex', flexDirection: 'column', gap: 6,
+                  }}
+                >
                   <div style={{ fontSize: 12, fontWeight: isToday ? 800 : 600, color: isToday ? '#b8517f' : '#6b7280' }}>
                     {Number(date.slice(8, 10))} 日{isToday ? ' · 今天' : ''}
                   </div>
@@ -149,13 +195,12 @@ export function PcGoal() {
                     const past = date < today
                     const miss = past && !done
                     return (
-                      <button
+                      <span
                         key={p.key}
-                        onClick={() => toggle(date, p.key)}
-                        title={miss ? `${p.label} · 这天没勾，点一下补勾` : `${p.label} ${p.target} 元 —— 点一下勾选 / 取消`}
+                        title={`${p.label} ${p.target} 元`}
                         style={{
                           display: 'flex', alignItems: 'center', gap: 6, padding: '4px 6px',
-                          borderRadius: 7, cursor: 'pointer',
+                          borderRadius: 7,
                           border: `1px solid ${done ? '#bbf7d0' : (miss ? '#dcdfe5' : '#f0dfe7')}`,
                           background: done ? '#f2fdf6' : '#fff', width: '100%',
                         }}
@@ -171,7 +216,7 @@ export function PcGoal() {
                           overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap',
                           textDecoration: done ? 'line-through' : 'none',
                         }}>{p.label}</span>
-                      </button>
+                      </span>
                     )
                   })}
                 </div>
