@@ -36,13 +36,20 @@ export function SamplePickerPage({
   }
 
   return (
-    <div className="app-container scroll-lock-page" style={{ display: 'flex', flexDirection: 'column', background: 'linear-gradient(170deg, #ffe0ea 0%, #ffeef5 38%, #fff8f4 100%)', zIndex: 1000, position: 'relative' }}>
+    // 整页做成真正的全屏覆盖层（position:fixed + zIndex 高于底部导航）。
+    // 之前用普通文档流 + zIndex:1000，底部导航（fixed, zIndex 1000）排在后面会盖住底部「完成」按钮，
+    // iOS 上毛玻璃层还会把下方列表渲染成一片灰、把第一行糊住。这里改为独立全屏层 + 实色背景。
+    <div className="app-container scroll-lock-page" style={{
+      position: 'fixed', top: 0, right: 0, bottom: 0, left: 0,
+      height: 'auto', margin: '0 auto', maxWidth: 480, zIndex: 2000,
+      display: 'flex', flexDirection: 'column',
+      background: 'linear-gradient(170deg, #ffe0ea 0%, #ffeef5 38%, #fff8f4 100%)',
+    }}>
       {/* 全屏头部 */}
       <header style={{
         padding: 'calc(16px + var(--safe-top)) 8px 14px',
         display: 'flex', alignItems: 'center', gap: '12px', flexShrink: 0,
-        borderBottom: '1px solid rgba(0,0,0,0.05)', background: 'rgba(255,255,255,0.75)',
-        backdropFilter: 'blur(12px)', WebkitBackdropFilter: 'blur(12px)',
+        borderBottom: '1px solid rgba(0,0,0,0.05)', background: '#fff6fa',
       }}>
         <button onClick={onBack} style={backBtn} aria-label="返回">‹</button>
         <div style={{ flex: 1, minWidth: 0 }}>
@@ -51,8 +58,12 @@ export function SamplePickerPage({
         </div>
       </header>
 
-      {/* 搜索 + 操作条（固定不随列表滚） */}
-      <div style={{ padding: '12px 8px 8px', flexShrink: 0 }}>
+      {/* 搜索 + 操作条（固定不随列表滚）：实色背景 + 独立层级，避免 iOS 上列表内容透上来 */}
+      <div style={{
+        padding: '12px 8px 8px', flexShrink: 0,
+        position: 'relative', zIndex: 2, background: '#fff4f8',
+        boxShadow: '0 6px 10px -8px rgba(120,90,100,0.18)',
+      }}>
         <input
           autoFocus
           placeholder={placeholder}
@@ -111,21 +122,20 @@ export function SamplePickerPage({
         </div>
       </div>
 
-      {/* 列表滚动区（底部留出固定确定栏高度） */}
+      {/* 列表滚动区（底部确定栏现在在容器内，不用再预留 fixed 高度） */}
       <div style={{
-        flex: 1, minHeight: 0, overflowY: 'auto', padding: '4px 8px calc(120px + var(--safe-bottom))',
+        flex: 1, minHeight: 0, overflowY: 'auto', padding: '6px 8px 8px',
+        position: 'relative', zIndex: 1, background: 'transparent',
         WebkitOverflowScrolling: 'touch',
       }}>
         {children}
       </div>
 
-      {/* 底部固定确定栏 */}
-      <div className="app-fixed-narrow" style={{
-        position: 'fixed', left: 0, right: 0, bottom: 0, zIndex: 300,
-        maxWidth: '480px', margin: '0 auto',
-        padding: '12px 8px calc(14px + var(--safe-bottom))',
-        borderTop: '1px solid rgba(0,0,0,0.05)',
-        background: 'rgba(255,255,255,0.92)', backdropFilter: 'blur(16px)', WebkitBackdropFilter: 'blur(16px)',
+      {/* 底部确定栏：容器内固定，落在底部导航之上（不再被导航切一半） */}
+      <div style={{
+        flexShrink: 0, padding: '12px 8px calc(14px + var(--safe-bottom))',
+        borderTop: '1px solid rgba(0,0,0,0.05)', background: '#fffafc',
+        position: 'relative', zIndex: 3,
       }}>
         <button
           type="button"
