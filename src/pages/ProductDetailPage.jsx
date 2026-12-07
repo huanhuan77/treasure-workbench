@@ -75,7 +75,14 @@ export function ProductDetailPage() {
   const applyTopics = (draft) => {
     const norm = (arr) => [...new Set((arr || []).flatMap((t) => (t || '').split('#').map((x) => x.trim()).filter(Boolean).map((x) => '#' + x)))]
     const pool = norm(draft)
-    const updatedCopies = (product.copies || []).map((c) => ({ ...c, topics: [...pool] }))
+    // 必须同时刷发生变化的那条文案的 updatedAt：话题只存在 copies[].topics 里，
+    // 不刷时间戳的话同步时云端旧记录会赢，被删掉的话题就"复活"了。
+    // 只给话题真的变了的文案刷，没变的留着原时间戳，免得盖掉另一台设备刚改的正文。
+    const now = Date.now()
+    const updatedCopies = (product.copies || []).map((c) => {
+      const same = JSON.stringify(c.topics || []) === JSON.stringify(pool)
+      return same ? { ...c, topics: [...pool] } : { ...c, topics: [...pool], updatedAt: now }
+    })
     updateProduct(product.id, { copies: updatedCopies, topics: pool })
   }
   // 新加的话题追在话题行末尾，横滑行默认看不见 → 加完把它滚到眼前
@@ -147,7 +154,7 @@ export function ProductDetailPage() {
         changed = true
       }
       seen.add(cid)
-      return c.id === cid ? c : { ...c, id: cid }
+      return c.id === cid ? c : { ...c, id: cid, updatedAt: Date.now() }
     })
     if (changed) updateProduct(product.id, { copies: fixed })
     // eslint-disable-next-line react-hooks/exhaustive-deps

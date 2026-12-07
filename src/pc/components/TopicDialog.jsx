@@ -47,7 +47,13 @@ export function TopicDialog({ product, onClose }) {
 
   const apply = (next) => {
     const pool = norm(next)
-    const updatedCopies = (product.copies || []).map((c) => ({ ...c, topics: [...pool] }))
+    // 同手机端：话题变了的文案刷 updatedAt（否则同步会被云端旧记录覆盖回去），
+    // 没变的不刷，保留原时间戳，免得盖掉另一台设备刚改的正文
+    const now = Date.now()
+    const updatedCopies = (product.copies || []).map((c) => {
+      const same = JSON.stringify(c.topics || []) === JSON.stringify(pool)
+      return same ? { ...c, topics: [...pool] } : { ...c, topics: [...pool], updatedAt: now }
+    })
     updateProduct(product.id, { copies: updatedCopies, topics: pool })
   }
 

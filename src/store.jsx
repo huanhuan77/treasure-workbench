@@ -4457,6 +4457,17 @@ export function StoreProvider({ children }) {
     }))
   }, [])
 
+  // 编辑文案正文后立刻做一次普通同步：不等 12s 防抖，避免云端还留着旧正文，
+  // 下次同步/换设备时被旧内容盖回来（用户反馈「删了的话题同步后又回来了」）
+  const pushAfterEdit = useCallback(() => {
+    const token = localStorage.getItem('backup_github_token')
+    if (!token) return
+    const gistId = localStorage.getItem('backup_gist_id')
+    setTimeout(() => {
+      syncAll(token.trim(), gistId).catch((e) => console.warn('[pushAfterEdit] 同步失败:', e.message))
+    }, 150)
+  }, [])
+
   // 删除文案后自动强制同步到云端，防止云端残留数据把删掉的文案"复活"
   const forceSyncAfterDelete = useCallback(() => {
     const token = localStorage.getItem('backup_github_token')
@@ -4509,22 +4520,48 @@ export function StoreProvider({ children }) {
     forceSyncAfterDelete()
   }, [forceSyncAfterDelete])
 
+  // 话题池是独立字段：只在正文里删掉 #话题 时，池里那条不会自己消失，
+  // 于是「正文删了话题、顶部话题行还在、同步后又像回来了」。
+  // 这里按「旧正文有、新正文没有」差集，把话题从这条文案和产品话题池里一并摘掉。
+  const topicsIn = (text) => new Set((String(text || '').match(/#[^#\s]+/g) || []).map((t) => t.trim()))
+
   const updateCopy = useCallback((productId, copyId, patch) => {
     if (!copyId) return
+    const editingContent = !!(patch && typeof patch.content === 'string')
     setData((d) => ({
       ...d,
       products: d.products.map((p) => {
         if (p.id !== productId) return p
-        const nextCopies = p.copies.map((c) =>
-          c.id === copyId ? { ...c, ...patch, updatedAt: Date.now() } : c
-        )
+        const now = Date.now()
+        const target = (p.copies || []).find((c) => c.id === copyId)
+        // 正文里被删掉的话题
+        let removed = []
+        if (editingContent && target) {
+          const before = topicsIn(target.content)
+          const after = topicsIn(patch.content)
+          removed = [...before].filter((t) => !after.has(t))
+        }
+        const nextCopies = p.copies.map((c) => {
+          if (c.id !== copyId) return c
+          const next = { ...c, ...patch, updatedAt: now }
+          if (removed.length && Array.isArray(c.topics)) {
+            next.topics = c.topics.filter((t) => !removed.includes(String(t).trim()))
+          }
+          return next
+        })
         // 仅当正文被修改时才去重，避免仅改 topics/style/used 等引发误合并
-        const deduped =
-          patch && typeof patch.content === 'string' ? dedupeCopies(nextCopies) : nextCopies
-        return { ...p, updatedAt: Date.now(), copies: deduped }
+        const deduped = editingContent ? dedupeCopies(nextCopies) : nextCopies
+        // 话题池：被删的话题若已没有任何文案带着，就从池里去掉（别处还在用的保留）
+        let topics = p.topics
+        if (removed.length && Array.isArray(p.topics)) {
+          const still = new Set(deduped.flatMap((c) => (c.topics || []).map((t) => String(t).trim())))
+          topics = p.topics.filter((t) => !(removed.includes(String(t).trim()) && !still.has(String(t).trim())))
+        }
+        return { ...p, updatedAt: now, copies: deduped, ...(topics !== p.topics ? { topics } : {}) }
       }),
     }))
-  }, [])
+    if (editingContent) pushAfterEdit()
+  }, [pushAfterEdit])
 
   const addSample = useCallback((sample) => {
     const now = Date.now()
