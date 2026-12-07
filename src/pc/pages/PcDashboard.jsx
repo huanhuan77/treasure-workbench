@@ -14,7 +14,6 @@ import { AdQueueCard } from '../components/AdQueueCard'
 import { PublishPlanCard } from '../components/PublishPlanCard'
 import QtyDetailModal from '../components/QtyDetailModal'
 import PlanBadge from '../../components/PlanBadge'
-import { PLATFORMS as GOAL_PLATFORMS, loadGoals, saveGoals, dayStats as goalDayStats, monthSummary as goalMonthSummary, todayStr as goalToday } from '../../utils/dailyGoal'
 
 // 顶部问候（按时段）
 function greeting() {
@@ -91,21 +90,6 @@ function AccountDays({ sample, list, hidden }) {
 // 这里只重写「怎么摆」，不重新定义「哪些算要提醒」，避免两套 UI 口径漂移。
 export function PcDashboard() {
   const navigate = useNavigate()
-  // 今日目标：与「目标进度」页同一份 daily_goal_v1，这里只读展示，点卡片去 /pc/goal 勾
-  const [goals, setGoals] = useState(() => loadGoals())
-  useEffect(() => {
-    const refresh = () => setGoals(loadGoals())
-    refresh()
-    window.addEventListener('storage', refresh)
-    window.addEventListener('twb-sync-poke', refresh)
-    const onVis = () => { if (document.visibilityState === 'visible') refresh() }
-    document.addEventListener('visibilitychange', onVis)
-    return () => {
-      window.removeEventListener('storage', refresh)
-      window.removeEventListener('twb-sync-poke', refresh)
-      document.removeEventListener('visibilitychange', onVis)
-    }
-  }, [])
   const [searchParams, setSearchParams] = useSearchParams()
   const { show } = useToast()
   const { samples, todos, orders, publishPlans, hiddenAccounts, setHiddenAccounts, updateTodo, updateSample } = useStore()
@@ -539,28 +523,12 @@ export function PcDashboard() {
   const now = new Date()
   const todayLabel = `${now.getMonth() + 1}月${now.getDate()}日`
 
-  const goalDay = goalDayStats(goals, goalToday())
-  const goalMonth = goalMonthSummary(goals, new Date().getFullYear(), new Date().getMonth() + 1)
-  const goalDoneAmt = goalMonth.dy.doneAmount + goalMonth.sp.doneAmount
-  const goalTargetAmt = goalMonth.dy.targetAmount + goalMonth.sp.targetAmount
-  const goalGapAmt = goalMonth.dy.gapAmount + goalMonth.sp.gapAmount
-  const goalDoneCount = GOAL_PLATFORMS.filter((p) => goalDay[p.key]).length
-
   // 出单提醒：出单记的是「昨天」的数据，盯昨天有没有记
   const yDate0 = new Date(); yDate0.setDate(yDate0.getDate() - 1)
-  // 注意：必须用 dailyGoal 的 todayStr（支持传日期），helpers 的 todayStr 不带参数、永远返回今天
-  const yOrderDay = goalToday(yDate0)
+  const yOrderDay = `${yDate0.getFullYear()}-${String(yDate0.getMonth() + 1).padStart(2, '0')}-${String(yDate0.getDate()).padStart(2, '0')}`
   const yOrderCount = (orders || []).filter((o) => (o.date || '') === yOrderDay).length
   const lastOrderDay = (orders || []).map((o) => o.date).filter((d) => d && d < yOrderDay).sort().pop() || ''
   const daysSinceOrder = lastOrderDay ? Math.round((new Date(yOrderDay) - new Date(lastOrderDay)) / 86400000) : -1
-  const toggleGoalToday = (e, key) => {
-    if (e) e.stopPropagation()
-    const d = goalToday()
-    const next = { ...goals, [d]: { ...(goals[d] || {}), [key]: !(goals[d]?.[key] === true), updatedAt: Date.now() } }
-    setGoals(next)
-    saveGoals(next)
-  }
-
   return (
     <>
       {/* 数据备份 / 上传 / 恢复三个按钮已上移到 PcShell（全站右上角固定），这里不再重复 */}
@@ -617,53 +585,8 @@ export function PcDashboard() {
 
       <div className="pcv-body">
         <div className="pcv-stack">
-          {/* 今日目标 + 发布计划 / 待投流 / 待办清单：四块并排，各占 1/4 宽（用户要求把目标卡收进这一排） */}
+          {/* 发布计划 / 待办清单 / 待投流：三块并排（目标进度功能已下线） */}
           <div className="pcv-4col">
-          {/* 今日目标：竖排两条日目标，点方块勾今天；下面一行本月累计 */}
-          <div className="pcv-card" onClick={() => navigate('/pc/goal')} style={{ cursor: 'pointer' }}>
-            <div className="pcv-card-h">
-              <span>今日目标</span>
-              <span style={{
-                fontSize: 11, fontWeight: 700, padding: '1px 8px', borderRadius: 8,
-                color: goalDay.allDone ? '#059669' : (goalDay.anyDone ? '#b45309' : '#b8517f'),
-                background: goalDay.allDone ? '#d1fae5' : (goalDay.anyDone ? '#fef3c7' : '#fdf2f8'),
-              }}>{goalDay.allDone ? '都完成' : `完成 ${goalDoneCount}/${GOAL_PLATFORMS.length}`}</span>
-              <div className="pcv-spacer" />
-              <span style={{ fontSize: 12, fontWeight: 400, color: '#c3c8d0' }}>›</span>
-            </div>
-            <div className="pcv-card-b" style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-              {GOAL_PLATFORMS.map((p) => {
-                const done = goalDay[p.key]
-                return (
-                  <button
-                    key={p.key}
-                    onClick={(e) => toggleGoalToday(e, p.key)}
-                    title={`${p.label} ${p.target} 元 —— 点一下勾今天`}
-                    style={{
-                      display: 'flex', alignItems: 'center', gap: 8, padding: '7px 10px', borderRadius: 9, cursor: 'pointer',
-                      border: `1px solid ${done ? '#bbf7d0' : '#efe6ea'}`, background: done ? '#f2fdf6' : '#fff', width: '100%',
-                    }}
-                  >
-                    <span style={{
-                      width: 16, height: 16, borderRadius: 5, flexShrink: 0, textAlign: 'center',
-                      border: done ? 'none' : '1.5px solid #e3cfd9', background: done ? p.color : '#fff',
-                      color: '#fff', fontSize: 10, fontWeight: 900, lineHeight: '16px',
-                    }}>{done ? '✓' : ''}</span>
-                    <span style={{ fontSize: 12.5, fontWeight: 600, color: done ? '#374151' : '#1f2430' }}>{p.label}</span>
-                    <span style={{ marginLeft: 'auto', fontSize: 12, color: '#9ca3af' }}>{p.target} 元</span>
-                  </button>
-                )
-              })}
-              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8, marginTop: 2, fontSize: 11.5 }}>
-                <span style={{ color: '#2a9d8f', fontWeight: 600 }}>抖音 ¥{goalMonth.dy.doneAmount}/{goalMonth.dy.targetAmount}</span>
-                <span style={{ color: '#3b7fc4', fontWeight: 600 }}>视频号 ¥{goalMonth.sp.doneAmount}/{goalMonth.sp.targetAmount}</span>
-              </div>
-              <div style={{ fontSize: 11.5, fontWeight: 700, color: goalGapAmt > 0 ? '#e11d48' : '#059669' }}>
-                {goalGapAmt > 0 ? `本月还差 ¥${goalGapAmt}` : '已跟上目标'}
-              </div>
-            </div>
-          </div>
-
           {/* 发布计划：产品 / 账号 / 数量 / 时间（store.publishPlans，随云同步） */}
           <PublishPlanCard />
 

@@ -55,8 +55,6 @@ import { PcDaily } from './pc/pages/PcDaily'
 import { PcInvestment } from './pc/pages/PcInvestment'
 import { PcSummary } from './pc/pages/PcSummary'
 import YearMemoPage from './pages/YearMemoPage'
-import GoalPage from './pages/GoalPage'
-import { PcGoal } from './pc/pages/PcGoal'
 
 // 路由表（data 形式，供 KeepAliveRoutes 内的 useRoutes 使用）
 const routes = [
@@ -80,7 +78,6 @@ const routes = [
       { path: 'finance', element: <PcFinance /> },
       { path: 'daily', element: <PcDaily /> },
       { path: 'investment', element: <PcInvestment /> },
-      { path: 'goal', element: <PcGoal /> },
       { path: 'summary', element: <PcSummary /> },
       { path: 'backup', element: <PcBackup /> },
     ],
@@ -96,7 +93,6 @@ const routes = [
   { path: '/sensitive', element: <SensitiveCenterPage /> },
   { path: '/backup', element: <BackupPage /> },
   { path: '/investment', element: <InvestmentPage /> },
-  { path: '/goal', element: <GoalPage /> },
   { path: '/reading', element: <ReadingPage /> },
   { path: '/brands', element: <BrandContactsPage /> },
   { path: '/daily', element: <DailyPlanPage /> },

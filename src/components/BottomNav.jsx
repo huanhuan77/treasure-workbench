@@ -20,7 +20,6 @@ const mainTabs = [
 const sideTabs = [
   { to: '/finance', label: '收支', icon: '💰' },
   { to: '/summary', label: '周月总结', icon: '📊' },
-  { to: '/goal', label: '目标进度', icon: '🎯' },
   { to: '/dramas', label: '追剧', icon: '📺' },
   { to: '/daily', label: '每日计划', icon: '📋' },
   { to: '/reading', label: '读书成长', icon: '📚' },

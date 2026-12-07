@@ -20,7 +20,6 @@ export const KEYS = [
   'brand_contacts_v1',
   'reading_growth_v1',
   'year_memo_v1',
-  'daily_goal_v1',
 ]
 
 export const TOKEN_KEY = 'backup_github_token'

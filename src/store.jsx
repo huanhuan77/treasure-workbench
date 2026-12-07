@@ -5247,7 +5247,7 @@ export function StoreProvider({ children }) {
     return () => clearTimeout(autoSyncTimerRef.current)
   }, [data])
 
-  // 独立 localStorage 模块（如「目标进度」daily_goal_v1）改完后主动推一次云端：
+  // 独立 localStorage 模块（不在 data 里的 key）改完后主动推一次云端：
   // 这些 key 不在 data 里，不会触发上面基于 data 的自动同步，否则手机上填的收入永远上不了云。
   useEffect(() => {
     let timer = null
@@ -5262,7 +5262,7 @@ export function StoreProvider({ children }) {
           const result = await syncAll(token, localStorage.getItem(GIST_ID_KEY))
           if (result.gistId) localStorage.setItem(GIST_ID_KEY, result.gistId)
         } catch (e) {
-          console.warn('[autoSync] 目标进度上传失败:', e.message)
+          console.warn('[autoSync] 独立模块上传失败:', e.message)
         } finally {
           autoSyncBusyRef.current = false
         }

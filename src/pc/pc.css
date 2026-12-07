@@ -376,11 +376,11 @@
   }
 }
 
-/* 四块并排（总览：今日目标 + 发布计划 + 待办清单 + 待投流） */
+/* 总览并排栅格（目标进度下线后为：发布计划 + 待办清单 + 待投流） */
 .pcv-4col {
   display: grid;
-  /* 发布计划（第 2 块）需要放更多行，给它更大的宽度，其余三块相应收窄 */
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1.7fr) minmax(0, 1fr) minmax(0, 1fr);
+  /* 目标进度下线后只剩三块：发布计划（第 1 块）要放更多行，给它更大的宽度，其余两块收窄 */
+  grid-template-columns: minmax(0, 1.7fr) minmax(0, 1fr) minmax(0, 1fr);
   gap: 16px;
   align-items: start;
 }

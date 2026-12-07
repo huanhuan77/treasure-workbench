@@ -9,7 +9,6 @@ export const SYNC_KEYS = [
   'daily_plan_v1',
   'brand_contacts_v1',
   'reading_growth_v1',
-  'daily_goal_v1',
 ]
 
 import { dedupeCopies } from './dedupe'
@@ -367,8 +366,6 @@ function mergeModule(key, localVal, remoteVal, tombstones, wordTimes, lastSync) 
       return mergeByDate(localVal, remoteVal, t, 'tasks')
     case 'brand_contacts_v1':
       return mergeArrayById(localVal, remoteVal, t)
-    case 'daily_goal_v1':
-      return mergeByDate(localVal, remoteVal, t)
     case 'reading_growth_v1':
       return {
         books: mergeArrayById(localVal.books, remoteVal.books, t),
