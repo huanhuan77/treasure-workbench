@@ -2428,15 +2428,24 @@ tr:hover .pcv-x--soft {
 .ordcal-grid {
   display: flex; flex-wrap: wrap; gap: 6px; align-items: stretch;
   flex: 1 1 0%; min-height: 0; align-content: flex-start; overflow-y: auto;
+  /* 日历整体滚动：给滚动条留位置，别让出现/消失时格子宽度跳一下 */
+  scrollbar-gutter: stable; overscroll-behavior: auto;
 }
+/* 日历整体滚动条（比格子里那条粗一点，一眼能看出「下面还有日子」） */
+.ordcal-grid::-webkit-scrollbar { width: 10px; }
+.ordcal-grid::-webkit-scrollbar-thumb { background: rgba(238,143,182,0.55); border-radius: 5px; }
+.ordcal-grid::-webkit-scrollbar-thumb:hover { background: rgba(238,143,182,0.85); }
+.ordcal-grid::-webkit-scrollbar-track { background: transparent; }
 .ordcal-week { flex: 0 0 calc((100% - 36px) / 7); text-align: center; font-size: 12px; color: #9aa0a9; padding: 4px 0; }
 .ordcal-cell {
   flex: 0 0 calc((100% - 36px) / 7);
   position: relative; min-height: 86px; border: 0.5px solid rgba(15,23,42,0.08); border-radius: 10px;
   background: #fcfcfd; display: flex; flex-direction: column; align-items: stretch;
   gap: 3px; cursor: pointer; padding: 6px 6px; text-align: left;
-  /* 条目多的一天不再把整张日历撑高：格子限高，内部自己滚动（用户要求「太长了滚动吧」） */
-  max-height: 300px; overflow-y: auto; overscroll-behavior: contain;
+  /* 条目多的一天不再把整张日历撑高：格子限高，内部自己滚动（用户要求「太长了滚动吧」）
+     注意：这里绝不能加 overscroll-behavior: contain —— 鼠标停在格子上滚轮会被格子吃掉，
+     滚不动的格子又不把滚动「接力」给外层日历，表现就是整张日历滚不动（用户反馈）。 */
+  max-height: 220px; overflow-y: auto; overscroll-behavior: auto;
 }
 /* 细滚动条，别把格子挤窄 */
 .ordcal-cell::-webkit-scrollbar { width: 6px; }
