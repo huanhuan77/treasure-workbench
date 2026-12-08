@@ -2445,7 +2445,7 @@ tr:hover .pcv-x--soft {
   /* 条目多的一天不再把整张日历撑高：格子限高，内部自己滚动（用户要求「太长了滚动吧」）
      注意：这里绝不能加 overscroll-behavior: contain —— 鼠标停在格子上滚轮会被格子吃掉，
      滚不动的格子又不把滚动「接力」给外层日历，表现就是整张日历滚不动（用户反馈）。 */
-  max-height: 220px; overflow-y: auto; overscroll-behavior: auto;
+  max-height: 300px; overflow-y: auto; overscroll-behavior: auto;
 }
 /* 细滚动条，别把格子挤窄 */
 .ordcal-cell::-webkit-scrollbar { width: 6px; }
