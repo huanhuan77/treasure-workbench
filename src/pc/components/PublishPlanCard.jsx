@@ -558,9 +558,6 @@ export function PublishPlanCard() {
                     <div className="pcv-spacer" />
                     {!isEditing && <button className="pcv-btn pcv-btn-ghost" onClick={addEntry}>＋ 添加</button>}
                   </div>
-                  <div style={{ fontSize: 11, color: '#9aa0a9', marginBottom: 6 }}>
-                    只能选「{account}」的样品（已放弃的不会出现）
-                  </div>
                 </>
               )}
 

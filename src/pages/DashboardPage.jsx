@@ -460,11 +460,13 @@ export function DashboardPage() {
     ? (planEditEntry.name && Number(planEditEntry.qty) >= 1 ? 1 : 0)
     : PLAN_ACCOUNTS.reduce((n, a) => n + (planByAcc[a] || []).filter((e) => e.name && Number(e.qty) >= 1).length, 0)
 
-  const openPlanNew = () => {
+  // prefAcc：外面卡片上点的是哪个账号，弹窗就默认选哪个（没点/是「全部」时退回第一个）
+  const openPlanNew = (prefAcc) => {
     const o = {}
     for (const a of PLAN_ACCOUNTS) o[a] = []
     setPlanByAcc(o)
-    setPlanAccount(PLAN_ACCOUNTS[0] || '')
+    const acc = (prefAcc && PLAN_ACCOUNTS.includes(prefAcc)) ? prefAcc : (PLAN_ACCOUNTS.includes(planAcct) ? planAcct : PLAN_ACCOUNTS[0] || '')
+    setPlanAccount(acc)
     setPlanDate(tomorrowPlan)
     setPlanEditEntry({ name: '', qty: '1' })
     setPlanPickIdx(-1)
@@ -1086,7 +1088,7 @@ export function DashboardPage() {
                 </span>
               )}
             </div>
-            <button onClick={openPlanNew} style={{
+            <button onClick={() => openPlanNew(planAcct)} style={{
               background: '#ec4899', border: 'none', color: '#fff', fontSize: '12px',
               fontWeight: 600, padding: '6px 12px', borderRadius: '9px', cursor: 'pointer', whiteSpace: 'nowrap',
             }}>＋ 新增</button>
@@ -1258,9 +1260,6 @@ export function DashboardPage() {
                       fontWeight: 600, padding: '4px 10px', borderRadius: '8px', cursor: 'pointer',
                     }}>＋ 添加</button>
                   )}
-                </div>
-                <div style={{ fontSize: '11px', color: '#9aa0a9', marginBottom: '6px' }}>
-                  只能选「{planAccount}」的样品（已放弃的不会出现）
                 </div>
               </>
             )}
