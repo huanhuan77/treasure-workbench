@@ -258,6 +258,15 @@ function splitItems(text) {
     .filter(Boolean)
 }
 
+// dataURL 转成字节，打包 zip 时用
+function dataUrlToBytes(dataUrl) {
+  const base64 = dataUrl.split(',')[1] || ''
+  const bin = atob(base64)
+  const bytes = new Uint8Array(bin.length)
+  for (let i = 0; i < bin.length; i += 1) bytes[i] = bin.charCodeAt(i)
+  return bytes
+}
+
 // 把文字画成二维码 PNG（dataURL）；px 是目标边长，返回值里带模块数方便界面展示
 function qrPng(text, px = 600, ec = 'M') {
   const lib = window.qrcode
@@ -272,20 +281,21 @@ function qrPng(text, px = 600, ec = 'M') {
   const quiet = 4                                       // 静区固定 4 个模块（扫码更稳）
   const total = count + quiet * 2
   const cell = Math.max(2, Math.floor(px / total))
-  const size = total * cell
   const canvas = document.createElement('canvas')
-  canvas.width = size
-  canvas.height = size
-  const ctx = canvas.getContext('2d')
+  canvas.width = px                     // 输出尺寸严格等于所选尺寸
+  canvas.height = px
+  const ctx = canvas.getContext('2d', { alpha: false })
   ctx.fillStyle = '#ffffff'
-  ctx.fillRect(0, 0, size, size)
+  ctx.fillRect(0, 0, px, px)
+  // 模块尺寸取整像素（缩放会糊边），余下的几像素留白居中，等于把静区又加宽一点，不影响扫
+  const off = Math.floor((px - total * cell) / 2)
   ctx.fillStyle = '#000000'
   for (let r = 0; r < count; r += 1) {
     for (let c = 0; c < count; c += 1) {
-      if (qr.isDark(r, c)) ctx.fillRect((c + quiet) * cell, (r + quiet) * cell, cell, cell)
+      if (qr.isDark(r, c)) ctx.fillRect(off + (c + quiet) * cell, off + (r + quiet) * cell, cell, cell)
     }
   }
-  return { dataUrl: canvas.toDataURL('image/png'), count, size }
+  return { dataUrl: canvas.toDataURL('image/png'), count, size: px }
 }
 
 const STAMP = () => {
@@ -354,6 +364,40 @@ function QrGeneratePanel() {
     // 多个：一张张存，间隔 150ms，浏览器才不会把后面的当弹窗拦截
     items.forEach((it, i) => setTimeout(() => saveOne(it, i), i * 150))
     show(`开始下载 ${items.length} 张 PNG`, 'success')
+  }
+
+  // 打包下载：所有 PNG 打成一个 zip，里面附一份内容清单
+  const downloadZip = async () => {
+    if (!items.length) return
+    try {
+      const zip = await loadZipJs()
+      zip.configure({ useWebWorkers: false })
+      const writer = new zip.ZipWriter(new zip.BlobWriter('application/zip'))
+      const pad = String(items.length).length
+      const names = []
+      for (let i = 0; i < items.length; i += 1) {
+        const no = String(i + 1).padStart(Math.max(2, pad), '0')
+        const name = `二维码-${no}.png`
+        names.push(name)
+        // eslint-disable-next-line no-await-in-loop
+        await writer.add(name, new zip.Uint8ArrayReader(dataUrlToBytes(items[i].dataUrl)))
+      }
+      const list = items.map((it, i) => `${names[i]}\t${it.text}`).join('\r\n')
+      const bytes = new TextEncoder().encode(`序号\t内容\r\n${list}\r\n`)
+      await writer.add('内容清单.txt', new zip.Uint8ArrayReader(bytes))
+      const blob = await writer.close()
+      const href = URL.createObjectURL(blob)
+      const a = document.createElement('a')
+      a.href = href
+      a.download = `二维码-${items.length}张-${STAMP()}.zip`
+      document.body.appendChild(a)
+      a.click()
+      a.remove()
+      setTimeout(() => URL.revokeObjectURL(href), 8000)
+      show(`已打包 ${items.length} 张，含内容清单`, 'success')
+    } catch (e) {
+      show(`打包失败：${e?.message || e}`, 'error')
+    }
   }
 
   const copyImg = async (item) => {
@@ -462,6 +506,13 @@ function QrGeneratePanel() {
               style={{ ...ghostBtn, padding: '5px 12px', fontSize: 12 }}
             >复制图片</button>
           )}
+          {items.length > 1 && (
+            <button
+              type="button"
+              onClick={downloadZip}
+              style={{ ...btnBase, padding: '5px 14px', fontSize: 12, background: '#5b7a4e', color: '#fff' }}
+            >打包 ZIP</button>
+          )}
           <button
             type="button"
             onClick={download}
@@ -470,7 +521,7 @@ function QrGeneratePanel() {
               ...btnBase, padding: '5px 14px', fontSize: 12,
               background: items.length ? C.accent : '#c9d2c3', color: '#fff',
             }}
-          >{items.length > 1 ? `下载全部（${items.length}）` : '下载 PNG'}</button>
+          >{items.length > 1 ? `逐张下载（${items.length}）` : '下载 PNG'}</button>
         </div>
 
         {(err || !ready) && (
