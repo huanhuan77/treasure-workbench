@@ -54,7 +54,7 @@ import { PcFinance } from './pc/pages/PcFinance'
 import { PcDaily } from './pc/pages/PcDaily'
 import { PcInvestment } from './pc/pages/PcInvestment'
 import { PcSummary } from './pc/pages/PcSummary'
-import { PcQrDecode } from './pc/pages/PcQrDecode'
+import { QrDecodePage } from './pages/QrDecodePage'
 import YearMemoPage from './pages/YearMemoPage'
 
 // 路由表（data 形式，供 KeepAliveRoutes 内的 useRoutes 使用）
@@ -80,7 +80,6 @@ const routes = [
       { path: 'daily', element: <PcDaily /> },
       { path: 'investment', element: <PcInvestment /> },
       { path: 'summary', element: <PcSummary /> },
-      { path: 'qr', element: <PcQrDecode /> },
       { path: 'backup', element: <PcBackup /> },
     ],
   },
@@ -118,6 +117,8 @@ const routes = [
   { path: '/product/:id', element: <ProductDetailPage /> },
   // 年度备忘录：独立页面，刻意不挂在 /pc 的侧边栏壳里
   { path: '/memo', element: <YearMemoPage /> },
+  // 二维码解码：也是独立页面，不挂 /pc 侧边栏壳（和年度备忘录同一套处理）
+  { path: '/qr', element: <QrDecodePage /> },
 ]
 
 // 本次会话是否明确选择了手机版（点过 PC 版里的「切回手机版」）
@@ -138,7 +139,7 @@ function LaunchRedirect() {
     // PC 版有自己的落地逻辑（窄屏会送回手机版），这里不插手
     if (location.pathname.startsWith('/pc')) return
     // 年度备忘录是独立页面，桌面端也要能直达，不能被弹回 /pc
-    if (location.pathname === '/memo') return
+    if (location.pathname === '/memo' || location.pathname === '/qr') return
     // 桌面宽度进 PC 版。本次会话点过「切回手机版」就不再跳，避免被反复弹回去
     if (isDesktop && !mobileForced()) {
       navigate('/pc', { replace: true })
@@ -154,7 +155,7 @@ function LaunchRedirect() {
 // /pc 自带侧边栏，不要再叠一层手机版的底部导航 / 侧边栏
 function MobileOnly({ children }) {
   const { pathname } = useLocation()
-  return pathname.startsWith('/pc') || pathname === '/memo' ? null : children
+  return pathname.startsWith('/pc') || pathname === '/memo' || pathname === '/qr' ? null : children
 }
 
 function App() {
