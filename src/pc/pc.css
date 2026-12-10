@@ -2515,17 +2515,23 @@ tr:hover .pcv-x--soft {
 }
 
 
-/* 账号筛选胶囊行：一行排开、横向滚动（不换行，避免多占一行高度） */
+/* 账号筛选胶囊行：一行排开、横向滚动（不换行，避免多占一行高度）。
+   滚动条要细、要淡：这里**不能写 scrollbar-width**——写了 Chrome 会退回系统那条
+   粗灰槽（用户反馈「灰色太深、不好看」），把下面这套 ::-webkit-scrollbar 样式盖掉。 */
 .pcv-accscroll {
   overflow-x: auto;
   overflow-y: hidden;
-  scrollbar-width: thin;
-  -webkit-overflow-scrolling: touch;
+  padding-bottom: 3px;
 }
 .pcv-accscroll > * {
   flex: 0 0 auto;
 }
-.pcv-accscroll::-webkit-scrollbar { height: 6px; }
-.pcv-accscroll::-webkit-scrollbar-thumb { background: rgba(238,143,182,0.5); border-radius: 3px; }
-.pcv-accscroll::-webkit-scrollbar-thumb:hover { background: rgba(238,143,182,0.8); }
+.pcv-accscroll::-webkit-scrollbar { height: 4px; background: transparent; }
+.pcv-accscroll::-webkit-scrollbar-thumb {
+  background: rgba(238,143,182,0.22);
+  border-radius: 999px;
+}
+.pcv-accscroll:hover::-webkit-scrollbar-thumb { background: rgba(238,143,182,0.45); }
+.pcv-accscroll::-webkit-scrollbar-thumb:active { background: rgba(238,143,182,0.7); }
 .pcv-accscroll::-webkit-scrollbar-track { background: transparent; }
+.pcv-accscroll::-webkit-scrollbar-button { display: none; }
