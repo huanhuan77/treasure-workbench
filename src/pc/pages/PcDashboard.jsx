@@ -12,6 +12,7 @@ import { SAMPLE_STATUS, getTopStatus, getAutoAbandonedAccounts, isArchivedSample
 import { SampleDialog } from '../components/SampleDialog'
 import { AdQueueCard } from '../components/AdQueueCard'
 import { PublishPlanCard } from '../components/PublishPlanCard'
+import { TodayPlanCard } from '../components/TodayPlanCard'
 import QtyDetailModal from '../components/QtyDetailModal'
 import PlanBadge from '../../components/PlanBadge'
 
@@ -589,6 +590,9 @@ export function PcDashboard() {
           <div className="pcv-4col">
           {/* 发布计划：产品 / 账号 / 数量 / 时间（store.publishPlans，随云同步） */}
           <PublishPlanCard />
+
+          {/* 今日计划：与「每日计划」页同一份数据（daily_plan_v1），总览上直接勾选 */}
+          <TodayPlanCard />
 
           {/* 待办清单：空的时候只占一行，不留大块空白 */}
           <div className="pcv-card">
