@@ -661,6 +661,24 @@ function decodeTextFile(u8) {
   return text
 }
 
+// 列表行里的方形小图标按钮
+function IconMini({ title, onClick, children }) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      title={title}
+      style={{
+        width: 24, height: 24, padding: 0, display: 'flex', alignItems: 'center', justifyContent: 'center',
+        border: `1px solid ${C.line}`, borderRadius: 7, background: '#fff', color: '#7c8a76', cursor: 'pointer',
+      }}
+    >
+      <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9"
+        strokeLinecap="round" strokeLinejoin="round">{children}</svg>
+    </button>
+  )
+}
+
 function ZipParsePanel() {
   const { show } = useToast()
   const fileRef = useRef(null)
@@ -676,6 +694,10 @@ function ZipParsePanel() {
   const [shas, setShas] = useState({})             // id -> 二维码 dataURL
   const [needPwd, setNeedPwd] = useState(false)
   const [dragOn, setDragOn] = useState(false)
+  const [q, setQ] = useState('')                  // 搜索：码或链接
+  const [hoverId, setHoverId] = useState(0)       // 行悬停高亮
+  const kw = q.trim().toLowerCase()
+  const shown = kw ? records.filter((r) => r.raw.toLowerCase().includes(kw)) : records
 
   const reset = () => {
     setFile(null); setEntries([]); setActive(''); setRecords([]); setNotes([])
@@ -807,7 +829,7 @@ function ZipParsePanel() {
   }
 
   return (
-    <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'stretch', gap: 14 }}>
+    <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'flex-start', gap: 14 }}>
       {/* 左：上传 + 密码 + 文件清单 */}
       <div style={{
         width: 340, minWidth: 270, maxWidth: 400, flexShrink: 0, background: C.card,
@@ -836,7 +858,11 @@ function ZipParsePanel() {
             onChange={(e) => pick(e.target.files?.[0])}
             style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', opacity: 0, cursor: 'pointer', zIndex: 2 }}
           />
-          <div style={{ fontSize: 13.5, fontWeight: 700, color: C.text, marginBottom: 4 }}>
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke={file ? C.accent : '#b7c2ae'} strokeWidth="1.7"
+            strokeLinecap="round" strokeLinejoin="round" style={{ marginBottom: 6 }}>
+            <path d="M12 16V4" /><path d="M8 8l4-4 4 4" /><path d="M4 16v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2" />
+          </svg>
+          <div style={{ fontSize: 13, fontWeight: 700, color: C.text, marginBottom: 3 }}>
             {file ? file.name : '点这里选 zip，或拖进来'}
           </div>
           <div style={{ fontSize: 11.5, color: C.muted }}>
@@ -907,19 +933,53 @@ function ZipParsePanel() {
         </div>
       </div>
 
-      {/* 右：一行一条的记录列表 */}
+      {/* 右：一行一条的记录列表（紧凑表格） */}
       <div style={{
         flex: '1 1 620px', minWidth: 0, background: C.card, border: `1px solid ${C.line}`,
         borderRadius: 14, display: 'flex', flexDirection: 'column', overflow: 'hidden',
       }}>
-        <div style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '12px 14px 10px', borderBottom: `1px solid ${C.line}`, flexWrap: 'wrap' }}>
+        <div style={{
+          display: 'flex', alignItems: 'center', gap: 10, padding: '11px 14px',
+          borderBottom: `1px solid ${C.line}`, flexWrap: 'wrap',
+        }}>
           <span style={{ fontSize: 13.5, fontWeight: 800, color: C.text }}>解析结果</span>
-          <span style={{ fontSize: 11.5, color: C.muted }}>{records.length ? `${records.length} 条` : '待上传'}</span>
+          <span style={{
+            fontSize: 11, fontWeight: 700, color: '#4a7238', background: '#eef5e8',
+            borderRadius: 20, padding: '1.5px 9px',
+          }}>{records.length ? (kw ? `${shown.length} / ${records.length}` : `${records.length} 条`) : '待上传'}</span>
           <div style={{ flex: 1 }} />
+          <div style={{ position: 'relative', display: 'flex', alignItems: 'center' }}>
+            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="#a6b19f" strokeWidth="2.4" strokeLinecap="round"
+              style={{ position: 'absolute', left: 8, pointerEvents: 'none' }}>
+              <circle cx="11" cy="11" r="7" /><path d="M20 20l-3.5-3.5" />
+            </svg>
+            <input
+              value={q}
+              onChange={(e) => setQ(e.target.value)}
+              placeholder="搜码 / 链接"
+              style={{
+                width: 150, padding: '5px 26px 5px 25px', fontSize: 12, color: C.text,
+                border: `1px solid ${C.line}`, borderRadius: 8, outline: 'none',
+                background: '#fbfcf9', fontFamily: 'inherit',
+              }}
+            />
+            {q && (
+              <button
+                type="button"
+                onClick={() => setQ('')}
+                title="清空搜索"
+                style={{
+                  position: 'absolute', right: 4, width: 18, height: 18, border: 'none', borderRadius: 9,
+                  background: '#eceee8', color: '#7c8a76', cursor: 'pointer', fontSize: 11,
+                  lineHeight: '18px', padding: 0,
+                }}
+              >×</button>
+            )}
+          </div>
           <button type="button" onClick={copyAll} disabled={!records.length}
-            style={{ ...ghostBtn, padding: '5px 12px', fontSize: 12, opacity: records.length ? 1 : 0.5 }}>复制全部</button>
+            style={{ ...ghostBtn, padding: '5px 11px', fontSize: 12, opacity: records.length ? 1 : 0.5 }}>复制全部</button>
           <button type="button" onClick={copyAllLinks} disabled={!records.length}
-            style={{ ...ghostBtn, padding: '5px 12px', fontSize: 12, opacity: records.length ? 1 : 0.5 }}>复制全部链接</button>
+            style={{ ...ghostBtn, padding: '5px 11px', fontSize: 12, opacity: records.length ? 1 : 0.5 }}>复制全部链接</button>
         </div>
 
         {!records.length ? (
@@ -929,61 +989,113 @@ function ZipParsePanel() {
                 <path d="M21 8v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8" /><rect x="8" y="2" width="8" height="6" rx="1" /><path d="M3 8h18" />
               </svg>
               <div style={{ fontSize: 13.5, color: C.muted }}>左边传 zip 解开后，这里一行一条列出</div>
-              <div style={{ fontSize: 12, color: '#b3bcab', marginTop: 5 }}>码 / 链接 / 参数 + 二维码，都能单独复制</div>
+              <div style={{ fontSize: 12, color: '#b3bcab', marginTop: 5 }}>码 / 链接 / 二维码，都能单独复制</div>
             </div>
           </div>
         ) : (
           <div style={{ overflow: 'auto', maxHeight: '62vh' }}>
-            {records.map((r) => (
-              <div key={r.id} style={{
-                display: 'flex', gap: 12, alignItems: 'flex-start', padding: '10px 14px',
-                borderBottom: `1px solid ${C.line}`,
-              }}>
-                <div style={{ width: 34, flexShrink: 0, fontSize: 11.5, color: '#a9b3a3', paddingTop: 3 }}>#{r.id}</div>
-                <div style={{ flex: 1, minWidth: 0 }}>
-                  {r.code ? (
-                    <div style={{
-                      fontSize: 13, fontWeight: 700, color: '#1b2a19', fontFamily: 'ui-monospace, SFMono-Regular, Menlo, monospace',
-                      wordBreak: 'break-all', lineHeight: 1.55,
-                    }}>{r.code}</div>
-                  ) : null}
-                  <div style={{ fontSize: 12.5, color: '#3a6b2f', wordBreak: 'break-all', lineHeight: 1.65, marginTop: r.code ? 3 : 0 }}>
-                    {r.url}
-                  </div>
-                  {r.extra.length > 0 && (
-                    <div style={{ fontSize: 11.5, color: C.muted, marginTop: 4, wordBreak: 'break-all', display: 'flex', gap: 8, flexWrap: 'wrap' }}>
-                      {r.extra.map((f, i) => (
-                        <span key={`${r.id}-${i}`} style={{ background: '#f4f6f1', border: `1px solid ${C.line}`, borderRadius: 6, padding: '1px 7px' }}>{f}</span>
-                      ))}
-                    </div>
-                  )}
-                </div>
+            {/* 表头（滚动时贴顶） */}
+            <div style={{
+              display: 'grid', gridTemplateColumns: '38px 250px minmax(0,1fr) 48px 82px', gap: 12,
+              alignItems: 'center', padding: '6px 14px', position: 'sticky', top: 0, zIndex: 2,
+              background: '#f4f7f0', borderBottom: `1px solid ${C.line}`,
+              fontSize: 10.5, fontWeight: 700, color: '#93a08c', letterSpacing: 0.4,
+            }}>
+              <div>#</div>
+              <div>码</div>
+              <div>链接</div>
+              <div style={{ textAlign: 'center' }}>二维码</div>
+              <div style={{ textAlign: 'right' }}>复制</div>
+            </div>
+
+            {shown.map((r) => (
+              <div
+                key={r.id}
+                onMouseEnter={() => setHoverId(r.id)}
+                onMouseLeave={() => setHoverId(0)}
+                style={{
+                  display: 'grid', gridTemplateColumns: '38px 250px minmax(0,1fr) 48px 82px', gap: 12,
+                  alignItems: 'center', padding: '5px 14px',
+                  borderBottom: '1px solid #f4f6f1',
+                  background: hoverId === r.id ? '#f7faf3' : 'transparent',
+                }}
+              >
+                <div style={{ fontSize: 11, color: '#bcc5b5', fontVariantNumeric: 'tabular-nums' }}>{r.id}</div>
+
+                <div
+                  title={r.code || ''}
+                  style={{
+                    fontFamily: 'ui-monospace, SFMono-Regular, Menlo, monospace',
+                    fontSize: 12, fontWeight: 600, color: '#25311f', letterSpacing: 0.2,
+                    overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap',
+                  }}
+                >{r.code || <span style={{ color: '#cfd6ca', fontWeight: 400 }}>—</span>}</div>
+
+                <a
+                  href={r.url}
+                  target="_blank"
+                  rel="noreferrer"
+                  title={r.url}
+                  style={{
+                    display: 'block', fontSize: 11.5, color: '#44703a', textDecoration: 'none',
+                    overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap',
+                  }}
+                >{r.url}</a>
+
                 {shas[r.id]?.dataUrl ? (
                   <button
                     type="button"
                     onClick={() => downloadQr(r)}
-                    title="点一下下载 600px 大图"
-                    style={{ flexShrink: 0, padding: 0, border: `1px solid ${C.line}`, borderRadius: 8, background: '#fff', cursor: 'pointer', lineHeight: 0 }}
+                    title="下载 600px 二维码"
+                    style={{
+                      padding: 0, border: `1px solid ${C.line}`, borderRadius: 6, background: '#fff',
+                      cursor: 'pointer', lineHeight: 0, justifySelf: 'center',
+                    }}
                   >
-                    <img src={shas[r.id].dataUrl} alt="" style={{ width: shas[r.id].size, height: shas[r.id].size, display: 'block', borderRadius: 7, imageRendering: 'pixelated' }} />
+                    <img
+                      src={shas[r.id].dataUrl}
+                      alt=""
+                      style={{ width: 44, height: 44, display: 'block', borderRadius: 4 }}
+                    />
                   </button>
                 ) : (
-                  <div style={{ width: 88, height: 88, flexShrink: 0, borderRadius: 8, border: `1px solid ${C.line}`, display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 11, color: '#b3bcab' }}>出码中</div>
+                  <div style={{
+                    width: 44, height: 44, justifySelf: 'center', borderRadius: 5,
+                    border: `1px dashed ${C.line}`, display: 'flex', alignItems: 'center',
+                    justifyContent: 'center', fontSize: 10, color: '#b3bcab',
+                  }}>出码</div>
                 )}
-                <div style={{ flexShrink: 0, display: 'flex', flexDirection: 'column', gap: 5 }}>
-                  <button type="button" onClick={() => copyText(r.raw, '已复制这一行')} style={{ ...ghostBtn, padding: '3px 10px', fontSize: 11.5 }}>复制行</button>
+
+                <div style={{ display: 'flex', gap: 5, justifyContent: 'flex-end' }}>
+                  <IconMini title="复制这一行" onClick={() => copyText(r.raw, '已复制这一行')}>
+                    <rect x="9" y="9" width="11" height="11" rx="2" />
+                    <path d="M5 15V6a2 2 0 0 1 2-2h7" />
+                  </IconMini>
                   {r.code ? (
-                    <button type="button" onClick={() => copyText(r.code, '已复制码')} style={{ ...ghostBtn, padding: '3px 10px', fontSize: 11.5 }}>复制码</button>
+                    <IconMini title="只复制码" onClick={() => copyText(r.code, '已复制码')}>
+                      <path d="M6 9h12M6 15h12M10.5 4 8.5 20M15.5 4l-2 16" />
+                    </IconMini>
                   ) : null}
-                  <button type="button" onClick={() => copyText(r.url, '已复制链接')} style={{ ...ghostBtn, padding: '3px 10px', fontSize: 11.5 }}>复制链接</button>
+                  <IconMini title="只复制链接" onClick={() => copyText(r.url, '已复制链接')}>
+                    <path d="M10.5 13.5a4.5 4.5 0 0 0 6.4 0l2-2a4.5 4.5 0 0 0-6.4-6.4l-1 1" />
+                    <path d="M13.5 10.5a4.5 4.5 0 0 0-6.4 0l-2 2a4.5 4.5 0 0 0 6.4 6.4l1-1" />
+                  </IconMini>
                 </div>
               </div>
             ))}
+
+            {!shown.length && (
+              <div style={{ padding: '26px 14px', textAlign: 'center', fontSize: 12, color: '#a9b3a3' }}>
+                没找到含「{q}」的记录
+              </div>
+            )}
+
             {notes.length > 0 && (
-              <div style={{ padding: '10px 14px', fontSize: 11.5, color: '#a9b3a3', lineHeight: 1.8 }}>
-                <div style={{ marginBottom: 4 }}>说明行（{notes.length}）：</div>
-                {notes.slice(0, 6).map((n, i) => <div key={`n${i}`}>{n}</div>)}
-                {notes.length > 6 && <div>…</div>}
+              <div style={{
+                padding: '9px 14px', fontSize: 11, color: '#adb6a6', lineHeight: 1.75,
+                background: '#fbfcf9', borderTop: `1px solid ${C.line}`,
+              }}>
+                <span style={{ fontWeight: 700 }}>说明行</span>（{notes.length}）：{notes.slice(0, 4).join('　·　')}{notes.length > 4 ? ' …' : ''}
               </div>
             )}
           </div>
