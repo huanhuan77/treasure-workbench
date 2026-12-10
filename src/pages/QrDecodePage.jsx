@@ -1308,8 +1308,8 @@ export function QrDecodePage() {
 
   return (
     <div style={{ minHeight: '100vh', background: C.bg, padding: '26px 34px 40px', boxSizing: 'border-box', fontFamily: '-apple-system, "PingFang SC", "Microsoft YaHei", sans-serif' }}>
-      {/* 内容贴左排（之前居中，两边空太多；用户要求「往左靠一点」），只保留一点左边距 */}
-      <div style={{ maxWidth: 1320, margin: '0' }}>
+      {/* 内容整体居中：宽屏下贴左会让右边空一大条，改成两侧等分留白 */}
+      <div style={{ maxWidth: 1320, margin: '0 auto' }}>
         <div style={{ display: 'flex', alignItems: 'flex-end', gap: 10, flexWrap: 'wrap', marginBottom: 16 }}>
           <div>
             <div style={{ fontSize: 22, fontWeight: 800, color: C.text, letterSpacing: 0.4 }}>二维码工具</div>
