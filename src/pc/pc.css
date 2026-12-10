@@ -381,7 +381,8 @@
   display: grid;
   /* 四块并排：发布计划 + 今日计划都放宽（今日计划原来只有 1fr，卡里大片空白，用户要求加宽），
      待办清单 / 待投流收窄 */
-  grid-template-columns: minmax(0, 1.72fr) minmax(0, 1.3fr) minmax(0, 0.96fr) minmax(0, 0.96fr);
+  /* 发布计划再放宽一档（账号胶囊原来在右边缘被裁掉，用户要求「再加宽一点」） */
+  grid-template-columns: minmax(0, 2.02fr) minmax(0, 1.22fr) minmax(0, 0.9fr) minmax(0, 0.9fr);
   gap: 16px;
   align-items: start;
 }
@@ -390,7 +391,8 @@
 }
 @media (max-width: 1600px) {
   .pcv-4col {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
+    /* 折成两列后，第一行左边仍是发布计划：给它多一点宽度，账号胶囊不至于被切 */
+    grid-template-columns: minmax(0, 1.18fr) minmax(0, 1fr);
   }
 }
 @media (max-width: 860px) {
