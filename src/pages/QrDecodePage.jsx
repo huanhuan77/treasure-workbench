@@ -81,7 +81,25 @@ const readImage = (file) => new Promise((resolve, reject) => {
   const url = URL.createObjectURL(file)
   const img = new Image()
   img.onload = () => resolve({ img, url })
-  img.onerror = () => { URL.revokeObjectURL(url); reject(new Error('图片打不开')) }
+  // <img> 解不了的（Windows 剪贴板里的 DIB、带奇怪元数据的 PNG 等）再用 createImageBitmap 兜一层，
+  // 之前这种情况只会报「图片打不开」，看起来就像「什么都没发生」
+  img.onerror = async () => {
+    try {
+      if (typeof createImageBitmap !== 'function') throw new Error('浏览器不支持')
+      const bmp = await createImageBitmap(file)
+      const canvas = document.createElement('canvas')
+      canvas.width = bmp.width
+      canvas.height = bmp.height
+      canvas.getContext('2d').drawImage(bmp, 0, 0)
+      const png = canvas.toDataURL('image/png')
+      const img2 = new Image()
+      await new Promise((res, rej) => { img2.onload = res; img2.onerror = rej; img2.src = png })
+      resolve({ img: img2, url })
+    } catch {
+      URL.revokeObjectURL(url)
+      reject(new Error('图片打不开（不是有效的图片数据，或浏览器不支持这种格式）'))
+    }
+  }
   img.src = url
 })
 
