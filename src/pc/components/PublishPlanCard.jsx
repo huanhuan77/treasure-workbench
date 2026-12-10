@@ -363,9 +363,12 @@ export function PublishPlanCard() {
               }}
             >全部账号</button>
             {accOptions.map((a) => {
-              const col = (ACCOUNT_COLOR[a] || {}).c || '#6b7280'
+              const theme = ACCOUNT_COLOR[a] || {}
+              const col = theme.c || '#6b7280'
               const on = accFilter === a
               const done = (todayCounts[a] || 0) >= DAILY_PUBLISH_TARGET
+              // 用户口径：完成就打勾，颜色不要变 —— 不再把整颗染成绿底绿字，
+              // 也不在被选中时刷成实心色块；选中只加粗描边 + 加一圈同色淡淡的外环。
               return (
                 <button
                   key={a}
@@ -373,10 +376,11 @@ export function PublishPlanCard() {
                   title={done ? `今天已发 ${todayCounts[a]} 条，今天目标已完成` : `今天已发 ${todayCounts[a] || 0} 条（目标 ${DAILY_PUBLISH_TARGET} 条）`}
                   style={{
                     padding: '3px 10px', borderRadius: 999, cursor: 'pointer', whiteSpace: 'nowrap',
-                    fontSize: 12, fontWeight: 600,
-                    border: on ? 'none' : `1px solid ${done ? '#12864b' : col}`,
-                    background: on ? col : (done ? '#e6f6ec' : '#fff'),
-                    color: on ? '#fff' : (done ? '#12864b' : col),
+                    fontSize: 12, fontWeight: on ? 700 : 600,
+                    border: `${on ? 1.6 : 1}px solid ${col}`,
+                    background: '#fff',
+                    color: col,
+                    boxShadow: on ? `0 0 0 2px ${theme.bg || 'rgba(148,163,184,0.18)'}` : 'none',
                   }}
                 >{accountWithPlatform(a, hiddenAccounts)}{done && <span style={{ marginLeft: 3 }}>✓</span>}</button>
               )
