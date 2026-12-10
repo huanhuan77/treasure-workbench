@@ -52,7 +52,6 @@ export function TodayPlanCard() {
 
   const done = useMemo(() => tasks.filter((t) => t.done).length, [tasks])
   const total = tasks.length
-  const pct = total > 0 ? Math.round((done / total) * 100) : 0
 
   // 统一的写回：同一天的任务数组整体写回 daily_plan_v1，并广播事件让每日计划页同步
   const commit = (next) => {
@@ -104,17 +103,6 @@ export function TodayPlanCard() {
         <button className="pcv-plan-add" title="新增今日任务" onClick={() => setOpen(true)}>＋ 新增</button>
         <button className="pcv-btn-text" style={{ marginLeft: 10 }} onClick={() => navigate('/pc/daily')}>去管理</button>
       </div>
-
-      {total > 0 && (
-        <div style={{ padding: '0 14px 8px' }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-            <span style={{ flex: 1, height: 5, borderRadius: 999, background: 'rgba(15,23,42,0.07)', overflow: 'hidden' }}>
-              <span style={{ display: 'block', height: '100%', width: `${pct}%`, borderRadius: 999, background: pct === 100 ? '#5f8a74' : '#ee8fb6', transition: 'width .3s ease' }} />
-            </span>
-            <span style={{ fontSize: 11, fontWeight: 700, color: '#8a8f98', flexShrink: 0, fontVariantNumeric: 'tabular-nums' }}>{pct}%</span>
-          </div>
-        </div>
-      )}
 
       {total === 0 ? (
         <div className="pcv-inline-empty">

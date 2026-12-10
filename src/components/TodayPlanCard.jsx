@@ -45,7 +45,6 @@ export function TodayPlanCard({ onManage, onToast }) {
 
   const total = tasks.length
   const done = useMemo(() => tasks.filter((t) => t.done).length, [tasks])
-  const pct = total > 0 ? Math.round((done / total) * 100) : 0
 
   const commit = (next) => {
     let ok = true
@@ -102,15 +101,6 @@ export function TodayPlanCard({ onManage, onToast }) {
           fontSize: '11px', color: '#db2777', fontWeight: 600, padding: 0, whiteSpace: 'nowrap',
         }}>去管理 ›</button>
       </div>
-
-      {total > 0 && (
-        <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginTop: '9px' }}>
-          <span style={{ flex: 1, height: '5px', borderRadius: '999px', background: 'rgba(244,114,182,0.14)', overflow: 'hidden' }}>
-            <span style={{ display: 'block', height: '100%', width: `${pct}%`, borderRadius: '999px', background: pct === 100 ? '#10b981' : '#f472b6', transition: 'width .3s ease' }} />
-          </span>
-          <span style={{ fontSize: '11px', fontWeight: 700, color: '#9ca3af', flexShrink: 0 }}>{pct}%</span>
-        </div>
-      )}
 
       {total === 0 ? (
         <div onClick={() => setOpen(true)} style={{ padding: '14px 2px 2px', fontSize: '12px', color: '#94a3b8', cursor: 'pointer' }}>
