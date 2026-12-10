@@ -195,6 +195,8 @@ export function QrDecodePage() {
   const [hist, setHist] = useState(loadHistory)   // 已解出来的（持久化到本地）
   const [live, setLive] = useState([])           // 本次解码中 / 解失败的（不持久化）
   const [banner, setBanner] = useState('')       // 整批都没解出来时的提示
+  // 常驻状态行：每次操作（拖 / 选 / 粘贴）都写一条，肉眼能看出「到底收没收到、卡在哪一步」
+  const [status, setStatus] = useState(null)     // { msg, kind: 'busy' | 'ok' | 'err' }
   const [busy, setBusy] = useState(false)
   const [dragOn, setDragOn] = useState(false)
   const fileRef = useRef(null)
@@ -224,14 +226,18 @@ export function QrDecodePage() {
   const addFiles = async (fileList) => {
     const all = [...fileList]
     const files = all.filter(isImageFile)
+    const detail = all.map((f) => `${f.name || '粘贴的图片'}（${Math.round((f.size || 0) / 1024)}KB${f.type ? '，' + f.type : '，类型未知'}）`).join('、')
     if (files.length === 0) {
+      setStatus({ msg: all.length > 0 ? `收到 ${all.length} 个文件，但没有一个是图片：${detail}` : '没收到任何文件（拖拽要拖图片文件；从网页直接拖来的链接请先另存为图片）', kind: 'err' })
       show(all.length > 0 ? '只支持图片文件（png / jpg / webp 等）' : '没收到图片（拖拽要拖图片文件，从别处拖来的链接请先另存为图片）', 'error')
       return
     }
+    setStatus({ msg: `收到 ${files.length} 张图片，正在解码…（${detail}）`, kind: 'busy' })
     try {
       await decodeBatch(files)
     } catch (e) {
       setBusy(false)
+      setStatus({ msg: `解码出错：${e?.message || e}`, kind: 'err' })
       show(`解码出错：${e?.message || e}`, 'error')
       console.error('[二维码] 解码异常：', e)
     }
@@ -283,8 +289,14 @@ export function QrDecodePage() {
       writeHist(dedup)
     }
     setBusy(false)
-    if (ok.length > 0) show(ok.length > 1 ? `已解得 ${ok.length} 张` : '已解出来，结果在下面列表里', 'success')
-    else setBanner('没解出二维码：换张更清晰的图，或者裁到只剩二维码再试')
+    const failMsgs = Object.values(fails)
+    if (ok.length > 0) {
+      setStatus({ msg: `已解出 ${ok.length} 张${failMsgs.length ? `，${failMsgs.length} 张没解出来（${failMsgs.join('；')}）` : ''}`, kind: 'ok' })
+      show(ok.length > 1 ? `已解得 ${ok.length} 张` : '已解出来，结果在下面列表里', 'success')
+    } else {
+      setStatus({ msg: `一张都没解出来：${failMsgs.join('；') || '图里没有二维码'}`, kind: 'err' })
+      setBanner('没解出二维码：换张更清晰的图，或者裁到只剩二维码再试')
+    }
   }
 
   const onPick = (e) => {
@@ -293,13 +305,47 @@ export function QrDecodePage() {
     if (files?.length) addFiles(files)
   }
 
+  // 整页都能拖：用户把图丢在页面任何位置都算数（原来只认上传框那一小块，
+  // 丢偏了完全没反应，用户会以为功能坏了）。用 ref 存最新 addFiles，避免闭包拿到旧 hist。
+  const addFilesRef = useRef(addFiles)
+  addFilesRef.current = addFiles
+  useEffect(() => {
+    const onDrop = (e) => {
+      const dt = e.dataTransfer
+      if (!dt) return
+      const files = [...(dt.files || [])]
+      if (files.length === 0) return   // 不是拖文件（例如拖文字），交给页面自己的逻辑
+      e.preventDefault()
+      e.stopPropagation()
+      setDragOn(false)
+      addFilesRef.current(files)
+    }
+    const onDragOver = (e) => {
+      if ([...(e.dataTransfer?.types || [])].includes('Files')) {
+        e.preventDefault()
+        setDragOn(true)
+      }
+    }
+    const onDragLeave = (e) => { if (e.target === document.documentElement) setDragOn(false) }
+    window.addEventListener('drop', onDrop, true)
+    window.addEventListener('dragover', onDragOver, true)
+    window.addEventListener('dragleave', onDragLeave, true)
+    return () => {
+      window.removeEventListener('drop', onDrop, true)
+      window.removeEventListener('dragover', onDragOver, true)
+      window.removeEventListener('dragleave', onDragLeave, true)
+    }
+  }, [])
+
   // Ctrl+V 粘贴截图
   useEffect(() => {
     const onPaste = (e) => {
       const files = [...(e.clipboardData?.files || [])]
       if (files.length > 0) {
         e.preventDefault()
-        addFiles(files)
+        addFilesRef.current(files)
+      } else {
+        setStatus({ msg: '粘贴板里没有图片（复制的是文字/链接时解不了，请截屏后再粘）', kind: 'err' })
       }
     }
     window.addEventListener('paste', onPaste)
@@ -400,6 +446,15 @@ export function QrDecodePage() {
                 disabled={rows.length === 0}
               >清空</button>
             </div>
+
+            {status && (
+              <div style={{
+                padding: '8px 14px', fontSize: 12, lineHeight: 1.7, wordBreak: 'break-all',
+                borderBottom: `1px solid ${C.line}`,
+                background: status.kind === 'err' ? '#fff7e8' : status.kind === 'ok' ? '#f2f8ef' : '#f7f8f5',
+                color: status.kind === 'err' ? '#b45309' : status.kind === 'ok' ? '#3f6b39' : C.muted,
+              }}>{status.msg}</div>
+            )}
 
             {rows.length === 0 ? (
               <div style={{ padding: '46px 20px 52px', textAlign: 'center' }}>
