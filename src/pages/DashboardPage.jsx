@@ -1009,7 +1009,7 @@ export function DashboardPage() {
 
       {/* 今日计划：与「每日计划」页同一份数据（daily_plan_v1），在总览就能勾选 */}
       <div style={{ padding: '6px 8px 0' }}>
-        <TodayPlanCard onManage={() => go('/daily')} />
+        <TodayPlanCard onManage={() => go('/daily')} onToast={show} />
       </div>
 
       {/* 待办清单（独立事项池：截止日期可有可无；管理入口 /todos） */}

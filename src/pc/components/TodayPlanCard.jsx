@@ -1,15 +1,19 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
+import { useToast } from '../../components/Toast'
 
 // 总览上的「今日计划」小卡：数据源和「每日计划」页完全同一份（localStorage 的 daily_plan_v1），
 // 这里只做当天任务的勾选 + 进度，改动立刻写回同一个 key 并广播 dailyPlanUpdated，
 // 保证总览和每日计划页看到的是同一份数据（不在总览另存一份，避免两套数字打架）。
+//
+// 「＋ 新增」走弹窗就地添加（用户要求：总览点添加弹弹窗，不用跳到每日计划页）。
 const DAY_KEY = 'daily_plan_v1'
 const pad = (n) => String(n).padStart(2, '0')
 const todayStr = () => {
   const d = new Date()
   return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`
 }
+const newId = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 6)
 
 const loadToday = () => {
   try {
@@ -23,7 +27,11 @@ const loadToday = () => {
 
 export function TodayPlanCard() {
   const navigate = useNavigate()
+  const { show } = useToast()
   const [tasks, setTasks] = useState(loadToday)
+  const [open, setOpen] = useState(false)
+  const [draft, setDraft] = useState('')
+  const areaRef = useRef(null)
 
   // 每日计划页改完会 dispatch 这个事件；跨标签页改动走 storage 事件
   useEffect(() => {
@@ -36,12 +44,16 @@ export function TodayPlanCard() {
     }
   }, [])
 
+  useEffect(() => {
+    if (open) setTimeout(() => areaRef.current?.focus(), 30)
+  }, [open])
+
   const done = useMemo(() => tasks.filter((t) => t.done).length, [tasks])
   const total = tasks.length
   const pct = total > 0 ? Math.round((done / total) * 100) : 0
 
-  const toggle = (id) => {
-    const next = tasks.map((t) => (t.id === id ? { ...t, done: !t.done } : t))
+  // 统一的写回：同一天的任务数组整体写回 daily_plan_v1，并广播事件让每日计划页同步
+  const commit = (next) => {
     try {
       const raw = localStorage.getItem(DAY_KEY)
       const all = raw ? JSON.parse(raw) : {}
@@ -49,9 +61,27 @@ export function TodayPlanCard() {
         ...(all && typeof all === 'object' && !Array.isArray(all) ? all : {}),
         [todayStr()]: { tasks: next },
       }))
-    } catch { /* 本地存储异常就只更新界面 */ }
+    } catch {
+      show('本地存储写入失败（可能空间已满），这条只在本次打开期间有效', 'error')
+    }
     setTasks(next)
     try { window.dispatchEvent(new Event('dailyPlanUpdated')) } catch { /* 忽略 */ }
+  }
+
+  const toggle = (id) => commit(tasks.map((t) => (t.id === id ? { ...t, done: !t.done } : t)))
+
+  const addBatch = () => {
+    // 一行一条，一次可以加多条
+    const titles = draft.split('\n').map((s) => s.trim()).filter(Boolean)
+    if (titles.length === 0) {
+      show('先写点内容，一行一条', 'default')
+      areaRef.current?.focus()
+      return
+    }
+    commit([...tasks, ...titles.map((title) => ({ id: newId(), title, done: false }))])
+    setDraft('')
+    setOpen(false)
+    show(titles.length > 1 ? `已添加 ${titles.length} 条` : '已添加', 'success')
   }
 
   return (
@@ -61,6 +91,12 @@ export function TodayPlanCard() {
         <span style={{ fontSize: 12, fontWeight: 400, color: '#94a3b8' }}>
           {total === 0 ? '暂无任务' : `已完成 ${done}/${total}`}
         </span>
+        <button
+          className="pcv-metric-add"
+          style={{ marginLeft: 8 }}
+          title="新增今日任务"
+          onClick={() => setOpen(true)}
+        >新增</button>
         <div className="pcv-spacer" />
         <button className="pcv-btn-text" onClick={() => navigate('/pc/daily')}>去管理</button>
       </div>
@@ -79,7 +115,7 @@ export function TodayPlanCard() {
       {total === 0 ? (
         <div className="pcv-inline-empty">
           <span>今天还没有计划</span>
-          <button className="pcv-btn-text" onClick={() => navigate('/pc/daily')}>去添加一条</button>
+          <button className="pcv-btn-text" onClick={() => setOpen(true)}>添加一条</button>
         </div>
       ) : (
         <div style={{ maxHeight: 168, overflowY: 'auto', padding: '0 8px 8px' }}>
@@ -110,6 +146,41 @@ export function TodayPlanCard() {
               >{t.title}</span>
             </div>
           ))}
+        </div>
+      )}
+
+      {/* 新增今日计划弹窗 */}
+      {open && (
+        <div className="pcv-overlay" onClick={() => setOpen(false)}>
+          <div className="pcv-dialog" style={{ maxWidth: 460 }} onClick={(e) => e.stopPropagation()}>
+            <div className="pcv-dialog-h">
+              <span>新增今日计划</span>
+              <div className="pcv-spacer" />
+              <button className="pcv-dialog-x" title="关闭" onClick={() => setOpen(false)}>×</button>
+            </div>
+            <div className="pcv-dialog-b">
+              <textarea
+                ref={areaRef}
+                className="pcv-input"
+                rows={4}
+                maxLength={2000}
+                style={{ width: '100%', minHeight: 96, resize: 'vertical', lineHeight: 1.7, paddingTop: 8 }}
+                placeholder="今天要做什么？一行一条，可以一次写多条"
+                value={draft}
+                onChange={(e) => setDraft(e.target.value)}
+                onKeyDown={(e) => {
+                  // Ctrl/Cmd + Enter 直接提交，普通回车留作换行（要一次加多条）
+                  if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) { e.preventDefault(); addBatch() }
+                }}
+              />
+              <div style={{ fontSize: 11, color: '#9aa0a9', marginTop: 6 }}>{todayStr()} · Ctrl/⌘ + Enter 提交</div>
+            </div>
+            <div className="pcv-dialog-f">
+              <div className="pcv-spacer" />
+              <button className="pcv-btn pcv-btn-ghost" onClick={() => setOpen(false)}>取消</button>
+              <button className="pcv-btn" onClick={addBatch}>添加</button>
+            </div>
+          </div>
         </div>
       )}
     </div>

@@ -1,13 +1,15 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 
 // 手机版总览的「今日计划」卡：和「每日计划」页同一份数据（localStorage 的 daily_plan_v1），
 // 只展示今天的任务、可直接勾选；改动立刻写回并广播 dailyPlanUpdated，两边永远一致。
+// 「＋ 添加」在总览就地弹底部弹窗，一次能写多条（一行一条），不用跳到每日计划页。
 const DAY_KEY = 'daily_plan_v1'
 const pad = (n) => String(n).padStart(2, '0')
 const todayStr = () => {
   const d = new Date()
   return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`
 }
+const newId = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 6)
 
 const loadToday = () => {
   try {
@@ -19,8 +21,11 @@ const loadToday = () => {
   } catch { return [] }
 }
 
-export function TodayPlanCard({ onManage }) {
+export function TodayPlanCard({ onManage, onToast }) {
   const [tasks, setTasks] = useState(loadToday)
+  const [open, setOpen] = useState(false)
+  const [draft, setDraft] = useState('')
+  const areaRef = useRef(null)
 
   useEffect(() => {
     const reload = () => setTasks(loadToday())
@@ -32,12 +37,16 @@ export function TodayPlanCard({ onManage }) {
     }
   }, [])
 
+  useEffect(() => {
+    if (open) setTimeout(() => areaRef.current?.focus(), 60)
+  }, [open])
+
   const total = tasks.length
   const done = useMemo(() => tasks.filter((t) => t.done).length, [tasks])
   const pct = total > 0 ? Math.round((done / total) * 100) : 0
 
-  const toggle = (id) => {
-    const next = tasks.map((t) => (t.id === id ? { ...t, done: !t.done } : t))
+  const commit = (next) => {
+    let ok = true
     try {
       const raw = localStorage.getItem(DAY_KEY)
       const all = raw ? JSON.parse(raw) : {}
@@ -45,15 +54,31 @@ export function TodayPlanCard({ onManage }) {
         ...(all && typeof all === 'object' && !Array.isArray(all) ? all : {}),
         [todayStr()]: { tasks: next },
       }))
-    } catch { /* 本地存储异常就只更新界面 */ }
+    } catch { ok = false }
     setTasks(next)
     try { window.dispatchEvent(new Event('dailyPlanUpdated')) } catch { /* 忽略 */ }
+    return ok
+  }
+
+  const toggle = (id) => commit(tasks.map((t) => (t.id === id ? { ...t, done: !t.done } : t)))
+
+  const addBatch = () => {
+    const titles = draft.split('\n').map((s) => s.trim()).filter(Boolean)
+    if (titles.length === 0) {
+      onToast?.('先写点内容，一行一条')
+      areaRef.current?.focus()
+      return
+    }
+    const ok = commit([...tasks, ...titles.map((title) => ({ id: newId(), title, done: false }))])
+    setDraft('')
+    setOpen(false)
+    onToast?.(ok ? (titles.length > 1 ? `已添加 ${titles.length} 条` : '已添加') : '本地存储写入失败，这条只在本次打开期间有效')
   }
 
   return (
     <div className="pc-card" style={{ background: '#fff', border: '1px solid #ece3e6', borderRadius: '10px', padding: '12px 14px', boxShadow: '0 1px 3px rgba(120,90,100,0.06)' }}>
       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-        <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: '8px', minWidth: 0 }}>
           <span style={{ fontSize: '13px', fontWeight: 700, color: '#111' }}>今日计划</span>
           {total > 0 && (
             <span style={{
@@ -63,10 +88,16 @@ export function TodayPlanCard({ onManage }) {
             }}>{done}/{total}</span>
           )}
         </div>
-        <button onClick={onManage} style={{
-          background: 'transparent', border: 'none', cursor: 'pointer',
-          fontSize: '11px', color: '#db2777', fontWeight: 600, padding: 0,
-        }}>去管理 ›</button>
+        <div style={{ display: 'flex', alignItems: 'center', gap: '10px', flexShrink: 0 }}>
+          <button onClick={() => setOpen(true)} style={{
+            background: '#ec4899', border: 'none', color: '#fff', fontSize: '12px',
+            fontWeight: 600, padding: '5px 11px', borderRadius: '9px', cursor: 'pointer', whiteSpace: 'nowrap',
+          }}>＋ 添加</button>
+          <button onClick={onManage} style={{
+            background: 'transparent', border: 'none', cursor: 'pointer',
+            fontSize: '11px', color: '#db2777', fontWeight: 600, padding: 0,
+          }}>去管理 ›</button>
+        </div>
       </div>
 
       {total > 0 && (
@@ -79,8 +110,8 @@ export function TodayPlanCard({ onManage }) {
       )}
 
       {total === 0 ? (
-        <div onClick={onManage} style={{ padding: '14px 2px 2px', fontSize: '12px', color: '#94a3b8', cursor: 'pointer' }}>
-          今天还没有计划，点此去添加一条
+        <div onClick={() => setOpen(true)} style={{ padding: '14px 2px 2px', fontSize: '12px', color: '#94a3b8', cursor: 'pointer' }}>
+          今天还没有计划，点这里加一条
         </div>
       ) : (
         <div
@@ -111,6 +142,57 @@ export function TodayPlanCard({ onManage }) {
               }}>{t.title}</span>
             </div>
           ))}
+        </div>
+      )}
+
+      {/* 新增弹窗（底部抽出） */}
+      {open && (
+        <div
+          onClick={() => setOpen(false)}
+          style={{
+            position: 'fixed', inset: 0, zIndex: 1200, background: 'rgba(15,23,42,0.4)',
+            display: 'flex', alignItems: 'flex-end', justifyContent: 'center',
+          }}
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            style={{
+              width: '100%', maxWidth: '560px', background: '#fff',
+              borderTopLeftRadius: '16px', borderTopRightRadius: '16px',
+              padding: '16px 16px calc(16px + var(--safe-bottom, 0px))',
+              boxShadow: '0 -8px 28px rgba(15,23,42,0.18)',
+            }}
+          >
+            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '10px' }}>
+              <span style={{ fontSize: '15px', fontWeight: 700, color: '#111' }}>新增今日计划</span>
+              <button onClick={() => setOpen(false)} style={{
+                background: 'transparent', border: 'none', fontSize: '20px', color: '#9ca3af', cursor: 'pointer', lineHeight: 1,
+              }}>×</button>
+            </div>
+            <textarea
+              ref={areaRef}
+              rows={4}
+              maxLength={2000}
+              placeholder="今天要做什么？一行一条，可以一次写多条"
+              value={draft}
+              onChange={(e) => setDraft(e.target.value)}
+              style={{
+                width: '100%', boxSizing: 'border-box', border: '1px solid #ece3e6', borderRadius: '12px',
+                padding: '10px 12px', fontSize: '14px', lineHeight: 1.7, resize: 'none', outline: 'none',
+                background: '#fcfcfd', color: '#111',
+              }}
+            />
+            <div style={{ display: 'flex', gap: '10px', marginTop: '12px' }}>
+              <button onClick={() => setOpen(false)} style={{
+                flex: 1, height: '40px', borderRadius: '10px', border: '1px solid #ece3e6',
+                background: '#fff', color: '#6b7280', fontSize: '14px', fontWeight: 600, cursor: 'pointer',
+              }}>取消</button>
+              <button onClick={addBatch} style={{
+                flex: 2, height: '40px', borderRadius: '10px', border: 'none',
+                background: '#ec4899', color: '#fff', fontSize: '14px', fontWeight: 700, cursor: 'pointer',
+              }}>添加</button>
+            </div>
+          </div>
         </div>
       )}
     </div>
