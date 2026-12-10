@@ -411,7 +411,7 @@ export function QrDecodePage() {
           <div>
             <div style={{ fontSize: 22, fontWeight: 800, color: C.text, letterSpacing: 0.4 }}>二维码解码</div>
             <div style={{ fontSize: 12.5, color: C.muted, marginTop: 5 }}>
-              把图片丢进上面的框（可多张），结果在下面 · 本地解码、图片不上传 · 共 {rows.length} 条
+              左边上传图片（可多张），右边看解码结果 · 本地解码、图片不上传 · 共 {rows.length} 条
               {pendingCount > 0 ? `，${pendingCount} 张解码中…` : ''}
             </div>
           </div>
@@ -419,16 +419,19 @@ export function QrDecodePage() {
           {busy && <span style={{ fontSize: 12, color: C.muted }}>解码中…</span>}
         </div>
 
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
-          {/* 上：上传区（整宽、横向排：图标 + 文字） */}
+        {/* 左右布局（用户要求改回左右）：左上传、右结果；窄屏自动换成上下 */}
+        <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'stretch', gap: 14 }}>
+          {/* 左：上传区（竖排：图标在上、说明在下） */}
           <div
             style={{
               position: 'relative',
               border: `1.5px dashed ${dragOn ? C.accent : '#cdd6c4'}`,
               background: dragOn ? 'rgba(75,125,67,0.06)' : C.card,
               borderRadius: 14,
-              padding: '22px 26px',
-              display: 'flex', alignItems: 'center', gap: 18,
+              padding: '22px',
+              width: 380, minWidth: 280, maxWidth: 420, flexShrink: 0,
+              minHeight: 300,
+              display: 'flex', flexDirection: 'column', alignItems: 'flex-start', gap: 16,
               cursor: 'pointer', transition: 'all .15s ease',
             }}
           >
@@ -466,14 +469,13 @@ export function QrDecodePage() {
                 </div>
               )}
             </div>
-            <div style={{ flex: 1 }} />
-            <div style={{ fontSize: 11.5, color: '#a3ad9c', maxWidth: 320, lineHeight: 1.7, textAlign: 'right' }}>
+            <div style={{ fontSize: 11.5, color: '#a3ad9c', lineHeight: 1.7, marginTop: 'auto' }}>
               只解二维码（不含一维条形码）。识别不出来通常是码太小或被压缩糊了，裁到只剩二维码再试。
             </div>
           </div>
 
-          {/* 下：结果列表（整宽） */}
-          <div style={{ minWidth: 0, background: C.card, border: `1px solid ${C.line}`, borderRadius: 14, display: 'flex', flexDirection: 'column' }}>
+          {/* 右：结果列表（吃掉剩余宽度） */}
+          <div style={{ flex: '1 1 520px', minWidth: 0, background: C.card, border: `1px solid ${C.line}`, borderRadius: 14, display: 'flex', flexDirection: 'column' }}>
             <div style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '12px 14px 10px', borderBottom: `1px solid ${C.line}` }}>
               <span style={{ fontSize: 13.5, fontWeight: 800, color: C.text }}>解码结果</span>
               <span style={{ fontSize: 11.5, color: C.muted }}>{rows.length > 0 ? `${rows.length} 条` : ''}</span>
