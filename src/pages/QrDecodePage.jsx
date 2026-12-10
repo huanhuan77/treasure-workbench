@@ -208,6 +208,258 @@ const TrashIcon = () => (
   </svg>
 )
 
+
+// ── 文本生成二维码 ─────────────────────────────────────────────
+// 生成用 qrcode-generator（public/vendor/qrcodegen.js，经典脚本挂 window.qrcode），
+// 和解码用的 jsQR 一样放 public：本机 pnpm store 版本和 lock 不一致，装包会动整棵依赖树。
+const GEN_SRCS = () => {
+  const list = [`${import.meta.env.BASE_URL}vendor/qrcodegen.js`, './vendor/qrcodegen.js']
+  try {
+    const dir = location.pathname.replace(/[^/]*$/, '')
+    list.push(`${dir}vendor/qrcodegen.js`)
+  } catch { /* 忽略 */ }
+  return [...new Set(list)]
+}
+
+let qrGenLoading = null
+function loadQrGen() {
+  if (window.qrcode) return Promise.resolve(window.qrcode)
+  if (qrGenLoading) return qrGenLoading
+  qrGenLoading = new Promise((resolve, reject) => {
+    const urls = GEN_SRCS()
+    let i = 0
+    const tryNext = () => {
+      if (i >= urls.length) { reject(new Error('生码器 qrcodegen 加载失败（可能被网络拦截）')); return }
+      const s = document.createElement('script')
+      s.src = urls[i]
+      s.async = true
+      i += 1
+      s.onload = () => {
+        if (!window.qrcode) { tryNext(); return }
+        // 默认 stringToBytes 只取 charCode 的低八位，中文会被截成乱码；切成 UTF-8 才能扫出中文
+        if (window.qrcode.stringToBytesFuncs && window.qrcode.stringToBytesFuncs['UTF-8']) {
+          window.qrcode.stringToBytes = window.qrcode.stringToBytesFuncs['UTF-8']
+        }
+        resolve(window.qrcode)
+      }
+      s.onerror = () => tryNext()
+      document.head.appendChild(s)
+    }
+    tryNext()
+  })
+  return qrGenLoading
+}
+
+const STAMP = () => {
+  const d = new Date()
+  const p = (n) => String(n).padStart(2, '0')
+  return `${d.getFullYear()}${p(d.getMonth() + 1)}${p(d.getDate())}-${p(d.getHours())}${p(d.getMinutes())}${p(d.getSeconds())}`
+}
+const SIZE_OPTIONS = [400, 600, 800, 1200]
+const EC_OPTIONS = [
+  { v: 'L', label: 'L（7%，最耐用）' },
+  { v: 'M', label: 'M（15%，推荐）' },
+  { v: 'Q', label: 'Q（25%）' },
+  { v: 'H', label: 'H（30%，最抗污损）' },
+]
+
+function QrGeneratePanel() {
+  const { show } = useToast()
+  const [text, setText] = useState('')
+  const [size, setSize] = useState(600)
+  const [ec, setEc] = useState('M')
+  const [err, setErr] = useState('')
+  const [ready, setReady] = useState(false)
+  const [dataUrl, setDataUrl] = useState('')
+  const [modules, setModules] = useState(0)
+  const canvasRef = useRef(null)
+
+  useEffect(() => {
+    loadQrGen().then(() => setReady(true)).catch((e) => setErr(e?.message || '生码器加载失败'))
+  }, [])
+
+  const draw = () => {
+    const v = text
+    if (!v.trim()) { setDataUrl(''); setErr(''); setModules(0); return }
+    try {
+      if (!window.qrcode) throw new Error('生码器还没加载好，稍等一下再试')
+      if (window.qrcode.stringToBytesFuncs && window.qrcode.stringToBytesFuncs['UTF-8']) {
+        window.qrcode.stringToBytes = window.qrcode.stringToBytesFuncs['UTF-8']
+      }
+      const qr = window.qrcode(0, ec)   // 0 = 按内容长度自动选版本
+      qr.addData(v)
+      qr.make()
+      const count = qr.getModuleCount()
+      const quiet = 4                                   // 静区固定 4 个模块（扫码更稳）
+      const total = count + quiet * 2
+      const cell = Math.max(2, Math.floor(size / total))
+      const px = total * cell
+      const canvas = canvasRef.current || document.createElement('canvas')
+      canvas.width = px
+      canvas.height = px
+      const ctx = canvas.getContext('2d')
+      ctx.fillStyle = '#ffffff'
+      ctx.fillRect(0, 0, px, px)
+      ctx.fillStyle = '#000000'
+      for (let r = 0; r < count; r += 1) {
+        for (let c = 0; c < count; c += 1) {
+          if (qr.isDark(r, c)) ctx.fillRect((c + quiet) * cell, (r + quiet) * cell, cell, cell)
+        }
+      }
+      setModules(count)
+      setDataUrl(canvas.toDataURL('image/png'))
+      setErr('')
+    } catch (e) {
+      setDataUrl('')
+      setErr(`生成失败：${e?.message || e}`)
+    }
+  }
+
+  // 改文本 / 尺寸 / 纠错级别后自动重画（300ms 防抖，边打字边出图）
+  useEffect(() => {
+    if (!ready) return undefined
+    const t = setTimeout(draw, 300)
+    return () => clearTimeout(t)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [text, size, ec, ready])
+
+  const download = () => {
+    if (!dataUrl) { show('先输入内容生成二维码', 'default'); return }
+    const a = document.createElement('a')
+    a.href = dataUrl
+    a.download = `二维码-${STAMP()}.png`
+    document.body.appendChild(a)
+    a.click()
+    a.remove()
+    show('已下载 PNG', 'success')
+  }
+
+  const copyImg = async () => {
+    if (!dataUrl) return
+    try {
+      const blob = await (await fetch(dataUrl)).blob()
+      await navigator.clipboard.write([new window.ClipboardItem({ [blob.type]: blob })])
+      show('已复制图片', 'success')
+    } catch {
+      show('这个浏览器不支持复制图片，请用下载', 'error')
+    }
+  }
+
+  const labelStyle = { fontSize: 12, fontWeight: 700, color: C.muted, marginBottom: 6, display: 'block' }
+  const fieldStyle = {
+    width: '100%', boxSizing: 'border-box', border: `1px solid ${C.line}`, borderRadius: 10,
+    padding: '9px 11px', fontSize: 13, color: C.text, background: '#fff', fontFamily: 'inherit',
+  }
+
+  return (
+    <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'stretch', gap: 14 }}>
+      {/* 左：输入内容 + 参数 */}
+      <div style={{
+        width: 380, minWidth: 280, maxWidth: 420, flexShrink: 0, background: C.card,
+        border: `1px solid ${C.line}`, borderRadius: 14, padding: 20,
+        display: 'flex', flexDirection: 'column', gap: 14,
+      }}>
+        <div>
+          <div style={{ fontSize: 15, fontWeight: 800, color: C.text }}>输入内容</div>
+          <div style={{ fontSize: 12, color: C.muted, marginTop: 4 }}>链接、文字、文案都行，边输入边出码</div>
+        </div>
+        <textarea
+          value={text}
+          onChange={(e) => setText(e.target.value)}
+          placeholder="把要生成二维码的文字 / 链接粘在这里…"
+          style={{ ...fieldStyle, minHeight: 170, resize: 'vertical', lineHeight: 1.7 }}
+        />
+        <div style={{ display: 'flex', gap: 10 }}>
+          <div style={{ flex: 1 }}>
+            <label style={labelStyle}>图片尺寸</label>
+            <select value={size} onChange={(e) => setSize(Number(e.target.value))} style={fieldStyle}>
+              {SIZE_OPTIONS.map((v) => <option key={v} value={v}>{v} × {v} px</option>)}
+            </select>
+          </div>
+          <div style={{ flex: 1 }}>
+            <label style={labelStyle}>纠错级别</label>
+            <select value={ec} onChange={(e) => setEc(e.target.value)} style={fieldStyle}>
+              {EC_OPTIONS.map((o) => <option key={o.v} value={o.v}>{o.label}</option>)}
+            </select>
+          </div>
+        </div>
+        <div style={{ display: 'flex', gap: 8 }}>
+          <button
+            type="button"
+            onClick={draw}
+            style={{ ...btnBase, background: C.accent, color: '#fff', padding: '9px 16px' }}
+          >生成二维码</button>
+          <button
+            type="button"
+            onClick={() => { setText(''); setDataUrl(''); setModules(0); setErr('') }}
+            style={{ ...ghostBtn }}
+          >清空</button>
+        </div>
+        <div style={{ fontSize: 11.5, color: '#a3ad9c', lineHeight: 1.7, marginTop: 'auto' }}>
+          生成在本地完成，内容不会上传到任何服务器。
+        </div>
+      </div>
+
+      {/* 右：预览 + 下载 */}
+      <div style={{
+        flex: '1 1 520px', minWidth: 0, background: C.card, border: `1px solid ${C.line}`,
+        borderRadius: 14, display: 'flex', flexDirection: 'column',
+      }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '12px 14px 10px', borderBottom: `1px solid ${C.line}` }}>
+          <span style={{ fontSize: 13.5, fontWeight: 800, color: C.text }}>二维码预览</span>
+          <span style={{ fontSize: 11.5, color: C.muted }}>
+            {dataUrl ? `${modules} × ${modules} 模块 · ${size}px` : ''}
+          </span>
+          <div style={{ flex: 1 }} />
+          <button
+            type="button"
+            onClick={copyImg}
+            disabled={!dataUrl}
+            style={{ ...ghostBtn, padding: '5px 12px', fontSize: 12, opacity: dataUrl ? 1 : 0.5 }}
+          >复制图片</button>
+          <button
+            type="button"
+            onClick={download}
+            disabled={!dataUrl}
+            style={{
+              ...btnBase, padding: '5px 14px', fontSize: 12,
+              background: dataUrl ? C.accent : '#c9d2c3', color: '#fff',
+            }}
+          >下载 PNG</button>
+        </div>
+
+        {(err || !ready) && (
+          <div style={{
+            padding: '8px 14px', fontSize: 12, lineHeight: 1.7,
+            borderBottom: `1px solid ${C.line}`,
+            background: err ? '#fff7e8' : '#f7f8f5', color: err ? '#b45309' : C.muted,
+          }}>{err || '正在加载生码器…'}</div>
+        )}
+
+        <div style={{ flex: 1, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 24, minHeight: 320 }}>
+          {dataUrl ? (
+            <img
+              src={dataUrl}
+              alt="生成的二维码"
+              style={{ maxWidth: 360, maxHeight: 360, width: '100%', objectFit: 'contain', imageRendering: 'pixelated', border: `1px solid ${C.line}`, borderRadius: 10, background: '#fff' }}
+            />
+          ) : (
+            <div style={{ textAlign: 'center' }}>
+              <svg width="42" height="42" viewBox="0 0 24 24" fill="none" stroke="#c8d0c0" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" style={{ marginBottom: 10 }}>
+                <rect x="3" y="3" width="7" height="7" rx="1" /><rect x="14" y="3" width="7" height="7" rx="1" />
+                <rect x="3" y="14" width="7" height="7" rx="1" /><path d="M14 14h3v3h-3zM19 19h3v3h-3z" />
+              </svg>
+              <div style={{ fontSize: 13.5, color: C.muted }}>左边输入内容，这里出二维码</div>
+              <div style={{ fontSize: 12, color: '#b3bcab', marginTop: 5 }}>生成后可下载 PNG 或复制图片</div>
+            </div>
+          )}
+          <canvas ref={canvasRef} style={{ display: 'none' }} />
+        </div>
+      </div>
+    </div>
+  )
+}
+
 export function QrDecodePage() {
   const { show } = useToast()
   const [hist, setHist] = useState(loadHistory)   // 已解出来的（持久化到本地）
@@ -219,6 +471,7 @@ export function QrDecodePage() {
   const [evtCount, setEvtCount] = useState(0)    // 收到过几次拖拽/粘贴/选图
   const [busy, setBusy] = useState(false)
   const [dragOn, setDragOn] = useState(false)
+  const [mode, setMode] = useState('decode')   // decode = 图片解码 / generate = 文本生码
   const fileRef = useRef(null)
 
   const writeHist = (next) => {
@@ -409,17 +662,41 @@ export function QrDecodePage() {
       <div style={{ maxWidth: 1320, margin: '0' }}>
         <div style={{ display: 'flex', alignItems: 'flex-end', gap: 10, flexWrap: 'wrap', marginBottom: 16 }}>
           <div>
-            <div style={{ fontSize: 22, fontWeight: 800, color: C.text, letterSpacing: 0.4 }}>二维码解码</div>
+            <div style={{ fontSize: 22, fontWeight: 800, color: C.text, letterSpacing: 0.4 }}>二维码工具</div>
             <div style={{ fontSize: 12.5, color: C.muted, marginTop: 5 }}>
-              左边上传图片（可多张），右边看解码结果 · 本地解码、图片不上传 · 共 {rows.length} 条
+              {mode === 'decode'
+                ? `左边上传图片（可多张），右边看解码结果 · 本地解码、图片不上传 · 共 ${rows.length} 条`
+                : '输入文字或链接，右边实时生成二维码，可下载 PNG · 全程本地生成'}
               {pendingCount > 0 ? `，${pendingCount} 张解码中…` : ''}
             </div>
           </div>
           <div style={{ flex: 1 }} />
-          {busy && <span style={{ fontSize: 12, color: C.muted }}>解码中…</span>}
+          {busy && mode === 'decode' && <span style={{ fontSize: 12, color: C.muted }}>解码中…</span>}
         </div>
 
-        {/* 左右布局（用户要求改回左右）：左上传、右结果；窄屏自动换成上下 */}
+        {/* 两个模式切换：图片解码 / 文本生码 */}
+        <div style={{ display: 'flex', gap: 6, marginBottom: 14 }}>
+          {[{ id: 'decode', label: '图片解码' }, { id: 'generate', label: '文本生码' }].map((t) => {
+            const on = mode === t.id
+            return (
+              <button
+                key={t.id}
+                type="button"
+                onClick={() => setMode(t.id)}
+                style={{
+                  fontSize: 12.5, fontWeight: 700, padding: '7px 16px', borderRadius: 999,
+                  cursor: 'pointer', fontFamily: 'inherit',
+                  border: on ? 'none' : `1px solid ${C.line}`,
+                  background: on ? C.accent : '#fff',
+                  color: on ? '#fff' : C.muted,
+                }}
+              >{t.label}</button>
+            )
+          })}
+        </div>
+
+        {/* 解码视图：左右布局（左上传、右结果），窄屏自动换成上下 */}
+        {mode === 'generate' ? <QrGeneratePanel /> : (
         <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'stretch', gap: 14 }}>
           {/* 左：上传区（竖排：图标在上、说明在下） */}
           <div
@@ -546,6 +823,7 @@ export function QrDecodePage() {
             )}
           </div>
         </div>
+        )}
       </div>
     </div>
   )
