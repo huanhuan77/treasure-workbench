@@ -250,6 +250,36 @@ function loadQrGen() {
   return qrGenLoading
 }
 
+// 把文字画成二维码 PNG（dataURL）；px 是目标边长，返回值里带模块数方便界面展示
+function qrPng(text, px = 600, ec = 'M') {
+  const lib = window.qrcode
+  if (!lib) throw new Error('生码器还没加载好，稍等一下再试')
+  if (lib.stringToBytesFuncs && lib.stringToBytesFuncs['UTF-8']) {
+    lib.stringToBytes = lib.stringToBytesFuncs['UTF-8']   // 默认实现会把中文截成乱码
+  }
+  const qr = lib(0, ec)   // 0 = 按内容长度自动选版本
+  qr.addData(text)
+  qr.make()
+  const count = qr.getModuleCount()
+  const quiet = 4                                       // 静区固定 4 个模块（扫码更稳）
+  const total = count + quiet * 2
+  const cell = Math.max(2, Math.floor(px / total))
+  const size = total * cell
+  const canvas = document.createElement('canvas')
+  canvas.width = size
+  canvas.height = size
+  const ctx = canvas.getContext('2d')
+  ctx.fillStyle = '#ffffff'
+  ctx.fillRect(0, 0, size, size)
+  ctx.fillStyle = '#000000'
+  for (let r = 0; r < count; r += 1) {
+    for (let c = 0; c < count; c += 1) {
+      if (qr.isDark(r, c)) ctx.fillRect((c + quiet) * cell, (r + quiet) * cell, cell, cell)
+    }
+  }
+  return { dataUrl: canvas.toDataURL('image/png'), count, size }
+}
+
 const STAMP = () => {
   const d = new Date()
   const p = (n) => String(n).padStart(2, '0')
@@ -282,32 +312,9 @@ function QrGeneratePanel() {
     const v = text
     if (!v.trim()) { setDataUrl(''); setErr(''); setModules(0); return }
     try {
-      if (!window.qrcode) throw new Error('生码器还没加载好，稍等一下再试')
-      if (window.qrcode.stringToBytesFuncs && window.qrcode.stringToBytesFuncs['UTF-8']) {
-        window.qrcode.stringToBytes = window.qrcode.stringToBytesFuncs['UTF-8']
-      }
-      const qr = window.qrcode(0, ec)   // 0 = 按内容长度自动选版本
-      qr.addData(v)
-      qr.make()
-      const count = qr.getModuleCount()
-      const quiet = 4                                   // 静区固定 4 个模块（扫码更稳）
-      const total = count + quiet * 2
-      const cell = Math.max(2, Math.floor(size / total))
-      const px = total * cell
-      const canvas = canvasRef.current || document.createElement('canvas')
-      canvas.width = px
-      canvas.height = px
-      const ctx = canvas.getContext('2d')
-      ctx.fillStyle = '#ffffff'
-      ctx.fillRect(0, 0, px, px)
-      ctx.fillStyle = '#000000'
-      for (let r = 0; r < count; r += 1) {
-        for (let c = 0; c < count; c += 1) {
-          if (qr.isDark(r, c)) ctx.fillRect((c + quiet) * cell, (r + quiet) * cell, cell, cell)
-        }
-      }
-      setModules(count)
-      setDataUrl(canvas.toDataURL('image/png'))
+      const out = qrPng(v, size, ec)
+      setModules(out.count)
+      setDataUrl(out.dataUrl)
       setErr('')
     } catch (e) {
       setDataUrl('')
@@ -455,6 +462,407 @@ function QrGeneratePanel() {
           )}
           <canvas ref={canvasRef} style={{ display: 'none' }} />
         </div>
+      </div>
+    </div>
+  )
+}
+
+
+// ── 压缩包解析：上传带密码的 zip → 解压 → 一行一条列出「码 / 链接 / 参数」+ 二维码 ──
+// 解压用 zip.js（public/vendor/zipjs.min.js，经典脚本挂 window.zip），支持 ZipCrypto 和 AES 密码。
+const ZIP_SRCS = () => {
+  const list = [`${import.meta.env.BASE_URL}vendor/zipjs.min.js`, './vendor/zipjs.min.js']
+  try {
+    const dir = location.pathname.replace(/[^/]*$/, '')
+    list.push(`${dir}vendor/zipjs.min.js`)
+  } catch { /* 忽略 */ }
+  return [...new Set(list)]
+}
+
+let zipJsLoading = null
+function loadZipJs() {
+  if (window.zip) return Promise.resolve(window.zip)
+  if (zipJsLoading) return zipJsLoading
+  zipJsLoading = new Promise((resolve, reject) => {
+    const urls = ZIP_SRCS()
+    let i = 0
+    const tryNext = () => {
+      if (i >= urls.length) { reject(new Error('解压器 zip.js 加载失败（可能被网络拦截）')); return }
+      const el = document.createElement('script')
+      el.src = urls[i]
+      el.async = true
+      i += 1
+      el.onload = () => (window.zip ? resolve(window.zip) : tryNext())
+      el.onerror = () => tryNext()
+      document.head.appendChild(el)
+    }
+    tryNext()
+  })
+  return zipJsLoading
+}
+
+const TEXT_EXT = /\.(txt|csv|tsv|log|dat|json|md)$/i
+const isTextName = (name) => TEXT_EXT.test(name)
+
+// 一行一条地解析：拿含链接的行当记录，其余（生码数量/输出格式这类说明）归到头部说明
+function parseCodeLines(text) {
+  const records = []
+  const notes = []
+  text.split(/\r?\n/).forEach((line) => {
+    const raw = line.replace(/\s+$/, '')
+    const trimmed = raw.trim()
+    if (!trimmed) return
+    const fields = raw.split(',').map((f) => f.trim())
+    const url = fields.find((f) => /^https?:\/\//i.test(f))
+    if (!url) { notes.push(trimmed); return }
+    records.push({
+      id: records.length + 1,
+      raw: trimmed,
+      code: fields[0] && fields[0] !== url ? fields[0] : '',
+      url,
+      extra: fields.filter((f) => f && f !== url && f !== fields[0]),
+    })
+  })
+  return { records, notes }
+}
+
+// 解出来的字节按 UTF-8 读，出现乱码再退回 GBK（Windows 记事本存的 txt 常见）
+function decodeTextFile(u8) {
+  let text = ''
+  try { text = new TextDecoder('utf-8').decode(u8) } catch { text = '' }
+  if (!text || text.includes('\uFFFD')) {
+    try { text = new TextDecoder('gbk').decode(u8) } catch { /* 保持原样 */ }
+  }
+  return text
+}
+
+function ZipParsePanel() {
+  const { show } = useToast()
+  const fileRef = useRef(null)
+  const [file, setFile] = useState(null)
+  const [pwd, setPwd] = useState('')
+  const [busy, setBusy] = useState(false)
+  const [msg, setMsg] = useState('')
+  const [err, setErr] = useState('')
+  const [entries, setEntries] = useState([])       // 压缩包里的文件清单
+  const [active, setActive] = useState('')         // 当前解析的文件名
+  const [records, setRecords] = useState([])
+  const [notes, setNotes] = useState([])
+  const [shas, setShas] = useState({})             // id -> 二维码 dataURL
+  const [needPwd, setNeedPwd] = useState(false)
+  const [dragOn, setDragOn] = useState(false)
+
+  const reset = () => {
+    setFile(null); setEntries([]); setActive(''); setRecords([]); setNotes([])
+    setShas({}); setNeedPwd(false); setErr(''); setMsg('')
+  }
+
+  // 读出压缩包清单 + 解析文字文件
+  const run = async (f, password) => {
+    if (!f) return
+    setBusy(true); setErr(''); setMsg('')
+    try {
+      const zip = await loadZipJs()
+      zip.configure({ useWebWorkers: false })
+      const reader = new zip.ZipReader(new zip.BlobReader(f), { password: password || undefined })
+      const list = await reader.getEntries()
+      const files = list.filter((e) => !e.directory)
+      if (!files.length) throw new Error('压缩包里没有文件')
+      setEntries(files.map((e) => ({ name: e.filename, size: e.uncompressedSize || 0, encrypted: !!e.encrypted })))
+      const target = files.find((e) => isTextName(e.filename)) || files[0]
+      const bytes = await target.getData(new zip.Uint8ArrayWriter(), { password: password || undefined })
+      const text = decodeTextFile(bytes)
+      await reader.close()
+      const parsed = parseCodeLines(text)
+      setActive(target.filename)
+      setRecords(parsed.records)
+      setNotes(parsed.notes)
+      setNeedPwd(false)
+      setMsg(`已解压「${target.filename}」· 识别 ${parsed.records.length} 条数据`)
+    } catch (e) {
+      const t = String(e?.message || e)
+      if (/password|encrypt|Invalid|CRC/i.test(t)) {
+        setNeedPwd(true)
+        setErr('这个压缩包有密码，请在下面填解压密码再试')
+      } else {
+        setErr(`解压失败：${t}`)
+      }
+      setRecords([]); setNotes([]); setShas({})
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  // 换解析另一个文件（重新开 reader，单独抽这一个条目）
+  const openEntry = async (name) => {
+    if (!file || busy) return
+    setBusy(true); setErr(''); setMsg('')
+    try {
+      const zip = await loadZipJs()
+      zip.configure({ useWebWorkers: false })
+      const reader = new zip.ZipReader(new zip.BlobReader(file), { password: pwd || undefined })
+      const list = await reader.getEntries()
+      const target = list.find((e) => e.filename === name)
+      if (!target) throw new Error('这个文件不在压缩包里')
+      const bytes = await target.getData(new zip.Uint8ArrayWriter(), { password: pwd || undefined })
+      const text = decodeTextFile(bytes)
+      await reader.close()
+      const parsed = parseCodeLines(text)
+      setActive(name)
+      setRecords(parsed.records)
+      setNotes(parsed.notes)
+      setMsg(`已解压「${name}」· 识别 ${parsed.records.length} 条数据`)
+    } catch (e) {
+      setErr(`解压失败：${e?.message || e}`)
+      setRecords([]); setNotes([])
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  const pick = (f) => {
+    if (!f) return
+    if (!/\.zip$/i.test(f.name)) {
+      setErr('目前只支持 .zip（rar / 7z 请先转成 zip）')
+      return
+    }
+    setFile(f)
+    setPwd('')
+    setRecords([]); setNotes([]); setEntries([]); setActive('')
+    run(f, '')
+  }
+
+  // 记录变化后批量出码（小图 110px，够看清也够扫）
+  useEffect(() => {
+    if (!records.length) { setShas({}); return undefined }
+    let dead = false
+    ;(async () => {
+      try {
+        await loadQrGen()
+        const out = {}
+        for (const r of records) {
+          try { const g = qrPng(r.url, 96); out[r.id] = { dataUrl: g.dataUrl, size: g.size } } catch { out[r.id] = null }
+          if (dead) return
+        }
+        setShas(out)
+      } catch { /* 忽略，行里没码也能复制 */ }
+    })()
+    return () => { dead = true }
+  }, [records])
+
+  const copyText = async (t, tip = '已复制') => {
+    try { await navigator.clipboard.writeText(t); show(tip, 'success') } catch { show('浏览器不允许写剪贴板，请手动选中复制', 'error') }
+  }
+  const copyAll = () => {
+    if (!records.length) return
+    copyText(records.map((r) => r.raw).join('\n'), `已复制 ${records.length} 行`)
+  }
+  const copyAllLinks = () => {
+    if (!records.length) return
+    copyText(records.map((r) => r.url).join('\n'), `已复制 ${records.length} 条链接`)
+  }
+  const downloadQr = async (r) => {
+    try {
+      await loadQrGen()
+      const big = qrPng(r.url, 600)
+      const a = document.createElement('a')
+      a.href = big.dataUrl
+      a.download = `二维码-${r.code || `第${r.id}条`}-${STAMP()}.png`
+      document.body.appendChild(a); a.click(); a.remove()
+      show('已下载 600px 二维码', 'success')
+    } catch {
+      show('出码失败，稍后再试', 'error')
+    }
+  }
+
+  const labelStyle = { fontSize: 12, fontWeight: 700, color: C.muted, marginBottom: 6, display: 'block' }
+  const fieldStyle = {
+    width: '100%', boxSizing: 'border-box', border: `1px solid ${C.line}`, borderRadius: 10,
+    padding: '9px 11px', fontSize: 13, color: C.text, background: '#fff', fontFamily: 'inherit',
+  }
+
+  return (
+    <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'stretch', gap: 14 }}>
+      {/* 左：上传 + 密码 + 文件清单 */}
+      <div style={{
+        width: 340, minWidth: 270, maxWidth: 400, flexShrink: 0, background: C.card,
+        border: `1px solid ${C.line}`, borderRadius: 14, padding: 20,
+        display: 'flex', flexDirection: 'column', gap: 13,
+      }}>
+        <div>
+          <div style={{ fontSize: 15, fontWeight: 800, color: C.text }}>上传压缩包</div>
+          <div style={{ fontSize: 12, color: C.muted, marginTop: 4 }}>支持带密码的 .zip，解压在本地完成</div>
+        </div>
+
+        <div
+          onDragOver={(e) => { e.preventDefault(); setDragOn(true) }}
+          onDragLeave={() => setDragOn(false)}
+          onDrop={(e) => { e.preventDefault(); setDragOn(false); pick(e.dataTransfer?.files?.[0]) }}
+          style={{
+            position: 'relative', border: `1.5px dashed ${dragOn ? C.accent : '#cdd6c4'}`,
+            borderRadius: 12, padding: '20px 14px', textAlign: 'center',
+            background: dragOn ? '#f2f7ee' : '#fbfcf9', transition: 'all .15s',
+          }}
+        >
+          <input
+            ref={fileRef}
+            type="file"
+            accept=".zip,application/zip"
+            onChange={(e) => pick(e.target.files?.[0])}
+            style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', opacity: 0, cursor: 'pointer', zIndex: 2 }}
+          />
+          <div style={{ fontSize: 13.5, fontWeight: 700, color: C.text, marginBottom: 4 }}>
+            {file ? file.name : '点这里选 zip，或拖进来'}
+          </div>
+          <div style={{ fontSize: 11.5, color: C.muted }}>
+            {file ? `${(file.size / 1024).toFixed(0)} KB` : 'rar / 7z 请先转成 zip'}
+          </div>
+        </div>
+
+        <div>
+          <label style={labelStyle}>解压密码{needPwd ? '（这个包需要密码）' : '（没密码留空）'}</label>
+          <div style={{ display: 'flex', gap: 8 }}>
+            <input
+              type="text"
+              value={pwd}
+              onChange={(e) => setPwd(e.target.value)}
+              onKeyDown={(e) => { if (e.key === 'Enter') run(file, pwd) }}
+              placeholder="输入密码"
+              style={{ ...fieldStyle, flex: 1 }}
+            />
+            <button
+              type="button"
+              onClick={() => { if (file) run(file, pwd) }}
+              disabled={!file || busy}
+              style={{ ...btnBase, background: file && !busy ? C.accent : '#c9d2c3', color: '#fff', padding: '9px 14px', flexShrink: 0 }}
+            >{busy ? '解压中…' : '解压'}</button>
+          </div>
+        </div>
+
+        {(file || entries.length > 0) && (
+          <button type="button" onClick={reset} style={{ ...ghostBtn, fontSize: 12, padding: '6px 12px', alignSelf: 'flex-start' }}>清空重来</button>
+        )}
+
+        {entries.length > 0 && (
+          <div>
+            <label style={labelStyle}>包内文件（{entries.length}）</label>
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
+              {entries.slice(0, 8).map((e) => (
+                <div key={e.name} style={{ display: 'flex', gap: 6, alignItems: 'center' }}>
+                  <button
+                    type="button"
+                    onClick={() => openEntry(e.name)}
+                    style={{
+                      flex: 1, minWidth: 0, textAlign: 'left', border: 'none', background: 'none', padding: 0,
+                      cursor: 'pointer', fontFamily: 'inherit', fontSize: 11.5,
+                      color: e.name === active ? C.text : C.muted,
+                      fontWeight: e.name === active ? 700 : 400,
+                      overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap',
+                    }}
+                    title="点这个文件换成解析它"
+                  >{e.name}</button>
+                  <span style={{ flexShrink: 0, color: '#a9b3a3', fontSize: 11.5 }}>{e.size ? `${(e.size / 1024).toFixed(0)}KB` : ''}</span>
+                </div>
+              ))}
+              {entries.length > 8 && <div style={{ fontSize: 11.5, color: '#a9b3a3' }}>还有 {entries.length - 8} 个…</div>}
+            </div>
+          </div>
+        )}
+
+        {(err || msg) && (
+          <div style={{
+            fontSize: 12, lineHeight: 1.7, padding: '8px 10px', borderRadius: 10,
+            background: err ? '#fff7e8' : '#f2f7ee', color: err ? '#b45309' : '#3f6b2f',
+            border: `1px solid ${err ? '#f0dfbc' : '#dbe8d2'}`,
+          }}>{err || msg}</div>
+        )}
+
+        <div style={{ fontSize: 11.5, color: '#a3ad9c', lineHeight: 1.7, marginTop: 'auto' }}>
+          解压和解析都在本机浏览器里做，压缩包不会上传。
+        </div>
+      </div>
+
+      {/* 右：一行一条的记录列表 */}
+      <div style={{
+        flex: '1 1 620px', minWidth: 0, background: C.card, border: `1px solid ${C.line}`,
+        borderRadius: 14, display: 'flex', flexDirection: 'column', overflow: 'hidden',
+      }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '12px 14px 10px', borderBottom: `1px solid ${C.line}`, flexWrap: 'wrap' }}>
+          <span style={{ fontSize: 13.5, fontWeight: 800, color: C.text }}>解析结果</span>
+          <span style={{ fontSize: 11.5, color: C.muted }}>{records.length ? `${records.length} 条` : '待上传'}</span>
+          <div style={{ flex: 1 }} />
+          <button type="button" onClick={copyAll} disabled={!records.length}
+            style={{ ...ghostBtn, padding: '5px 12px', fontSize: 12, opacity: records.length ? 1 : 0.5 }}>复制全部</button>
+          <button type="button" onClick={copyAllLinks} disabled={!records.length}
+            style={{ ...ghostBtn, padding: '5px 12px', fontSize: 12, opacity: records.length ? 1 : 0.5 }}>复制全部链接</button>
+        </div>
+
+        {!records.length ? (
+          <div style={{ flex: 1, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 30, minHeight: 320 }}>
+            <div style={{ textAlign: 'center' }}>
+              <svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="#c8d0c0" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" style={{ marginBottom: 10 }}>
+                <path d="M21 8v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8" /><rect x="8" y="2" width="8" height="6" rx="1" /><path d="M3 8h18" />
+              </svg>
+              <div style={{ fontSize: 13.5, color: C.muted }}>左边传 zip 解开后，这里一行一条列出</div>
+              <div style={{ fontSize: 12, color: '#b3bcab', marginTop: 5 }}>码 / 链接 / 参数 + 二维码，都能单独复制</div>
+            </div>
+          </div>
+        ) : (
+          <div style={{ overflow: 'auto', maxHeight: '62vh' }}>
+            {records.map((r) => (
+              <div key={r.id} style={{
+                display: 'flex', gap: 12, alignItems: 'flex-start', padding: '10px 14px',
+                borderBottom: `1px solid ${C.line}`,
+              }}>
+                <div style={{ width: 34, flexShrink: 0, fontSize: 11.5, color: '#a9b3a3', paddingTop: 3 }}>#{r.id}</div>
+                <div style={{ flex: 1, minWidth: 0 }}>
+                  {r.code ? (
+                    <div style={{
+                      fontSize: 13, fontWeight: 700, color: '#1b2a19', fontFamily: 'ui-monospace, SFMono-Regular, Menlo, monospace',
+                      wordBreak: 'break-all', lineHeight: 1.55,
+                    }}>{r.code}</div>
+                  ) : null}
+                  <div style={{ fontSize: 12.5, color: '#3a6b2f', wordBreak: 'break-all', lineHeight: 1.65, marginTop: r.code ? 3 : 0 }}>
+                    {r.url}
+                  </div>
+                  {r.extra.length > 0 && (
+                    <div style={{ fontSize: 11.5, color: C.muted, marginTop: 4, wordBreak: 'break-all', display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+                      {r.extra.map((f, i) => (
+                        <span key={`${r.id}-${i}`} style={{ background: '#f4f6f1', border: `1px solid ${C.line}`, borderRadius: 6, padding: '1px 7px' }}>{f}</span>
+                      ))}
+                    </div>
+                  )}
+                </div>
+                {shas[r.id]?.dataUrl ? (
+                  <button
+                    type="button"
+                    onClick={() => downloadQr(r)}
+                    title="点一下下载 600px 大图"
+                    style={{ flexShrink: 0, padding: 0, border: `1px solid ${C.line}`, borderRadius: 8, background: '#fff', cursor: 'pointer', lineHeight: 0 }}
+                  >
+                    <img src={shas[r.id].dataUrl} alt="" style={{ width: shas[r.id].size, height: shas[r.id].size, display: 'block', borderRadius: 7, imageRendering: 'pixelated' }} />
+                  </button>
+                ) : (
+                  <div style={{ width: 88, height: 88, flexShrink: 0, borderRadius: 8, border: `1px solid ${C.line}`, display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 11, color: '#b3bcab' }}>出码中</div>
+                )}
+                <div style={{ flexShrink: 0, display: 'flex', flexDirection: 'column', gap: 5 }}>
+                  <button type="button" onClick={() => copyText(r.raw, '已复制这一行')} style={{ ...ghostBtn, padding: '3px 10px', fontSize: 11.5 }}>复制行</button>
+                  {r.code ? (
+                    <button type="button" onClick={() => copyText(r.code, '已复制码')} style={{ ...ghostBtn, padding: '3px 10px', fontSize: 11.5 }}>复制码</button>
+                  ) : null}
+                  <button type="button" onClick={() => copyText(r.url, '已复制链接')} style={{ ...ghostBtn, padding: '3px 10px', fontSize: 11.5 }}>复制链接</button>
+                </div>
+              </div>
+            ))}
+            {notes.length > 0 && (
+              <div style={{ padding: '10px 14px', fontSize: 11.5, color: '#a9b3a3', lineHeight: 1.8 }}>
+                <div style={{ marginBottom: 4 }}>说明行（{notes.length}）：</div>
+                {notes.slice(0, 6).map((n, i) => <div key={`n${i}`}>{n}</div>)}
+                {notes.length > 6 && <div>…</div>}
+              </div>
+            )}
+          </div>
+        )}
       </div>
     </div>
   )
@@ -666,7 +1074,9 @@ export function QrDecodePage() {
             <div style={{ fontSize: 12.5, color: C.muted, marginTop: 5 }}>
               {mode === 'decode'
                 ? `左边上传图片（可多张），右边看解码结果 · 本地解码、图片不上传 · 共 ${rows.length} 条`
-                : '输入文字或链接，右边实时生成二维码，可下载 PNG · 全程本地生成'}
+                : mode === 'generate'
+                  ? '输入文字或链接，右边实时生成二维码，可下载 PNG · 全程本地生成'
+                  : '上传带密码的 zip，解开后一行一条列出码和链接，各带二维码 · 本地解压'}
               {pendingCount > 0 ? `，${pendingCount} 张解码中…` : ''}
             </div>
           </div>
@@ -676,7 +1086,7 @@ export function QrDecodePage() {
 
         {/* 两个模式切换：图片解码 / 文本生码 */}
         <div style={{ display: 'flex', gap: 6, marginBottom: 14 }}>
-          {[{ id: 'decode', label: '图片解码' }, { id: 'generate', label: '文本生码' }].map((t) => {
+          {[{ id: 'decode', label: '图片解码' }, { id: 'generate', label: '文本生码' }, { id: 'zip', label: '压缩包解析' }].map((t) => {
             const on = mode === t.id
             return (
               <button
@@ -696,7 +1106,7 @@ export function QrDecodePage() {
         </div>
 
         {/* 解码视图：左右布局（左上传、右结果），窄屏自动换成上下 */}
-        {mode === 'generate' ? <QrGeneratePanel /> : (
+        {mode === 'zip' ? <ZipParsePanel /> : mode === 'generate' ? <QrGeneratePanel /> : (
         <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'stretch', gap: 14 }}>
           {/* 左：上传区（竖排：图标在上、说明在下） */}
           <div
