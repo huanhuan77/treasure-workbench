@@ -10,6 +10,7 @@ import { isAccountsHidden, setAccountsHidden } from '../utils/accountVis'
 import { SAMPLE_STATUS, getAutoAbandonedAccounts, hasPublished, getCounts, isArchivedSample, getExecStatus, getAggregateCounts } from '../utils/sampleStatus'
 import { DueTag } from '../components/DueTag'
 import PlanBadge from '../components/PlanBadge'
+import { TodayPlanCard } from '../components/TodayPlanCard'
 import { SampleForm } from '../components/SampleForm'
 import { useIsDesktop } from '../utils/useIsDesktop'
 import { syncAll } from '../utils/sync'
@@ -1005,6 +1006,11 @@ export function DashboardPage() {
         </div>
       )}
 
+
+      {/* 今日计划：与「每日计划」页同一份数据（daily_plan_v1），在总览就能勾选 */}
+      <div style={{ padding: '6px 8px 0' }}>
+        <TodayPlanCard onManage={() => go('/daily')} />
+      </div>
 
       {/* 待办清单（独立事项池：截止日期可有可无；管理入口 /todos） */}
       <div style={{ padding: '6px 8px 0' }}>
