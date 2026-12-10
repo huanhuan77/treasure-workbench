@@ -24,6 +24,37 @@ function loadJsQR() {
 
 const MAX_SIDE = 2200   // 超大图先缩到 2200px，避免解码卡死
 
+// 最近解码：只存本地 localStorage（用户要求不进云备份），只记文字，不存图片，免得把存储撑爆
+const HIST_KEY = 'qr_decode_history_v1'
+const HIST_MAX = 60
+
+const loadHistory = () => {
+  try {
+    const arr = JSON.parse(localStorage.getItem(HIST_KEY) || '[]')
+    return Array.isArray(arr) ? arr.filter((h) => h && h.text) : []
+  } catch { return [] }
+}
+
+const saveHistory = (arr) => {
+  try {
+    localStorage.setItem(HIST_KEY, JSON.stringify(arr))
+    return true
+  } catch { return false }
+}
+
+const fmtTime = (ts) => {
+  const d = new Date(ts)
+  if (Number.isNaN(d.getTime())) return ''
+  const now = new Date()
+  const pad2 = (n) => String(n).padStart(2, '0')
+  const hm = `${pad2(d.getHours())}:${pad2(d.getMinutes())}`
+  const sameDay = d.toDateString() === now.toDateString()
+  if (sameDay) return `今天 ${hm}`
+  const y = new Date(now.getTime() - 86400000)
+  if (d.toDateString() === y.toDateString()) return `昨天 ${hm}`
+  return `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())} ${hm}`
+}
+
 const readImage = (file) => new Promise((resolve, reject) => {
   const url = URL.createObjectURL(file)
   const img = new Image()
@@ -61,6 +92,7 @@ export function PcQrDecode() {
   const { show } = useToast()
   const [rows, setRows] = useState([])     // { id, name, url, size, text, state }
   const [busy, setBusy] = useState(false)
+  const [hist, setHist] = useState(loadHistory)
   const [dragOn, setDragOn] = useState(false)
   const fileRef = useRef(null)
   const rowsRef = useRef([])
@@ -89,16 +121,44 @@ export function PcQrDecode() {
     setBusy(true)
 
     let ok = 0
+    const decoded = []   // 这一批解出来的文字，用来写「最近解码」历史（patch 是异步的，别从 items 里读）
     for (let i = 0; i < files.length; i += 1) {
       const item = items[i]
       try {
         const { text } = await decodeFile(files[i])
-        if (text) { ok += 1; patch(item.id, { text, state: 'ok' }) } else { patch(item.id, { state: 'fail', err: '这张图里没找到二维码' }) }
+        if (text) {
+          ok += 1
+          decoded.push({ text, name: item.name })
+          patch(item.id, { text, state: 'ok' })
+        } else {
+          patch(item.id, { state: 'fail', err: '这张图里没找到二维码' })
+        }
       } catch (e) {
         patch(item.id, { state: 'fail', err: e?.message || '解码失败' })
       }
     }
     setBusy(false)
+    // 记进「最近解码」：同一条内容只保留最新一条，最多留 60 条（只存本地 localStorage）
+    if (decoded.length > 0) {
+      const nowTs = Date.now()
+      const added = decoded.map((d, i) => ({
+        id: `${nowTs.toString(36)}${i}-${Math.random().toString(36).slice(2, 6)}`,
+        text: d.text,
+        name: d.name,
+        ts: nowTs,
+      }))
+      setHist((prev) => {
+        const merged = [...added, ...prev]
+        const seen = new Set()
+        const dedup = merged.filter((h) => {
+          if (seen.has(h.text)) return false
+          seen.add(h.text)
+          return true
+        }).slice(0, HIST_MAX)
+        saveHistory(dedup)
+        return dedup
+      })
+    }
     show(
       ok > 0 ? `已解码 ${ok}/${files.length} 张` : '没解出二维码，试试更清晰的图、或裁到只剩二维码再解',
       ok > 0 ? 'success' : 'error',
@@ -150,6 +210,12 @@ export function PcQrDecode() {
     copy(okRows.length === 1 ? okRows[0].text : okRows.map((r) => r.text).join('\n'))
   }
 
+  const clearHist = () => {
+    setHist([])
+    saveHistory([])
+    show('已清空最近解码记录', 'success')
+  }
+
   const clearAll = () => {
     rows.forEach((r) => r.url && URL.revokeObjectURL(r.url))
     setRows([])
@@ -177,7 +243,9 @@ export function PcQrDecode() {
         <input ref={fileRef} type="file" accept="image/*" multiple hidden onChange={onPick} />
       </div>
 
-      <div className="pcv-body pcv-body--fill">
+      <div className="pcv-body pcv-body--fill" style={{ display: 'flex', gap: 12, alignItems: 'stretch' }}>
+        {/* 左：上传 + 本次解码结果 */}
+        <div style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column' }}>
         <div
           onClick={() => fileRef.current?.click()}
           onDragOver={(e) => { e.preventDefault(); setDragOn(true) }}
@@ -255,6 +323,64 @@ export function PcQrDecode() {
             </div>
           </div>
         )}
+        </div>
+
+        {/* 右：最近解码（只存本地 localStorage，不进云备份） */}
+        <div
+          className="pcv-card"
+          style={{ width: 296, flexShrink: 0, display: 'flex', flexDirection: 'column', minHeight: 0 }}
+        >
+          <div style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '10px 14px 8px' }}>
+            <span style={{ fontSize: 13, fontWeight: 700, color: '#334155' }}>最近解码</span>
+            <span style={{ fontSize: 11, color: '#9aa0a9' }}>{hist.length > 0 ? `${hist.length} 条` : ''}</span>
+            <div style={{ flex: 1 }} />
+            {hist.length > 0 && (
+              <button className="pcv-btn-text" onClick={clearHist}>清空</button>
+            )}
+          </div>
+          {hist.length === 0 ? (
+            <div style={{ flex: 1, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 6, padding: '0 20px 30px', textAlign: 'center' }}>
+              <svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="rgba(15,23,42,0.18)" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round">
+                <rect x="3" y="3" width="18" height="18" rx="4" />
+                <path d="M8 12h8M12 8v8" opacity="0.6" />
+              </svg>
+              <div style={{ fontSize: 13, color: '#9aa0a9' }}>暂无历史记录</div>
+              <div style={{ fontSize: 12, color: '#b8bcc4' }}>解码后，这里会显示你最近解的码<br />（只存在本机浏览器里）</div>
+            </div>
+          ) : (
+            <div style={{ flex: 1, minHeight: 0, overflowY: 'auto', padding: '0 8px 10px' }}>
+              {hist.map((h) => (
+                <button
+                  key={h.id}
+                  onDoubleClick={() => copy(h.text)}
+                  style={{
+                    display: 'block', width: '100%', textAlign: 'left', cursor: 'pointer',
+                    background: 'transparent', border: 'none', borderBottom: '1px solid rgba(15,23,42,0.05)',
+                    padding: '8px 6px', borderRadius: 8,
+                  }}
+                  title={`${h.text}
+
+（双击这一条直接复制）`}
+                >
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 3 }}>
+                    <span style={{ fontSize: 11, color: '#9aa0a9', flexShrink: 0 }}>{fmtTime(h.ts)}</span>
+                    <span style={{ flex: 1, minWidth: 0, fontSize: 11, color: '#b8bcc4', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{h.name}</span>
+                    <span
+                      onClick={(e) => { e.stopPropagation(); copy(h.text) }}
+                      style={{ fontSize: 11, fontWeight: 700, color: '#e2a3bd', flexShrink: 0 }}
+                    >复制</span>
+                  </div>
+                  <div style={{
+                    fontSize: 12.5, lineHeight: 1.55, color: '#334155',
+                    fontFamily: 'ui-monospace, SFMono-Regular, Menlo, monospace',
+                    wordBreak: 'break-all', userSelect: 'text',
+                    display: '-webkit-box', WebkitLineClamp: 3, WebkitBoxOrient: 'vertical', overflow: 'hidden',
+                  }}>{h.text}</div>
+                </button>
+              ))}
+            </div>
+          )}
+        </div>
       </div>
     </>
   )
