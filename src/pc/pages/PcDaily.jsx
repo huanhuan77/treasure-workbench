@@ -85,12 +85,12 @@ export function PcDaily() {
       return
     }
     const id = Date.now().toString(36) + Math.random().toString(36).slice(2, 6)
-    sync([...tasks, { id, title, done: false }])
+    sync([...tasks, { id, title, done: false, updatedAt: Date.now() }])
     setInput('')
     show('已添加', 'success')
   }
 
-  const toggle = (id) => sync(tasks.map((t) => (t.id === id ? { ...t, done: !t.done } : t)))
+  const toggle = (id) => sync(tasks.map((t) => (t.id === id ? { ...t, done: !t.done, updatedAt: Date.now() } : t)))
 
   // 上移 / 下移（手机版是拖拽，PC 用按钮，效果都是把数组顺序写回）
   const move = (idx, delta) => {
@@ -120,7 +120,7 @@ export function PcDaily() {
   const historyTasks = historyDate ? (data[historyDate]?.tasks || []) : []
   const toggleHistory = (id) => {
     if (!historyDate) return
-    sync(historyTasks.map((t) => (t.id === id ? { ...t, done: !t.done } : t)), historyDate)
+    sync(historyTasks.map((t) => (t.id === id ? { ...t, done: !t.done, updatedAt: Date.now() } : t)), historyDate)
   }
 
   return (

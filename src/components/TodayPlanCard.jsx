@@ -31,9 +31,11 @@ export function TodayPlanCard({ onManage, onToast }) {
     const reload = () => setTasks(loadToday())
     window.addEventListener('dailyPlanUpdated', reload)
     window.addEventListener('storage', reload)
+    window.addEventListener('focus', reload)
     return () => {
       window.removeEventListener('dailyPlanUpdated', reload)
       window.removeEventListener('storage', reload)
+      window.removeEventListener('focus', reload)
     }
   }, [])
 
@@ -60,7 +62,13 @@ export function TodayPlanCard({ onManage, onToast }) {
     return ok
   }
 
-  const toggle = (id) => commit(tasks.map((t) => (t.id === id ? { ...t, done: !t.done } : t)))
+  // 勾选前先以本地最新数据为基准（卡片里的 tasks 可能比 localStorage 旧，
+  // 例如刚同步回来的勾选），否则整份写回会把别处刚勾上的又抹掉
+  const toggle = (id) => {
+    const fresh = loadToday()
+    const base = fresh.length ? fresh : tasks
+    commit(base.map((t) => (t.id === id ? { ...t, done: !t.done, updatedAt: Date.now() } : t)))
+  }
 
   const addBatch = () => {
     const titles = draft.split('\n').map((s) => s.trim()).filter(Boolean)
@@ -69,7 +77,7 @@ export function TodayPlanCard({ onManage, onToast }) {
       areaRef.current?.focus()
       return
     }
-    const ok = commit([...tasks, ...titles.map((title) => ({ id: newId(), title, done: false }))])
+    const ok = commit([...tasks, ...titles.map((title) => ({ id: newId(), title, done: false, updatedAt: Date.now() }))])
     setDraft('')
     setOpen(false)
     onToast?.(ok ? (titles.length > 1 ? `已添加 ${titles.length} 条` : '已添加') : '本地存储写入失败，这条只在本次打开期间有效')

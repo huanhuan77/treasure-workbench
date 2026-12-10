@@ -38,9 +38,11 @@ export function TodayPlanCard() {
     const reload = () => setTasks(loadToday())
     window.addEventListener('dailyPlanUpdated', reload)
     window.addEventListener('storage', reload)
+    window.addEventListener('focus', reload)
     return () => {
       window.removeEventListener('dailyPlanUpdated', reload)
       window.removeEventListener('storage', reload)
+      window.removeEventListener('focus', reload)
     }
   }, [])
 
@@ -68,7 +70,13 @@ export function TodayPlanCard() {
     try { window.dispatchEvent(new Event('dailyPlanUpdated')) } catch { /* 忽略 */ }
   }
 
-  const toggle = (id) => commit(tasks.map((t) => (t.id === id ? { ...t, done: !t.done } : t)))
+  // 勾选前先以本地最新数据为基准（卡片里的 tasks 可能比 localStorage 旧，
+  // 例如刚同步回来的勾选），否则整份写回会把别处刚勾上的又抹掉
+  const toggle = (id) => {
+    const fresh = loadToday()
+    const base = fresh.length ? fresh : tasks
+    commit(base.map((t) => (t.id === id ? { ...t, done: !t.done, updatedAt: Date.now() } : t)))
+  }
 
   const addBatch = () => {
     // 一行一条，一次可以加多条
@@ -78,7 +86,7 @@ export function TodayPlanCard() {
       areaRef.current?.focus()
       return
     }
-    commit([...tasks, ...titles.map((title) => ({ id: newId(), title, done: false }))])
+    commit([...tasks, ...titles.map((title) => ({ id: newId(), title, done: false, updatedAt: Date.now() }))])
     setDraft('')
     setOpen(false)
     show(titles.length > 1 ? `已添加 ${titles.length} 条` : '已添加', 'success')

@@ -326,6 +326,34 @@ function mergeByDate(local, remote, tombstones = {}, tasksField) {
   return result
 }
 
+// 每日计划：先按日期合并，再对「任务」做一次兜底——
+// 老任务的 done 没有时间戳，mergeArrayById 在同时间时会选云端那份，
+// 导致「本机刚勾上的」被云端的旧 done=false 覆盖（用户反馈「勾选过了怎么又被清理掉」）。
+// 所以同 id 的任务若一边勾了、一边没勾、且时间戳相同 → 一律以「已勾」为准。
+function mergeDailyPlan(local, remote, tombstones = {}) {
+  const base = mergeByDate(local, remote, tombstones, 'tasks')
+  if (!base || typeof base !== 'object') return base
+  for (const date of Object.keys(base)) {
+    const lv = (local && local[date] && local[date].tasks) || []
+    const rv = (remote && remote[date] && remote[date].tasks) || []
+    const best = new Map()
+    for (const t of [...lv, ...rv]) {
+      if (!t || !t.id) continue
+      const prev = best.get(t.id)
+      if (!prev) { best.set(t.id, t); continue }
+      const nt = getTime(t)
+      const pt = getTime(prev)
+      if (nt > pt) { best.set(t.id, t); continue }
+      if (nt === pt && t.done && !prev.done) best.set(t.id, t)
+    }
+    const cur = base[date] && base[date].tasks
+    if (Array.isArray(cur)) {
+      base[date] = { ...base[date], tasks: cur.map((x) => (x && best.get(x.id)) || x) }
+    }
+  }
+  return base
+}
+
 // 各模块合并入口
 function mergeModule(key, localVal, remoteVal, tombstones, wordTimes, lastSync) {
   if (localVal == null) return remoteVal == null ? null : remoteVal
@@ -363,7 +391,7 @@ function mergeModule(key, localVal, remoteVal, tombstones, wordTimes, lastSync) 
     case 'blogger_calendar_v1':
       return mergeByDate(localVal, remoteVal, t, null)
     case 'daily_plan_v1':
-      return mergeByDate(localVal, remoteVal, t, 'tasks')
+      return mergeDailyPlan(localVal, remoteVal, t)
     case 'brand_contacts_v1':
       return mergeArrayById(localVal, remoteVal, t)
     case 'reading_growth_v1':

@@ -241,7 +241,7 @@ const ACCOUNT_CARD_COLOR = {
   const addTask = () => {
     if (!input.trim()) return
     const cur = freshTasks()
-    const newTasks = [...cur, { id: Date.now().toString(36) + Math.random().toString(36).slice(2, 6), title: input.trim(), done: false }]
+    const newTasks = [...cur, { id: Date.now().toString(36) + Math.random().toString(36).slice(2, 6), title: input.trim(), done: false, updatedAt: Date.now() }]
     setTasks(newTasks)
     sync(newTasks)
     setInput('')
@@ -250,7 +250,7 @@ const ACCOUNT_CARD_COLOR = {
 
   const toggleTask = (id) => {
     const cur = freshTasks()
-    const newTasks = cur.map(t => t.id === id ? { ...t, done: !t.done } : t)
+    const newTasks = cur.map(t => t.id === id ? { ...t, done: !t.done, updatedAt: Date.now() } : t)
     setTasks(newTasks)
     sync(newTasks)
   }
@@ -267,7 +267,7 @@ const ACCOUNT_CARD_COLOR = {
   const historyPlan = historyDate ? (data[historyDate] || { tasks: [] }) : null
   const toggleHistoryTask = (id) => {
     if (!historyDate) return
-    const newTasks = (historyPlan.tasks || []).map(t => t.id === id ? { ...t, done: !t.done } : t)
+    const newTasks = (historyPlan.tasks || []).map(t => t.id === id ? { ...t, done: !t.done, updatedAt: Date.now() } : t)
     const nd = { ...data, [historyDate]: { ...historyPlan, tasks: newTasks } }
     setData(nd)
     saveData(nd)
