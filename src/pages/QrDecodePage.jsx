@@ -6,19 +6,34 @@ import { useToast } from '../components/Toast'
 // 解出来的结果存本地 localStorage，所以进来就能看到之前解过的码。
 // 解码用 jsQR（public/vendor/jsqr.js，经典脚本挂到 window.jsQR）。放 public 不走 npm：
 // 这台机器 pnpm store 版本和 lock 不一致，装新包会动到整棵依赖树。
-const QR_SRC = () => `${import.meta.env.BASE_URL}vendor/jsqr.js`
+// 解码脚本路径：先按构建时的 BASE_URL，失败再退回页面同级目录（不同部署路径下都能找到）
+const QR_SRCS = () => {
+  const list = [`${import.meta.env.BASE_URL}vendor/jsqr.js`, './vendor/jsqr.js']
+  try {
+    const dir = location.pathname.replace(/[^/]*$/, '')
+    list.push(`${dir}vendor/jsqr.js`)
+  } catch { /* 忽略 */ }
+  return [...new Set(list)]
+}
 
 let qrLoading = null
 function loadJsQR() {
   if (window.jsQR) return Promise.resolve(window.jsQR)
   if (qrLoading) return qrLoading
   qrLoading = new Promise((resolve, reject) => {
-    const s = document.createElement('script')
-    s.src = QR_SRC()
-    s.async = true
-    s.onload = () => (window.jsQR ? resolve(window.jsQR) : reject(new Error('解码器加载失败')))
-    s.onerror = () => reject(new Error('解码器加载失败'))
-    document.head.appendChild(s)
+    const urls = QR_SRCS()
+    let i = 0
+    const tryNext = () => {
+      if (i >= urls.length) { reject(new Error('解码器 jsqr 加载失败（可能被网络拦截）')); return }
+      const s = document.createElement('script')
+      s.src = urls[i]
+      s.async = true
+      i += 1
+      s.onload = () => (window.jsQR ? resolve(window.jsQR) : tryNext())
+      s.onerror = () => tryNext()
+      document.head.appendChild(s)
+    }
+    tryNext()
   })
   return qrLoading
 }
@@ -210,10 +225,21 @@ export function QrDecodePage() {
     const all = [...fileList]
     const files = all.filter(isImageFile)
     if (files.length === 0) {
-      show(all.length > 0 ? '只支持图片文件（png / jpg / webp 等）' : '没选到图片', 'error')
+      show(all.length > 0 ? '只支持图片文件（png / jpg / webp 等）' : '没收到图片（拖拽要拖图片文件，从别处拖来的链接请先另存为图片）', 'error')
       return
     }
+    try {
+      await decodeBatch(files)
+    } catch (e) {
+      setBusy(false)
+      show(`解码出错：${e?.message || e}`, 'error')
+      console.error('[二维码] 解码异常：', e)
+    }
+  }
+
+  const decodeBatch = async (files) => {
     setBanner('')
+    show(`已收到 ${files.length} 张图片，正在解码…`)
     const batch = files.map((f) => ({
       id: `live-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 7)}`,
       text: '',
@@ -257,7 +283,7 @@ export function QrDecodePage() {
       writeHist(dedup)
     }
     setBusy(false)
-    if (ok.length > 0) show(ok.length > 1 ? `已解得 ${ok.length} 张` : '已解出来，在右边', 'success')
+    if (ok.length > 0) show(ok.length > 1 ? `已解得 ${ok.length} 张` : '已解出来，结果在下面列表里', 'success')
     else setBanner('没解出二维码：换张更清晰的图，或者裁到只剩二维码再试')
   }
 
@@ -312,7 +338,22 @@ export function QrDecodePage() {
             onClick={() => fileRef.current?.click()}
             onDragOver={(e) => { e.preventDefault(); setDragOn(true) }}
             onDragLeave={() => setDragOn(false)}
-            onDrop={(e) => { e.preventDefault(); setDragOn(false); addFiles(e.dataTransfer.files) }}
+            onDrop={(e) => {
+              e.preventDefault()
+              setDragOn(false)
+              const dt = e.dataTransfer
+              if (dt?.files?.length) { addFiles(dt.files); return }
+              // 从网页/聊天窗口直接拖图过来时没有 File，只有一个链接，这里取出来下载成文件再解
+              const uri = dt?.getData?.('text/uri-list') || ''
+              const html = dt?.getData?.('text/html') || ''
+              const m = (html.match(/src=["']([^"']+)["']/i) || [])[1] || uri.split('\n').find((x) => x.startsWith('http'))
+              if (!m) { show('没收到图片文件：请先把图另存为本地图片再拖进来', 'error'); return }
+              show('正在读取拖进来的图片…')
+              fetch(m)
+                .then((r) => r.blob())
+                .then((b) => addFiles([new File([b], 'dropped.jpg', { type: b.type || 'image/jpeg' })]))
+                .catch(() => show('这张图读不到（可能是防盗链），请先另存为图片再拖进来', 'error'))
+            }}
             style={{
               border: `1.5px dashed ${dragOn ? C.accent : '#cdd6c4'}`,
               background: dragOn ? 'rgba(75,125,67,0.06)' : C.card,
