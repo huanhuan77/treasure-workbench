@@ -91,14 +91,10 @@ export function TodayPlanCard() {
         <span style={{ fontSize: 12, fontWeight: 400, color: '#94a3b8' }}>
           {total === 0 ? '暂无任务' : `已完成 ${done}/${total}`}
         </span>
-        <button
-          className="pcv-metric-add"
-          style={{ marginLeft: 8 }}
-          title="新增今日任务"
-          onClick={() => setOpen(true)}
-        >新增</button>
         <div className="pcv-spacer" />
-        <button className="pcv-btn-text" onClick={() => navigate('/pc/daily')}>去管理</button>
+        {/* 「新增」放在去管理左边，做成粉色小胶囊（之前混在标题后面字号太小，用户说看不到） */}
+        <button className="pcv-plan-add" title="新增今日任务" onClick={() => setOpen(true)}>＋ 新增</button>
+        <button className="pcv-btn-text" style={{ marginLeft: 10 }} onClick={() => navigate('/pc/daily')}>去管理</button>
       </div>
 
       {total > 0 && (

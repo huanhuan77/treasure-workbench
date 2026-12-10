@@ -702,6 +702,24 @@
 .pcv-btn-text:hover {
   color: #6b7280;
 }
+/* 「今日计划」卡头上的「＋ 新增」：粉色小胶囊，放在「去管理」左边 */
+.pcv-plan-add {
+  flex-shrink: 0;
+  padding: 4px 10px;
+  border: none;
+  border-radius: 8px;
+  background: #f472b6;
+  color: #fff;
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1.5;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background .15s ease;
+}
+.pcv-plan-add:hover { background: #ec4899; }
+.pcv-plan-add:active { transform: translateY(1px); }
+
 /* 文字按钮的删除态：红字 */
 .pcv-btn-text--danger { color: #c25a55; }
 .pcv-btn-text--danger:hover { color: #a8463f; }
