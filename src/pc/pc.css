@@ -2514,3 +2514,18 @@ tr:hover .pcv-x--soft {
   .ordcal-main { flex-direction: column; }
 }
 
+
+/* 账号筛选胶囊行：一行排开、横向滚动（不换行，避免多占一行高度） */
+.pcv-accscroll {
+  overflow-x: auto;
+  overflow-y: hidden;
+  scrollbar-width: thin;
+  -webkit-overflow-scrolling: touch;
+}
+.pcv-accscroll > * {
+  flex: 0 0 auto;
+}
+.pcv-accscroll::-webkit-scrollbar { height: 6px; }
+.pcv-accscroll::-webkit-scrollbar-thumb { background: rgba(238,143,182,0.5); border-radius: 3px; }
+.pcv-accscroll::-webkit-scrollbar-thumb:hover { background: rgba(238,143,182,0.8); }
+.pcv-accscroll::-webkit-scrollbar-track { background: transparent; }

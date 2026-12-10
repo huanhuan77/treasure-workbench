@@ -340,12 +340,16 @@ export function PublishPlanCard() {
           <div className="pcv-spacer" />
         </div>
 
-        {/* 账号筛选胶囊：始终显示，方便切换账号查看 */}
+        {/* 账号筛选胶囊：始终显示，方便切换账号查看。
+            不换行（换行会多占一行高度）：一行横向滚动，账号多了往右拖 */}
         {accOptions.length > 1 && (
-          <div style={{
-            display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap',
-            rowGap: 6, padding: '0 12px 8px',
-          }}>
+          <div
+            className="pcv-accscroll"
+            style={{
+              display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'nowrap',
+              padding: '0 12px 8px',
+            }}
+          >
             <button
               onClick={() => { setAccFilter('') }}
               style={{
