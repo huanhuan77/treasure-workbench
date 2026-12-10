@@ -507,6 +507,17 @@ a {
   }
 }
 
+/* ── 二维码工具（/qr）：独立页面，同样不套工作台的侧边栏留白 ──
+   （之前桌面宽度下 #root 被推右 232px，页面左边留出一大条空白，右边还被挤出横向滚动） */
+body.qr-mode {
+  background: #f4f6ef;
+}
+@media (min-width: 768px) {
+  body.qr-mode #root {
+    padding-left: 0;
+  }
+}
+
 /* ── 年度备忘录（/memo）：独立页面，不套工作台的侧边栏留白与粉色背景 ── */
 body.memo-mode {
   background: #f2f6ec;

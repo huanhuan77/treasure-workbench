@@ -996,7 +996,7 @@ function ZipParsePanel() {
           <div style={{ overflow: 'auto', maxHeight: '62vh' }}>
             {/* 表头（滚动时贴顶） */}
             <div style={{
-              display: 'grid', gridTemplateColumns: '38px 250px minmax(0,1fr) 48px 82px', gap: 12,
+              display: 'grid', gridTemplateColumns: '34px 206px minmax(0,1fr) 46px 78px', gap: 12,
               alignItems: 'center', padding: '6px 14px', position: 'sticky', top: 0, zIndex: 2,
               background: '#f4f7f0', borderBottom: `1px solid ${C.line}`,
               fontSize: 10.5, fontWeight: 700, color: '#93a08c', letterSpacing: 0.4,
@@ -1014,7 +1014,7 @@ function ZipParsePanel() {
                 onMouseEnter={() => setHoverId(r.id)}
                 onMouseLeave={() => setHoverId(0)}
                 style={{
-                  display: 'grid', gridTemplateColumns: '38px 250px minmax(0,1fr) 48px 82px', gap: 12,
+                  display: 'grid', gridTemplateColumns: '34px 206px minmax(0,1fr) 46px 78px', gap: 12,
                   alignItems: 'center', padding: '5px 14px',
                   borderBottom: '1px solid #f4f6f1',
                   background: hoverId === r.id ? '#f7faf3' : 'transparent',
@@ -1107,6 +1107,11 @@ function ZipParsePanel() {
 
 export function QrDecodePage() {
   const { show } = useToast()
+  // 独立页：挂上 qr-mode 去掉工作台的侧边栏留白（否则桌面宽度下左边一大条空白）
+  useEffect(() => {
+    document.body.classList.add('qr-mode')
+    return () => document.body.classList.remove('qr-mode')
+  }, [])
   const [hist, setHist] = useState(loadHistory)   // 已解出来的（持久化到本地）
   const [live, setLive] = useState([])           // 本次解码中 / 解失败的（不持久化）
   const [banner, setBanner] = useState('')       // 整批都没解出来时的提示
