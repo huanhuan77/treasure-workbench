@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react'
+import { useMemo, useRef, useState } from 'react'
 import { useToast } from '../../components/Toast'
 import { ConfirmModal } from '../../components/Modal'
 import { recordDelete } from '../../utils/sync'
@@ -27,7 +27,10 @@ const load = () => {
     return parsed && typeof parsed === 'object' && !Array.isArray(parsed) ? parsed : {}
   } catch { return {} }
 }
-const persist = (d) => localStorage.setItem(DAY_KEY, JSON.stringify(d))
+// 写本地存储要兜住异常：空间满 / 隐私模式会 throw，原来直接抛就会让「添加」像没反应
+const persist = (d) => {
+  try { localStorage.setItem(DAY_KEY, JSON.stringify(d)); return true } catch { return false }
+}
 const pad = (n) => String(n).padStart(2, '0')
 const todayStr = () => {
   const d = new Date()
@@ -53,6 +56,7 @@ export function PcDaily() {
   const [data, setData] = useState(load)
   const [dayTab, setDayTab] = useState('today')     // today | tomorrow
   const [input, setInput] = useState('')
+  const inputRef = useRef(null)
   const [historyOpen, setHistoryOpen] = useState(false)
   const [historyDate, setHistoryDate] = useState(null)
   const [delTarget, setDelTarget] = useState(null)
@@ -66,14 +70,20 @@ export function PcDaily() {
 
   const sync = (nextTasks, date = viewDate) => {
     const next = { ...data, [date]: { tasks: nextTasks } }
-    persist(next)
+    const ok = persist(next)
+    if (!ok) show('本地存储写入失败（可能空间已满），这条只在本次打开期间有效', 'error')
     setData(next)
     try { window.dispatchEvent(new Event('dailyPlanUpdated')) } catch (e) { /* 忽略 */ }
   }
 
   const addTask = () => {
     const title = input.trim()
-    if (!title) return
+    // 空内容不再「点了没反应」：给一句提示并把焦点送回输入框
+    if (!title) {
+      show('先在上面输入框写今天要做什么', 'default')
+      inputRef.current?.focus()
+      return
+    }
     const id = Date.now().toString(36) + Math.random().toString(36).slice(2, 6)
     sync([...tasks, { id, title, done: false }])
     setInput('')
@@ -136,11 +146,17 @@ export function PcDaily() {
           style={{ width: 260 }}
           maxLength={MAX_LEN}
           placeholder={dayTab === 'today' ? '今天要做什么？' : '明天要做什么？'}
+          ref={inputRef}
           value={input}
           onChange={(e) => setInput(e.target.value)}
           onKeyDown={(e) => { if (e.key === 'Enter') addTask() }}
         />
-        <button className="pcv-btn" onClick={addTask} disabled={!input.trim()}>＋ 添加</button>
+        {/* 按钮不再 disabled：空内容时点它要能给出提示，否则看起来就是「点了没反应」 */}
+        <button
+          className="pcv-btn"
+          onClick={addTask}
+          style={input.trim() ? undefined : { opacity: 0.65 }}
+        >＋ 添加</button>
         <button className="pcv-btn pcv-btn-ghost" onClick={() => { setHistoryOpen(true); setHistoryDate(null) }}>
           📅 历史
         </button>
