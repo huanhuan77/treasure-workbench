@@ -417,32 +417,13 @@ export function QrDecodePage() {
           </div>
           <div style={{ flex: 1 }} />
           {busy && <span style={{ fontSize: 12, color: C.muted }}>解码中…</span>}
-          <input ref={fileRef} type="file" accept="image/*" multiple hidden onChange={onPick} />
         </div>
 
         <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
           {/* 上：上传区（整宽、横向排：图标 + 文字） */}
           <div
-            onClick={() => fileRef.current?.click()}
-            onDragOver={(e) => { e.preventDefault(); setDragOn(true) }}
-            onDragLeave={() => setDragOn(false)}
-            onDrop={(e) => {
-              e.preventDefault()
-              setDragOn(false)
-              const dt = e.dataTransfer
-              if (dt?.files?.length) { addFiles(dt.files); return }
-              // 从网页/聊天窗口直接拖图过来时没有 File，只有一个链接，这里取出来下载成文件再解
-              const uri = dt?.getData?.('text/uri-list') || ''
-              const html = dt?.getData?.('text/html') || ''
-              const m = (html.match(/src=["']([^"']+)["']/i) || [])[1] || uri.split('\n').find((x) => x.startsWith('http'))
-              if (!m) { show('没收到图片文件：请先把图另存为本地图片再拖进来', 'error'); return }
-              show('正在读取拖进来的图片…')
-              fetch(m)
-                .then((r) => r.blob())
-                .then((b) => addFiles([new File([b], 'dropped.jpg', { type: b.type || 'image/jpeg' })]))
-                .catch(() => show('这张图读不到（可能是防盗链），请先另存为图片再拖进来', 'error'))
-            }}
             style={{
+              position: 'relative',
               border: `1.5px dashed ${dragOn ? C.accent : '#cdd6c4'}`,
               background: dragOn ? 'rgba(75,125,67,0.06)' : C.card,
               borderRadius: 14,
@@ -451,6 +432,21 @@ export function QrDecodePage() {
               cursor: 'pointer', transition: 'all .15s ease',
             }}
           >
+            {/* 真·文件输入框铺满整块（透明）：点这块区域的任何位置都会直接唤起系统选图窗口。
+                原来靠 div 的 onClick 里调 input.click()，一旦被浏览器拦掉就完全没反应，用户以为坏了。 */}
+            <input
+              ref={fileRef}
+              type="file"
+              accept="image/*"
+              multiple
+              onChange={onPick}
+              title="选择二维码图片（可多选）"
+              aria-label="选择二维码图片"
+              style={{
+                position: 'absolute', left: 0, top: 0, width: '100%', height: '100%',
+                opacity: 0, cursor: 'pointer', zIndex: 2, border: 'none', padding: 0, margin: 0,
+              }}
+            />
             <div style={{
               width: 52, height: 52, borderRadius: '50%', background: 'rgba(75,125,67,0.1)',
               display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0,
