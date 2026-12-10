@@ -77,27 +77,22 @@ export function TodayPlanCard({ onManage, onToast }) {
 
   return (
     <div className="pc-card" style={{ background: '#fff', border: '1px solid #ece3e6', borderRadius: '10px', padding: '12px 14px', boxShadow: '0 1px 3px rgba(120,90,100,0.06)' }}>
-      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-        <div style={{ display: 'flex', alignItems: 'center', gap: '8px', minWidth: 0 }}>
-          <span style={{ fontSize: '13px', fontWeight: 700, color: '#111' }}>今日计划</span>
-          {total > 0 && (
-            <span style={{
-              fontSize: '11px', fontWeight: 700, padding: '1px 7px', borderRadius: '8px',
-              color: done === total ? '#059669' : '#db2777',
-              background: done === total ? '#d1fae5' : '#fce7f3',
-            }}>{done}/{total}</span>
-          )}
-        </div>
-        <div style={{ display: 'flex', alignItems: 'center', gap: '10px', flexShrink: 0 }}>
-          <button onClick={() => setOpen(true)} style={{
-            background: '#ec4899', border: 'none', color: '#fff', fontSize: '12px',
-            fontWeight: 600, padding: '5px 11px', borderRadius: '9px', cursor: 'pointer', whiteSpace: 'nowrap',
-          }}>＋ 添加</button>
-          <button onClick={onManage} style={{
-            background: 'transparent', border: 'none', cursor: 'pointer',
-            fontSize: '11px', color: '#db2777', fontWeight: 600, padding: 0,
-          }}>去管理 ›</button>
-        </div>
+      {/* 卡头：标题 + 已完成 x/y 在左，右侧「＋ 新增」粉色胶囊 + 去管理（和 PC 版口径一致）。
+          窄屏时允许换行，保证「新增」不会被挤没。 */}
+      <div style={{ display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: '8px' }}>
+        <span style={{ fontSize: '13px', fontWeight: 700, color: '#111', whiteSpace: 'nowrap' }}>今日计划</span>
+        <span style={{ fontSize: '11px', fontWeight: 600, color: '#94a3b8', whiteSpace: 'nowrap' }}>
+          {total === 0 ? '暂无任务' : `已完成 ${done}/${total}`}
+        </span>
+        <div style={{ flex: 1, minWidth: 0 }} />
+        <button onClick={() => setOpen(true)} style={{
+          background: '#f472b6', border: 'none', color: '#fff', fontSize: '12px',
+          fontWeight: 600, padding: '5px 12px', borderRadius: '9px', cursor: 'pointer', whiteSpace: 'nowrap',
+        }}>＋ 新增</button>
+        <button onClick={onManage} style={{
+          background: 'transparent', border: 'none', cursor: 'pointer',
+          fontSize: '11px', color: '#db2777', fontWeight: 600, padding: 0, whiteSpace: 'nowrap',
+        }}>去管理 ›</button>
       </div>
 
       {total > 0 && (
