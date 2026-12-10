@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { useToast } from '../../components/Toast'
 import { ConfirmModal } from '../../components/Modal'
 import { recordDelete } from '../../utils/sync'
@@ -20,10 +20,9 @@ import { ResetButton } from '../components/ResetButton'
 // 记录形状 { id, code, name, sellPrice, currentPrice, sellDate, type: buy|sell, change, shares, amount, assetType }；
 // 删除要 recordDelete 记墓碑。OCR 文本解析 / 资产类型判定 / 类型样式**直接复用页面的实现**（见那边的 export）。
 //
-// ⚠️ 与手机版的两处差异（都是环境依赖，不是偷懒）：
-//   1. **不做自动轮询行情**（手机版每 60s 拉一次 stock-sdk）。PC 改成顶栏「刷新行情」手动触发，
-//      拉取失败就在 toast 里说明 —— 离线/内网环境下这个接口本来也调不通，静默失败更糟。
-//   2. 手机版的「下拉刷新」是触摸手势，PC 用上面的按钮替代。
+// 行情刷新与手机版对齐：**进页面自动拉一次 + 每 60s 再拉**（静默，不弹 toast），
+// 顶栏「刷新行情」还能手动触发（带结果提示）。之前 PC 只在点按钮时才更新，
+// 所以现价一直停在记录时的老价格（用户反馈「PC 现价不是最新的，手机端是对的」）。
 // 盈亏口径**不自创新**：沿用手机版每笔的 `change`（现价 vs 成交价 %），没有「总盈亏」这种手机版没有的指标。
 const fmtNum = (n, d = 2) => (Number(n) || 0).toFixed(d)
 const pctText = (v) => (v === null || v === undefined || Number.isNaN(Number(v))) ? '—' : `${Number(v) >= 0 ? '+' : ''}${Number(v).toFixed(2)}%`
@@ -52,6 +51,7 @@ export function PcInvestment() {
   const [form, setForm] = useState(null)
   const [ocrBusy, setOcrBusy] = useState(false)
   const [refreshing, setRefreshing] = useState(false)
+  const [autoFail, setAutoFail] = useState(false)   // 自动刷新失败时在顶栏提示一下（不弹 toast 打扰）
   const [delTarget, setDelTarget] = useState(null)
   const fileRef = useRef(null)
 
@@ -255,10 +255,14 @@ export function PcInvestment() {
     show('已删除', 'success')
   }
 
-  // 刷新行情：照手机版 autoRefreshPrices 的取价方式，但改成手动触发 + 失败明确提示
-  const refreshPrices = async () => {
-    if (investments.length === 0) { show('还没有记录', 'error'); return }
-    setRefreshing(true)
+  // 刷新行情：与手机版 autoRefreshPrices 同一套取价方式。
+  // quiet=true 时不弹 toast、不转按钮（进页面 / 每 60s 的自动刷新用）
+  const refreshPrices = async (quiet = false) => {
+    if (investments.length === 0) {
+      if (!quiet) show('还没有记录', 'error')
+      return
+    }
+    if (!quiet) setRefreshing(true)
     try {
       const { StockSDK } = await import('stock-sdk')
       const sdk = new StockSDK()
@@ -276,13 +280,27 @@ export function PcInvestment() {
       }))
       save(next)
       const got = next.filter((n, i) => n.currentPrice !== investments[i]?.currentPrice).length
-      show(got > 0 ? `已更新 ${got} 条行情` : '行情暂无变化（或接口不可达）', got > 0 ? 'success' : 'error')
+      setAutoFail(false)
+      if (!quiet) show(got > 0 ? `已更新 ${got} 条行情` : '行情暂无变化（或接口不可达）', got > 0 ? 'success' : 'error')
     } catch (e) {
-      show('行情接口不可用（可能需要联网）', 'error')
+      setAutoFail(true)
+      if (!quiet) show('行情接口不可用（可能需要联网）', 'error')
     } finally {
-      setRefreshing(false)
+      if (!quiet) setRefreshing(false)
     }
   }
+
+  // 自动刷新：进页面静默拉一次 + 每 60s 一次（和手机端一致）。
+  // 用 ref 拿最新的 refreshPrices，避免定时器里闭包引用到第一次渲染的旧数据。
+  const refreshRef = useRef(refreshPrices)
+  refreshRef.current = refreshPrices
+  useEffect(() => {
+    if (investments.length === 0) return undefined
+    const t0 = setTimeout(() => refreshRef.current(true), 400)
+    const timer = setInterval(() => refreshRef.current(true), 60000)
+    return () => { clearTimeout(t0); clearInterval(timer) }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [investments.length])
 
   // OCR 识别买入/卖出截图 → 预填表单（复用手机版 runOcr + parseOcrText）
   const onOcrFile = async (e) => {
@@ -330,7 +348,10 @@ export function PcInvestment() {
           onChange={(e) => setKeyword(e.target.value)}
         />
         <ResetButton active={keyword !== ''} onClick={() => setKeyword('')} inline />
-        <button className="pcv-btn pcv-btn-ghost" onClick={refreshPrices} disabled={refreshing}>
+        {autoFail && (
+          <span style={{ fontSize: 11, color: '#b45309', whiteSpace: 'nowrap' }}>行情没拉到，点右边重试</span>
+        )}
+        <button className="pcv-btn pcv-btn-ghost" onClick={() => refreshPrices(false)} disabled={refreshing}>
           {refreshing ? '刷新中…' : '刷新行情'}
         </button>
         <button className="pcv-btn" onClick={openNew}>＋ 新增记录</button>
