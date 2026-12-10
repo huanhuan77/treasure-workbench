@@ -4028,15 +4028,19 @@ export function recomputeSamplePublishPure(samples, records) {
         changed = true
       }
     }
-    if (!changed) return sm
+    const agg = getAggregateCounts({ ...sm, countsByAccount })
+    // 有发布条数就一定是拍过的：把样品上的 isShot 开关一并补正，
+    // 否则「已发布」会被 isShot:false 压回「未拍」（用户反馈）。
+    const needShot = agg.publishCount > 0 && sm.isShot !== true
+    if (!changed && !needShot) return sm
     const next = {
       ...sm,
       countsByAccount,
       publishHistory: list && list.length
         ? list.map((r) => ({ recordId: r.id, publishDate: r.publishDate, accounts: r.accounts || [], qty: recordQty(r.qty) }))
         : [],
+      ...(needShot ? { isShot: true } : {}),
     }
-    const agg = getAggregateCounts(next)
     next.publishCount = agg.publishCount
     next.orderCount = agg.orderCount
     next.lastPublishAt = agg.lastPublishAt
@@ -4941,8 +4945,9 @@ export function StoreProvider({ children }) {
               changed = true
             }
           }
-          if (changed) {
-            const u = { ...sm, execByAccount }
+          if (changed || sm.isShot !== true) {
+            // 记了发布 → 样品必然拍过，isShot 一起补上，避免他处仍读到「未拍」
+            const u = { ...sm, isShot: true, execByAccount }
             u.status = recomputeTopStatus(u)
             next.samples = next.samples.map((x) => (x.id === newRec.sampleId ? u : x))
           }

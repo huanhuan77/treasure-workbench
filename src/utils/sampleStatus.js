@@ -135,15 +135,20 @@ export function isArchivedSample(s) {
 // 或老顶层 status 为 shot/published、或已有任何发布记录
 export function isShotSample(s) {
   if (!s || typeof s !== 'object') return false
-  if (typeof s.isShot === 'boolean') return s.isShot
   const exec = (s.execByAccount && typeof s.execByAccount === 'object') ? s.execByAccount : {}
   const vals = Object.values(exec).filter(Boolean)
-  if (vals.some((v) => v === 'shot' || v === 'published')) return true
-  const st = s.status
-  if (st === 'shot' || st === 'published') return true
+  // 「已经发过」优先于样品上的 isShot 开关：发过了必然拍过。
+  // 之前先读 isShot 布尔，样品一旦被写成 isShot:false（早期「未拍」默认值），
+  // 就算后来记了发布记录，状态也会被压回「未拍」（用户反馈「我都发布了还显示未拍」）。
+  if (vals.some((v) => v === 'published')) return true
+  if (s.status === 'published') return true
   if ((Number(s.publishCount) || 0) > 0) return true
   const cb = s.countsByAccount
   if (cb && Object.values(cb).some((c) => (Number(c?.publishCount) || 0) > 0)) return true
+  if (typeof s.isShot === 'boolean') return s.isShot
+  if (vals.some((v) => v === 'shot')) return true
+  const st = s.status
+  if (st === 'shot') return true
   return false
 }
 
