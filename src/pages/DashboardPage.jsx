@@ -364,8 +364,6 @@ export function DashboardPage() {
     return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`
   }
   const todayPlan = planFmt(new Date())
-  // 新增时默认「明天」（与 PC 一致，用户要求）
-  const tomorrowPlan = planFmt(new Date(Date.now() + 864e5))
   const planSorted = useMemo(() => {
     // 按时间排：同一天的排在一起（日期升序）；同一天内再按账号顺序归组，无日期排最后
     const accIdx = (a) => {
@@ -396,7 +394,7 @@ export function DashboardPage() {
   const [planLockProduct, setPlanLockProduct] = useState(false)
   // 发布计划可排的账号含「视频号」（PLAN_ACCOUNTS），提醒中心/出单等仍用三个达人账号
   const [planAccount, setPlanAccount] = useState(PLAN_ACCOUNTS[0] || '')
-  const [planDate, setPlanDate] = useState(tomorrowPlan)
+  const [planDate, setPlanDate] = useState(todayPlan)
   const [planByAcc, setPlanByAcc] = useState(() => {
     const o = {}
     for (const a of PLAN_ACCOUNTS) o[a] = []
@@ -467,7 +465,7 @@ export function DashboardPage() {
     setPlanByAcc(o)
     const acc = (prefAcc && PLAN_ACCOUNTS.includes(prefAcc)) ? prefAcc : (PLAN_ACCOUNTS.includes(planAcct) ? planAcct : PLAN_ACCOUNTS[0] || '')
     setPlanAccount(acc)
-    setPlanDate(tomorrowPlan)
+    setPlanDate(todayPlan)
     setPlanEditEntry({ name: '', qty: '1' })
     setPlanPickIdx(-1)
     setPlanQuery('')
@@ -476,7 +474,7 @@ export function DashboardPage() {
   }
   const openPlanEdit = (p) => {
     setPlanAccount(p.account || PLAN_ACCOUNTS[0] || '')
-    setPlanDate(p.planDate || tomorrowPlan)
+    setPlanDate(p.planDate || todayPlan)
     setPlanEditEntry({ name: p.name || '', qty: String(p.qty || 1), sampleId: p.sampleId || '' })
     setPlanPickIdx(-1)
     setPlanQuery('')
@@ -502,7 +500,7 @@ export function DashboardPage() {
     o[acc] = [{ name, qty: '1', sampleId: (s && s.id) || '' }]
     setPlanByAcc(o)
     setPlanAccount(acc)
-    setPlanDate(tomorrowPlan)
+    setPlanDate(todayPlan)
     setPlanEditEntry({ name: '', qty: '1' })
     setPlanPickIdx(-1)
     setPlanQuery('')
