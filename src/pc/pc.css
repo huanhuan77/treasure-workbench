@@ -379,8 +379,9 @@
 /* 总览并排栅格（目标进度下线后为：发布计划 + 今日计划 + 待办清单 + 待投流） */
 .pcv-4col {
   display: grid;
-  /* 四块并排：发布计划（第 1 块）要放更多行，给它更大的宽度，其余三块等宽 */
-  grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1fr);
+  /* 四块并排：发布计划 + 今日计划都放宽（今日计划原来只有 1fr，卡里大片空白，用户要求加宽），
+     待办清单 / 待投流收窄 */
+  grid-template-columns: minmax(0, 1.45fr) minmax(0, 1.35fr) minmax(0, 1fr) minmax(0, 1fr);
   gap: 16px;
   align-items: start;
 }
