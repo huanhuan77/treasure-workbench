@@ -1,0 +1,261 @@
+﻿import { useEffect, useRef, useState } from 'react'
+import { useToast } from '../../components/Toast'
+
+// PC 版「二维码解码」：本地图片 → 浏览器内解码，不联网、不上传。
+// 支持：点击选图（可多选）/ 拖拽 / Ctrl+V 粘贴截图，批量一起解，结果逐条列出并可复制。
+// 解码器用 jsQR（public/vendor/jsqr.js，经典脚本挂到 window.jsQR），
+// 放 public 而不是 npm 依赖：这台机器 pnpm store 版本不同，装新包会动到整棵依赖树。
+const QR_SRC = () => `${import.meta.env.BASE_URL}vendor/jsqr.js`
+
+let qrLoading = null
+function loadJsQR() {
+  if (window.jsQR) return Promise.resolve(window.jsQR)
+  if (qrLoading) return qrLoading
+  qrLoading = new Promise((resolve, reject) => {
+    const s = document.createElement('script')
+    s.src = QR_SRC()
+    s.async = true
+    s.onload = () => (window.jsQR ? resolve(window.jsQR) : reject(new Error('解码器加载失败')))
+    s.onerror = () => reject(new Error('解码器加载失败'))
+    document.head.appendChild(s)
+  })
+  return qrLoading
+}
+
+const MAX_SIDE = 2200   // 超大图先缩到 2200px，避免解码卡死
+
+const readImage = (file) => new Promise((resolve, reject) => {
+  const url = URL.createObjectURL(file)
+  const img = new Image()
+  img.onload = () => { resolve({ img, url }) }
+  img.onerror = () => { URL.revokeObjectURL(url); reject(new Error('图片打不开')) }
+  img.src = url
+})
+
+// 一张图尝试多个尺度/通道，尽量把码解出来
+async function decodeFile(file) {
+  const { img } = await readImage(file)
+  const jsQR = await loadJsQR()
+  const base = Math.min(1, MAX_SIDE / Math.max(img.naturalWidth, img.naturalHeight))
+  const scales = [base, base * 0.5].filter((v, i, a) => v > 0.08 && a.indexOf(v) === i)
+  let lastCanvasSize = null
+  for (const sc of scales) {
+    const w = Math.max(1, Math.round(img.naturalWidth * sc))
+    const h = Math.max(1, Math.round(img.naturalHeight * sc))
+    const canvas = document.createElement('canvas')
+    canvas.width = w
+    canvas.height = h
+    const ctx = canvas.getContext('2d', { willReadFrequently: true })
+    ctx.drawImage(img, 0, 0, w, h)
+    const data = ctx.getImageData(0, 0, w, h)
+    const res = jsQR(data.data, w, h, { inversionAttempts: 'attemptBoth' })
+    lastCanvasSize = { w, h }
+    if (res?.data) return { text: res.data, size: lastCanvasSize }
+  }
+  return { text: '', size: lastCanvasSize }
+}
+
+const fmtSize = (n) => (n >= 1024 ? `${(n / 1024 / 1024).toFixed(1)} MB` : `${Math.max(1, Math.round(n / 1024))} KB`)
+
+export function PcQrDecode() {
+  const { show } = useToast()
+  const [rows, setRows] = useState([])     // { id, name, url, size, text, state }
+  const [busy, setBusy] = useState(false)
+  const [dragOn, setDragOn] = useState(false)
+  const fileRef = useRef(null)
+  const rowsRef = useRef([])
+  rowsRef.current = rows
+
+  const patch = (id, next) => {
+    setRows((list) => list.map((r) => (r.id === id ? { ...r, ...next } : r)))
+  }
+
+  const addFiles = async (fileList) => {
+    const files = [...fileList].filter((f) => f && f.type.startsWith('image/'))
+    if (files.length === 0) {
+      show(files.length === 0 && fileList.length > 0 ? '只支持图片文件（png / jpg / webp 等）' : '没选到图片', 'error')
+      return
+    }
+    const items = files.map((f) => ({
+      id: `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`,
+      name: f.name || '粘贴的图片',
+      url: URL.createObjectURL(f),
+      size: f.size,
+      text: '',
+      state: 'pending',
+      err: '',
+    }))
+    setRows((list) => [...list, ...items])
+    setBusy(true)
+
+    let ok = 0
+    for (let i = 0; i < files.length; i += 1) {
+      const item = items[i]
+      try {
+        const { text } = await decodeFile(files[i])
+        if (text) { ok += 1; patch(item.id, { text, state: 'ok' }) } else { patch(item.id, { state: 'fail', err: '这张图里没找到二维码' }) }
+      } catch (e) {
+        patch(item.id, { state: 'fail', err: e?.message || '解码失败' })
+      }
+    }
+    setBusy(false)
+    show(
+      ok > 0 ? `已解码 ${ok}/${files.length} 张` : '没解出二维码，试试更清晰的图、或裁到只剩二维码再解',
+      ok > 0 ? 'success' : 'error',
+    )
+  }
+
+  const onPick = (e) => {
+    const files = e.target.files
+    e.target.value = ''
+    if (files?.length) addFiles(files)
+  }
+
+  // Ctrl+V 粘贴截图
+  useEffect(() => {
+    const onPaste = (e) => {
+      const files = [...(e.clipboardData?.files || [])]
+      if (files.length > 0) {
+        e.preventDefault()
+        addFiles(files)
+      }
+    }
+    window.addEventListener('paste', onPaste)
+    return () => window.removeEventListener('paste', onPaste)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
+
+  const copy = async (text) => {
+    try {
+      await navigator.clipboard.writeText(text)
+      show('已复制', 'success')
+    } catch {
+      // 老浏览器兜底：选中临时文本域复制
+      const ta = document.createElement('textarea')
+      ta.value = text
+      ta.style.position = 'fixed'
+      ta.style.opacity = '0'
+      document.body.appendChild(ta)
+      ta.select()
+      const done = document.execCommand('copy')
+      document.body.removeChild(ta)
+      show(done ? '已复制' : '复制失败，请手动选中复制', done ? 'success' : 'error')
+    }
+  }
+
+  const okRows = rows.filter((r) => r.state === 'ok')
+  const copyAll = () => {
+    if (okRows.length === 0) { show('还没有可复制的结果', 'error'); return }
+    // 一条一行；只有一条时直接复制内容
+    copy(okRows.length === 1 ? okRows[0].text : okRows.map((r) => r.text).join('\n'))
+  }
+
+  const clearAll = () => {
+    rows.forEach((r) => r.url && URL.revokeObjectURL(r.url))
+    setRows([])
+  }
+
+  useEffect(() => () => { rowsRef.current.forEach((r) => r.url && URL.revokeObjectURL(r.url)) }, [])
+
+  return (
+    <>
+      <div className="pcv-bar">
+        <div>
+          <div className="pcv-title">二维码解码</div>
+          <div className="pcv-sub">
+            {rows.length === 0
+              ? '拖进来或粘贴截图，支持一次多张批量解码（本地解码，不上传）'
+              : `共 ${rows.length} 张 · 解出 ${okRows.length} 张${busy ? ' · 正在解码…' : ''}`}
+          </div>
+        </div>
+        <div className="pcv-spacer" />
+        <button className="pcv-btn pcv-btn-ghost" onClick={copyAll} disabled={okRows.length === 0}>复制全部结果</button>
+        <button className="pcv-btn pcv-btn-ghost" onClick={clearAll} disabled={rows.length === 0}>清空</button>
+        <button className="pcv-btn" onClick={() => fileRef.current?.click()} disabled={busy}>
+          {busy ? '解码中…' : '＋ 选择图片'}
+        </button>
+        <input ref={fileRef} type="file" accept="image/*" multiple hidden onChange={onPick} />
+      </div>
+
+      <div className="pcv-body pcv-body--fill">
+        <div
+          onClick={() => fileRef.current?.click()}
+          onDragOver={(e) => { e.preventDefault(); setDragOn(true) }}
+          onDragLeave={() => setDragOn(false)}
+          onDrop={(e) => { e.preventDefault(); setDragOn(false); addFiles(e.dataTransfer.files) }}
+          style={{
+            border: `1.5px dashed ${dragOn ? '#ee8fb6' : 'rgba(15,23,42,0.16)'}`,
+            background: dragOn ? 'rgba(238,143,182,0.08)' : '#fff',
+            borderRadius: 14,
+            padding: '26px 20px',
+            textAlign: 'center',
+            cursor: 'pointer',
+            transition: 'all .15s ease',
+            flexShrink: 0,
+          }}
+        >
+          <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#5f8a74" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+            <path d="M12 16V4" /><path d="m7 9 5-5 5 5" /><path d="M4 16v3a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-3" />
+          </svg>
+          <div style={{ fontSize: 14, fontWeight: 700, color: '#334155', marginTop: 6 }}>把图片拖到这里</div>
+          <div style={{ fontSize: 12, color: '#94a3b8', marginTop: 4 }}>
+            也可以点击选择，或直接 Ctrl+V 粘贴截图；可一次上传多张批量解码
+          </div>
+        </div>
+
+        {rows.length > 0 && (
+          <div className="pcv-card pcv-card--scroll" style={{ flex: 1, minHeight: 0, marginTop: 12 }}>
+            <div style={{ padding: '10px 14px 0', fontSize: 12, color: '#8a8f98', fontWeight: 600 }}>
+              解码结果
+            </div>
+            <div style={{ padding: '6px 8px 10px' }}>
+              {rows.map((r) => (
+                <div
+                  key={r.id}
+                  style={{
+                    display: 'flex', gap: 12, alignItems: 'flex-start',
+                    padding: '10px 8px', borderBottom: '1px solid rgba(15,23,42,0.05)',
+                  }}
+                >
+                  <img
+                    src={r.url}
+                    alt={r.name}
+                    style={{ width: 54, height: 54, objectFit: 'cover', borderRadius: 8, border: '1px solid rgba(15,23,42,0.06)', flexShrink: 0, background: '#f7f7f9' }}
+                  />
+                  <div style={{ flex: 1, minWidth: 0 }}>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 4 }}>
+                      <span title={r.name} style={{ fontSize: 12, fontWeight: 600, color: '#334155', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', maxWidth: 320 }}>
+                        {r.name}
+                      </span>
+                      <span style={{ fontSize: 11, color: '#9aa0a9', flexShrink: 0 }}>{fmtSize(r.size)}</span>
+                      {r.state === 'pending' && <span style={{ fontSize: 11, color: '#94a3b8' }}>解码中…</span>}
+                      {r.state === 'ok' && <span style={{ fontSize: 11, fontWeight: 700, color: '#12864b', background: '#e6f6ec', borderRadius: 6, padding: '1px 6px' }}>已识别</span>}
+                      {r.state === 'fail' && <span style={{ fontSize: 11, fontWeight: 700, color: '#b45309', background: '#fff4e5', borderRadius: 6, padding: '1px 6px' }}>未识别</span>}
+                    </div>
+                    {r.state === 'ok' ? (
+                      <div
+                        style={{
+                          fontSize: 12.5, lineHeight: 1.6, color: '#111',
+                          fontFamily: 'ui-monospace, SFMono-Regular, Menlo, monospace',
+                          wordBreak: 'break-all', whiteSpace: 'pre-wrap',
+                          userSelect: 'text',
+                        }}
+                      >{r.text}</div>
+                    ) : (
+                      <div style={{ fontSize: 12, color: r.state === 'fail' ? '#a16207' : '#9aa0a9' }}>
+                        {r.state === 'fail' ? r.err : '正在识别…'}
+                      </div>
+                    )}
+                  </div>
+                  {r.state === 'ok' && (
+                    <button className="pcv-btn pcv-btn-ghost" style={{ flexShrink: 0 }} onClick={() => copy(r.text)}>复制</button>
+                  )}
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
+      </div>
+    </>
+  )
+}

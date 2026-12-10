@@ -54,6 +54,7 @@ import { PcFinance } from './pc/pages/PcFinance'
 import { PcDaily } from './pc/pages/PcDaily'
 import { PcInvestment } from './pc/pages/PcInvestment'
 import { PcSummary } from './pc/pages/PcSummary'
+import { PcQrDecode } from './pc/pages/PcQrDecode'
 import YearMemoPage from './pages/YearMemoPage'
 
 // 路由表（data 形式，供 KeepAliveRoutes 内的 useRoutes 使用）
@@ -79,6 +80,7 @@ const routes = [
       { path: 'daily', element: <PcDaily /> },
       { path: 'investment', element: <PcInvestment /> },
       { path: 'summary', element: <PcSummary /> },
+      { path: 'qr', element: <PcQrDecode /> },
       { path: 'backup', element: <PcBackup /> },
     ],
   },

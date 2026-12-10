@@ -144,6 +144,16 @@ export const WordIcon = () => (
 )
 
 // 手机版「更多」抽屉
+// 二维码解码：方框 + 三个定位角 + 中间码块
+export const QrIcon = () => (
+  <svg {...iconProps}>
+    <rect {...fillLayer} x="3" y="3" width="18" height="18" rx="4" />
+    <rect x="6" y="6" width="5" height="5" rx="1.2" />
+    <rect x="13" y="6" width="5" height="5" rx="1.2" />
+    <rect x="6" y="13" width="5" height="5" rx="1.2" />
+    <path d="M14 14h1.5v-1.5M18 14v4M14 18v.5" />
+  </svg>
+)
 export const MoreIcon = () => (
   <svg {...iconProps}>
     <circle cx="5" cy="12" r="1.2" /><circle cx="12" cy="12" r="1.2" /><circle cx="19" cy="12" r="1.2" />
