@@ -4,6 +4,7 @@ import { useStore, AUTO_ABANDON_PUBLISH_COUNT } from '../store'
 import { useToast } from '../components/Toast'
 import { checkForUpdate } from '../main'
 import { daysSincePublish, daysSincePublishByAccount, pendingAccounts, reminderAccounts, nonHotPendingAccounts, hotPendingAccounts, isOverdue, OVERDUE_STATES, setPublishDays, hotReminderDays, sampleDays } from '../utils/publish'
+import { dailyPublishCounts, DAILY_PUBLISH_TARGET } from '../utils/publish'
 import { LOW_PUBLISH_LIMIT, REMINDER_TABS, selectPublishReminders, selectHotCadence, selectLowPublish, selectExpiringSoon } from '../utils/reminders'
 import { getAccounts, ACCOUNTS, PLAN_ACCOUNTS, PUBLISH_ACCOUNTS, ACCOUNT_COLOR, mapAccount, maskAccount, isLegacyAccount } from '../utils/accounts'
 import { isAccountsHidden, setAccountsHidden } from '../utils/accountVis'
@@ -15,7 +16,7 @@ import { SampleForm } from '../components/SampleForm'
 import { useIsDesktop } from '../utils/useIsDesktop'
 import { syncAll } from '../utils/sync'
 import { getStoredToken } from '../utils/cloudBackup'
-import { recordQty } from '../utils/helpers'
+import { recordQty, todayStr } from '../utils/helpers'
 
 // 「账号 + 该账号多少天没发」的双段小胶囊 —— 与 PC 总览的 AccountDays 同一套观感：
 // 左半段用账号主题色底放账号名，右半段放天数；超过该账号阈值的天数标红。
@@ -250,6 +251,8 @@ export function DashboardPage() {
   // 列表默认只显示前 3 条，点「展开全部」才显示其余
   const [planExpanded, setPlanExpanded] = useState(true)
   const [planAcct, setPlanAcct] = useState(PLAN_ACCOUNTS[0] || '')
+  // 今天每个账号已发多少条（发布记录按 qty 累加）：够了 DAILY_PUBLISH_TARGET 的账号在胶囊上打勾
+  const planTodayCounts = useMemo(() => dailyPublishCounts(publishRecords, todayStr()), [publishRecords])
   const [adExpanded, setAdExpanded] = useState(false)
   const [adStatusOpenId, setAdStatusOpenId] = useState(null)
   const PREVIEW_COUNT = 3
@@ -1100,14 +1103,15 @@ export function DashboardPage() {
                   {PLAN_ACCOUNTS.map((a) => {
                     const on = planAcct === a
                     const c = ACCOUNT_COLOR[a] || { c: '#64748b', bg: 'rgba(100,116,139,0.12)' }
+                    const done = (planTodayCounts[a] || 0) >= DAILY_PUBLISH_TARGET
                     return (
                       <button key={a} onClick={() => setPlanAcct(a)} style={{
                         fontSize: '11px', padding: '3px 10px', borderRadius: '999px', cursor: 'pointer',
-                        border: on ? `1.5px solid ${c.c}` : '1.5px solid transparent',
-                        background: on ? c.bg : '#f4f4f8',
-                        color: on ? c.c : '#94a3b8',
-                        fontWeight: on ? 600 : 400,
-                      }}>{maskA(a)}</button>
+                        border: on ? `1.5px solid ${c.c}` : (done ? '1.5px solid #12864b' : '1.5px solid transparent'),
+                        background: on ? c.bg : (done ? '#e6f6ec' : '#f4f4f8'),
+                        color: on ? c.c : (done ? '#12864b' : '#94a3b8'),
+                        fontWeight: on ? 600 : (done ? 600 : 400),
+                      }}>{maskA(a)}{done && <span style={{ marginLeft: 3 }}>✓</span>}</button>
                     )
                   })}
                 </div>

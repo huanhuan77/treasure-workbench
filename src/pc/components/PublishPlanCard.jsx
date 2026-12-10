@@ -4,6 +4,7 @@ import { useToast } from '../../components/Toast'
 import { PLAN_ACCOUNTS, ACCOUNT_COLOR, getAccounts, accountWithPlatform, cleanAccountOption } from '../../utils/accounts'
 import { isArchivedSample } from '../../utils/sampleStatus'
 import { AccountTabs } from './AccountTabs'
+import { dailyPublishCounts, DAILY_PUBLISH_TARGET } from '../../utils/publish'
 
 // 总览「发布计划」卡片（用户要求）：
 //   字段 = 发布产品 / 发布账号 / 发布数量 / 发布时间
@@ -33,7 +34,7 @@ const newEntry = () => ({ name: '', qty: '1', sampleId: '' })
 const DATE_TONES = ['#fdf6fa', '#f5f8fd', '#fbfaf2']
 
 export function PublishPlanCard() {
-  const { samples, publishPlans, addPublishPlan, updatePublishPlan, deletePublishPlan, addPublishRecord, hiddenAccounts } = useStore()
+  const { samples, publishPlans, publishRecords, addPublishPlan, updatePublishPlan, deletePublishPlan, addPublishRecord, hiddenAccounts } = useStore()
   const { show } = useToast()
   const [editing, setEditing] = useState(null)   // null=关闭 / 'new' / 条目对象
   const [account, setAccount] = useState(PLAN_ACCOUNTS[0] || '')
@@ -75,6 +76,8 @@ export function PublishPlanCard() {
   }, [list])
 
   const today = todayStr()
+  // 今天每个账号已发多少条（发布记录里按 qty 累加）：够 DAILY_PUBLISH_TARGET 的账号在胶囊上打勾
+  const todayCounts = useMemo(() => dailyPublishCounts(publishRecords, today), [publishRecords, today])
 
   // 卡片内的账号筛选（用户要求）：胶囊行，与「提醒中心」同款；
   // '' = 全部账号。默认只列 5 条，底部「查看全部 N 条」展开（与「待办清单」一致）。
@@ -363,18 +366,20 @@ export function PublishPlanCard() {
             {accOptions.map((a) => {
               const col = (ACCOUNT_COLOR[a] || {}).c || '#6b7280'
               const on = accFilter === a
+              const done = (todayCounts[a] || 0) >= DAILY_PUBLISH_TARGET
               return (
                 <button
                   key={a}
                   onClick={() => { setAccFilter(on ? '' : a) }}
+                  title={done ? `今天已发 ${todayCounts[a]} 条，今天目标已完成` : `今天已发 ${todayCounts[a] || 0} 条（目标 ${DAILY_PUBLISH_TARGET} 条）`}
                   style={{
                     padding: '3px 10px', borderRadius: 999, cursor: 'pointer', whiteSpace: 'nowrap',
                     fontSize: 12, fontWeight: 600,
-                    border: on ? 'none' : `1px solid ${col}`,
-                    background: on ? col : '#fff',
-                    color: on ? '#fff' : col,
+                    border: on ? 'none' : `1px solid ${done ? '#12864b' : col}`,
+                    background: on ? col : (done ? '#e6f6ec' : '#fff'),
+                    color: on ? '#fff' : (done ? '#12864b' : col),
                   }}
-                >{accountWithPlatform(a, hiddenAccounts)}</button>
+                >{accountWithPlatform(a, hiddenAccounts)}{done && <span style={{ marginLeft: 3 }}>✓</span>}</button>
               )
             })}
           </div>

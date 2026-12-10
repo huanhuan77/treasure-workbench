@@ -1,6 +1,6 @@
 // 视频发布 / 出单关联 / N 天未发提醒 相关纯函数
-import { todayStr, daysDiff } from './helpers'
-import { getAccounts } from './accounts'
+import { todayStr, daysDiff, recordQty } from './helpers'
+import { getAccounts, cleanAccountOption } from './accounts'
 import { getAggregateCounts } from './sampleStatus'
 
 // 提醒阈值：超过该天数未发视频即提醒（用户可在「设置」里改）
@@ -8,6 +8,25 @@ export const N_PUBLISH_DAYS = 7
 // 「出过单就要发满 N 条」的目标条数（needPublishReminder 最后一条「催更」用它，
 // 提醒卡片上给用户看的文案也用同一个常量，避免两处数字漂移）。
 export const REMIND_PUBLISH_TARGET = 10
+// 「这个账号今天发了够不够」：发布计划卡片上用来自动打勾。
+// 口径 = 只看当天（publishDate 就是当天）的发布记录，按记录的 qty 累加（未填按 1 条）。
+export const DAILY_PUBLISH_TARGET = 5
+
+export function dailyPublishCounts(publishRecords, date = todayStr()) {
+  const map = {}
+  for (const r of (publishRecords || [])) {
+    if (String(r?.publishDate || '').slice(0, 10) !== date) continue
+    const n = recordQty(r.qty)
+    const accs = Array.isArray(r.accounts) ? r.accounts : []
+    for (const a of accs) {
+      const key = cleanAccountOption(a) || a
+      if (!key) continue
+      map[key] = (map[key] || 0) + n
+    }
+  }
+  return map
+}
+
 let PUBLISH_DAYS = N_PUBLISH_DAYS
 export function setPublishDays(n) {
   const v = Number(n)
