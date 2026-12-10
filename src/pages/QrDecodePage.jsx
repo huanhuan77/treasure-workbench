@@ -424,10 +424,10 @@ function QrGeneratePanel() {
   const multi = items.length > 1
 
   return (
-    <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'stretch', gap: 14 }}>
+    <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'stretch', gap: 14, flex: 1, minHeight: 0 }}>
       {/* 左：输入内容 + 参数 */}
       <div style={{
-        width: 380, minWidth: 280, maxWidth: 420, flexShrink: 0, background: C.card,
+        width: 380, minWidth: 280, maxWidth: 420, flexShrink: 0, alignSelf: 'flex-start', background: C.card,
         border: `1px solid ${C.line}`, borderRadius: 14, padding: 20,
         display: 'flex', flexDirection: 'column', gap: 14,
       }}>
@@ -829,11 +829,11 @@ function ZipParsePanel() {
   }
 
   return (
-    <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'flex-start', gap: 14 }}>
+    <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'stretch', gap: 14, flex: 1, minHeight: 0 }}>
       {/* 左：上传 + 密码 + 文件清单 */}
       <div style={{
-        width: 340, minWidth: 270, maxWidth: 400, flexShrink: 0, background: C.card,
-        border: `1px solid ${C.line}`, borderRadius: 14, padding: 20,
+        width: 340, minWidth: 270, maxWidth: 400, flexShrink: 0, alignSelf: 'flex-start',
+        background: C.card, border: `1px solid ${C.line}`, borderRadius: 14, padding: 20,
         display: 'flex', flexDirection: 'column', gap: 13,
       }}>
         <div>
@@ -936,7 +936,7 @@ function ZipParsePanel() {
       {/* 右：一行一条的记录列表（紧凑表格） */}
       <div style={{
         flex: '1 1 620px', minWidth: 0, background: C.card, border: `1px solid ${C.line}`,
-        borderRadius: 14, display: 'flex', flexDirection: 'column', overflow: 'hidden',
+        borderRadius: 14, display: 'flex', flexDirection: 'column', overflow: 'hidden', minHeight: 260,
       }}>
         <div style={{
           display: 'flex', alignItems: 'center', gap: 10, padding: '11px 14px',
@@ -993,10 +993,10 @@ function ZipParsePanel() {
             </div>
           </div>
         ) : (
-          <div style={{ overflow: 'auto', maxHeight: '62vh' }}>
+          <div style={{ overflow: 'auto', flex: 1, minHeight: 0 }}>
             {/* 表头（滚动时贴顶） */}
             <div style={{
-              display: 'grid', gridTemplateColumns: '34px 206px minmax(0,1fr) 46px 78px', gap: 12,
+              display: 'grid', gridTemplateColumns: '34px 206px minmax(0,1fr) 60px 78px', gap: 12,
               alignItems: 'center', padding: '6px 14px', position: 'sticky', top: 0, zIndex: 2,
               background: '#f4f7f0', borderBottom: `1px solid ${C.line}`,
               fontSize: 10.5, fontWeight: 700, color: '#93a08c', letterSpacing: 0.4,
@@ -1014,7 +1014,7 @@ function ZipParsePanel() {
                 onMouseEnter={() => setHoverId(r.id)}
                 onMouseLeave={() => setHoverId(0)}
                 style={{
-                  display: 'grid', gridTemplateColumns: '34px 206px minmax(0,1fr) 46px 78px', gap: 12,
+                  display: 'grid', gridTemplateColumns: '34px 206px minmax(0,1fr) 60px 78px', gap: 12,
                   alignItems: 'center', padding: '5px 14px',
                   borderBottom: '1px solid #f4f6f1',
                   background: hoverId === r.id ? '#f7faf3' : 'transparent',
@@ -1055,12 +1055,12 @@ function ZipParsePanel() {
                     <img
                       src={shas[r.id].dataUrl}
                       alt=""
-                      style={{ width: 44, height: 44, display: 'block', borderRadius: 4 }}
+                      style={{ width: 58, height: 58, display: 'block', borderRadius: 5 }}
                     />
                   </button>
                 ) : (
                   <div style={{
-                    width: 44, height: 44, justifySelf: 'center', borderRadius: 5,
+                    width: 58, height: 58, justifySelf: 'center', borderRadius: 5,
                     border: `1px dashed ${C.line}`, display: 'flex', alignItems: 'center',
                     justifyContent: 'center', fontSize: 10, color: '#b3bcab',
                   }}>出码</div>
@@ -1307,9 +1307,14 @@ export function QrDecodePage() {
   const rows = [...live.filter((r) => r.state !== 'done'), ...hist]
 
   return (
-    <div style={{ minHeight: '100vh', background: C.bg, padding: '26px 34px 40px', boxSizing: 'border-box', fontFamily: '-apple-system, "PingFang SC", "Microsoft YaHei", sans-serif' }}>
-      {/* 内容整体居中：宽屏下贴左会让右边空一大条，改成两侧等分留白 */}
-      <div style={{ maxWidth: 1320, margin: '0 auto' }}>
+    <div style={{
+      minHeight: '100vh', background: C.bg, padding: '26px 34px 26px', boxSizing: 'border-box',
+      fontFamily: '-apple-system, "PingFang SC", "Microsoft YaHei", sans-serif',
+      display: 'flex', flexDirection: 'column',
+    }}>
+      {/* 内容整体居中：宽屏下贴左会让右边空一大条，改成两侧等分留白；
+          纵向 flex + flex:1，让面板撑到视口底部，不留下面那一大片空白 */}
+      <div style={{ maxWidth: 1320, margin: '0 auto', width: '100%', flex: 1, minHeight: 0, display: 'flex', flexDirection: 'column' }}>
         <div style={{ display: 'flex', alignItems: 'flex-end', gap: 10, flexWrap: 'wrap', marginBottom: 16 }}>
           <div>
             <div style={{ fontSize: 22, fontWeight: 800, color: C.text, letterSpacing: 0.4 }}>二维码工具</div>
@@ -1349,7 +1354,7 @@ export function QrDecodePage() {
 
         {/* 解码视图：左右布局（左上传、右结果），窄屏自动换成上下 */}
         {mode === 'zip' ? <ZipParsePanel /> : mode === 'generate' ? <QrGeneratePanel /> : (
-        <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'stretch', gap: 14 }}>
+        <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'stretch', gap: 14, flex: 1, minHeight: 0 }}>
           {/* 左：上传区（竖排：图标在上、说明在下） */}
           <div
             style={{
@@ -1359,7 +1364,7 @@ export function QrDecodePage() {
               borderRadius: 14,
               padding: '22px',
               width: 380, minWidth: 280, maxWidth: 420, flexShrink: 0,
-              minHeight: 300,
+              minHeight: 300, alignSelf: 'flex-start',
               display: 'flex', flexDirection: 'column', alignItems: 'flex-start', gap: 16,
               cursor: 'pointer', transition: 'all .15s ease',
             }}
