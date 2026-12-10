@@ -1,5 +1,4 @@
 ﻿import { useEffect, useRef, useState } from 'react'
-import { useNavigate } from 'react-router-dom'
 import { useToast } from '../components/Toast'
 
 // 二维码解码（独立页面，和年度备忘录一样刻意不挂在 PC 侧边栏框架里）
@@ -88,13 +87,34 @@ const makeThumb = (img) => {
   } catch { return '' }
 }
 
+const isImageFile = (f) => {
+  if (!f) return false
+  if (f.type && f.type.startsWith('image/')) return true
+  // 从部分软件（Word / 网盘 / 某些截图工具）复制过来的图片 type 是空的，
+  // 这种也当图片处理，不然会被当成「非图片」直接拒掉（用户反馈「解析出来没东西」）
+  if (!f.type) return true
+  return false
+}
+
+// 浏览器原生 BarcodeDetector（Chrome/Edge 自带，识别率比 jsQR 高，还能处理小码）
+async function decodeNative(img) {
+  try {
+    if (typeof window.BarcodeDetector !== 'function') return ''
+    const det = new window.BarcodeDetector({ formats: ['qr_code'] })
+    const codes = await det.detect(img)
+    return codes?.[0]?.rawValue || ''
+  } catch { return '' }
+}
+
 // 一张图按多个尺度试，尽量把码解出来
 async function decodeFile(file) {
   const { img } = await readImage(file)
+  const thumb = makeThumb(img)
+  const native = await decodeNative(img)
+  if (native) return { text: native, thumb }
   const jsQR = await loadJsQR()
   const base = Math.min(1, MAX_SIDE / Math.max(img.naturalWidth, img.naturalHeight))
-  const scales = [base, base * 0.5].filter((v, i, a) => v > 0.08 && a.indexOf(v) === i)
-  const thumb = makeThumb(img)
+  const scales = [base, base * 0.75, base * 0.5, base * 0.35].filter((v, i, a) => v > 0.12 && a.indexOf(v) === i)
   for (const sc of scales) {
     const w = Math.max(1, Math.round(img.naturalWidth * sc))
     const h = Math.max(1, Math.round(img.naturalHeight * sc))
@@ -157,7 +177,6 @@ const TrashIcon = () => (
 
 export function QrDecodePage() {
   const { show } = useToast()
-  const navigate = useNavigate()
   const [hist, setHist] = useState(loadHistory)   // 已解出来的（持久化到本地）
   const [live, setLive] = useState([])           // 本次解码中 / 解失败的（不持久化）
   const [banner, setBanner] = useState('')       // 整批都没解出来时的提示
@@ -189,7 +208,7 @@ export function QrDecodePage() {
 
   const addFiles = async (fileList) => {
     const all = [...fileList]
-    const files = all.filter((f) => f && f.type.startsWith('image/'))
+    const files = all.filter(isImageFile)
     if (files.length === 0) {
       show(all.length > 0 ? '只支持图片文件（png / jpg / webp 等）' : '没选到图片', 'error')
       return
@@ -208,22 +227,22 @@ export function QrDecodePage() {
     setBusy(true)
 
     const ok = []
-    const failIds = []
+    const fails = {}   // id → 失败原因（把真实错误显示出来，不再统一说「没找到」）
     for (let i = 0; i < files.length; i += 1) {
       const item = batch[i]
       try {
         const { text, thumb } = await decodeFile(files[i])
         if (text) ok.push({ text, name: item.name, ts: Date.now(), thumb: thumb || '' })
-        else failIds.push(item.id)
+        else fails[item.id] = '这张图里没找到二维码'
       } catch (e) {
-        failIds.push(item.id)
-        console.warn('[二维码] 解码失败：', e?.message || e)
+        fails[item.id] = e?.message || '解码失败'
+        console.warn('[二维码] 解码失败：', e)
       }
     }
 
     // 解出来的从「进行中」列表移除（同时已进历史）；失败的留在列表里标红，可以手动删
     setLive((list) => list.map((r) => {
-      if (failIds.includes(r.id)) return { ...r, state: 'fail', err: '这张图里没找到二维码' }
+      if (fails[r.id]) return { ...r, state: 'fail', err: fails[r.id] }
       if (r.state === 'pending') return { ...r, state: 'done' }
       return r
     }))
@@ -266,10 +285,6 @@ export function QrDecodePage() {
 
   const delOne = (id) => { setLive((list) => list.filter((r) => r.id !== id)); writeHist(hist.filter((h) => h.id !== id)) }
   const clearAll = () => { writeHist([]); setLive([]); setBanner(''); show('已清空解码记录', 'success') }
-  const copyAll = () => {
-    if (hist.length === 0) { show('还没有可复制的结果', 'error'); return }
-    copy(hist.map((h) => h.text).join('\n'))
-  }
 
   const pendingCount = live.filter((r) => r.state === 'pending').length
   const rows = [...live.filter((r) => r.state !== 'done'), ...hist]
@@ -286,10 +301,7 @@ export function QrDecodePage() {
             </div>
           </div>
           <div style={{ flex: 1 }} />
-          <button style={ghostBtn} onClick={() => fileRef.current?.click()} disabled={busy}>
-            {busy ? '解码中…' : '＋ 选择图片'}
-          </button>
-          <button style={{ ...ghostBtn, color: C.muted }} onClick={() => navigate('/pc')}>返回工作台</button>
+          {busy && <span style={{ fontSize: 12, color: C.muted }}>解码中…</span>}
           <input ref={fileRef} type="file" accept="image/*" multiple hidden onChange={onPick} />
         </div>
 
@@ -341,7 +353,6 @@ export function QrDecodePage() {
               <span style={{ fontSize: 13.5, fontWeight: 800, color: C.text }}>解码结果</span>
               <span style={{ fontSize: 11.5, color: C.muted }}>{rows.length > 0 ? `${rows.length} 条` : ''}</span>
               <div style={{ flex: 1 }} />
-              <button style={{ ...ghostBtn, padding: '5px 12px', fontSize: 12 }} onClick={copyAll} disabled={hist.length === 0}>复制全部</button>
               <button
                 style={{ ...ghostBtn, padding: '5px 12px', fontSize: 12, color: C.muted, opacity: rows.length === 0 ? 0.5 : 1 }}
                 onClick={clearAll}
