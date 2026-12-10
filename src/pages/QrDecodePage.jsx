@@ -427,7 +427,7 @@ function QrGeneratePanel() {
     <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'stretch', gap: 14, flex: 1, minHeight: 0 }}>
       {/* 左：输入内容 + 参数 */}
       <div style={{
-        width: 380, minWidth: 280, maxWidth: 420, flexShrink: 0, alignSelf: 'flex-start', background: C.card,
+        width: 460, minWidth: 300, maxWidth: 540, flexShrink: 0, alignSelf: 'flex-start', background: C.card,
         border: `1px solid ${C.line}`, borderRadius: 14, padding: 20,
         display: 'flex', flexDirection: 'column', gap: 14,
       }}>
@@ -832,7 +832,7 @@ function ZipParsePanel() {
     <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'stretch', gap: 14, flex: 1, minHeight: 0 }}>
       {/* 左：上传 + 密码 + 文件清单 */}
       <div style={{
-        width: 340, minWidth: 270, maxWidth: 400, flexShrink: 0, alignSelf: 'flex-start',
+        width: 460, minWidth: 300, maxWidth: 540, flexShrink: 0, alignSelf: 'flex-start',
         background: C.card, border: `1px solid ${C.line}`, borderRadius: 14, padding: 20,
         display: 'flex', flexDirection: 'column', gap: 13,
       }}>
@@ -1363,7 +1363,7 @@ export function QrDecodePage() {
               background: dragOn ? 'rgba(75,125,67,0.06)' : C.card,
               borderRadius: 14,
               padding: '22px',
-              width: 380, minWidth: 280, maxWidth: 420, flexShrink: 0,
+              width: 460, minWidth: 300, maxWidth: 540, flexShrink: 0,
               minHeight: 300, alignSelf: 'flex-start',
               display: 'flex', flexDirection: 'column', alignItems: 'flex-start', gap: 16,
               cursor: 'pointer', transition: 'all .15s ease',
