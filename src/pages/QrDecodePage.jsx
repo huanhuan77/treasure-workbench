@@ -297,7 +297,7 @@ export function QrDecodePage() {
           <div>
             <div style={{ fontSize: 22, fontWeight: 800, color: C.text, letterSpacing: 0.4 }}>二维码解码</div>
             <div style={{ fontSize: 12.5, color: C.muted, marginTop: 5 }}>
-              左边丢图片进来（可多张），右边出结果 · 本地解码、图片不上传 · 共 {rows.length} 条
+              把图片丢进上面的框（可多张），结果在下面 · 本地解码、图片不上传 · 共 {rows.length} 条
               {pendingCount > 0 ? `，${pendingCount} 张解码中…` : ''}
             </div>
           </div>
@@ -306,50 +306,49 @@ export function QrDecodePage() {
           <input ref={fileRef} type="file" accept="image/*" multiple hidden onChange={onPick} />
         </div>
 
-        <div style={{ display: 'flex', gap: 16, alignItems: 'flex-start', flexWrap: 'wrap' }}>
-          {/* 左：上传区 */}
-          <div style={{ flex: '0 0 376px', minWidth: 296, display: 'flex', flexDirection: 'column' }}>
-            <div
-              onClick={() => fileRef.current?.click()}
-              onDragOver={(e) => { e.preventDefault(); setDragOn(true) }}
-              onDragLeave={() => setDragOn(false)}
-              onDrop={(e) => { e.preventDefault(); setDragOn(false); addFiles(e.dataTransfer.files) }}
-              style={{
-                border: `1.5px dashed ${dragOn ? C.accent : '#cdd6c4'}`,
-                background: dragOn ? 'rgba(75,125,67,0.06)' : C.card,
-                borderRadius: 14,
-                minHeight: 380,
-                display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center',
-                padding: '28px 22px', textAlign: 'center', cursor: 'pointer', transition: 'all .15s ease',
-              }}
-            >
-              <div style={{
-                width: 54, height: 54, borderRadius: '50%', background: 'rgba(75,125,67,0.1)',
-                display: 'flex', alignItems: 'center', justifyContent: 'center', marginBottom: 12,
-              }}>
-                <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke={C.accent} strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
-                  <path d="M12 16V4" /><path d="m7 9 5-5 5 5" /><path d="M4 16v3a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-3" />
-                </svg>
-              </div>
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
+          {/* 上：上传区（整宽、横向排：图标 + 文字） */}
+          <div
+            onClick={() => fileRef.current?.click()}
+            onDragOver={(e) => { e.preventDefault(); setDragOn(true) }}
+            onDragLeave={() => setDragOn(false)}
+            onDrop={(e) => { e.preventDefault(); setDragOn(false); addFiles(e.dataTransfer.files) }}
+            style={{
+              border: `1.5px dashed ${dragOn ? C.accent : '#cdd6c4'}`,
+              background: dragOn ? 'rgba(75,125,67,0.06)' : C.card,
+              borderRadius: 14,
+              padding: '22px 26px',
+              display: 'flex', alignItems: 'center', gap: 18,
+              cursor: 'pointer', transition: 'all .15s ease',
+            }}
+          >
+            <div style={{
+              width: 52, height: 52, borderRadius: '50%', background: 'rgba(75,125,67,0.1)',
+              display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0,
+            }}>
+              <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke={C.accent} strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+                <path d="M12 16V4" /><path d="m7 9 5-5 5 5" /><path d="M4 16v3a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-3" />
+              </svg>
+            </div>
+            <div style={{ minWidth: 0 }}>
               <div style={{ fontSize: 15, fontWeight: 700, color: C.text }}>把图片拖到这里</div>
-              <div style={{ fontSize: 12.5, color: C.muted, marginTop: 6, lineHeight: 1.9 }}>
-                或点这块区域选图<br />
-                截图后直接 <b style={{ color: C.text }}>Ctrl+V</b> 粘贴<br />
-                一次可以传多张，批量解码
+              <div style={{ fontSize: 12.5, color: C.muted, marginTop: 5, lineHeight: 1.7 }}>
+                或点这块区域选图 · 截图后直接 <b style={{ color: C.text }}>Ctrl+V</b> 粘贴 · 一次传多张可批量解码
               </div>
               {banner && (
-                <div style={{ marginTop: 12, fontSize: 12, color: '#b45309', background: '#fff7e8', borderRadius: 8, padding: '6px 10px', lineHeight: 1.6 }}>
+                <div style={{ marginTop: 8, fontSize: 12, color: '#b45309', background: '#fff7e8', borderRadius: 8, padding: '5px 10px', display: 'inline-block', lineHeight: 1.6 }}>
                   {banner}
                 </div>
               )}
             </div>
-            <div style={{ fontSize: 11.5, color: '#a3ad9c', marginTop: 10, lineHeight: 1.8 }}>
-              只解二维码（不含一维条形码）。识别不出来通常是图里的码太小或被压缩糊了，裁到只剩二维码再试。
+            <div style={{ flex: 1 }} />
+            <div style={{ fontSize: 11.5, color: '#a3ad9c', maxWidth: 320, lineHeight: 1.7, textAlign: 'right' }}>
+              只解二维码（不含一维条形码）。识别不出来通常是码太小或被压缩糊了，裁到只剩二维码再试。
             </div>
           </div>
 
-          {/* 右：结果列表 */}
-          <div style={{ flex: '1 1 520px', minWidth: 0, background: C.card, border: `1px solid ${C.line}`, borderRadius: 14, display: 'flex', flexDirection: 'column' }}>
+          {/* 下：结果列表（整宽） */}
+          <div style={{ minWidth: 0, background: C.card, border: `1px solid ${C.line}`, borderRadius: 14, display: 'flex', flexDirection: 'column' }}>
             <div style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '12px 14px 10px', borderBottom: `1px solid ${C.line}` }}>
               <span style={{ fontSize: 13.5, fontWeight: 800, color: C.text }}>解码结果</span>
               <span style={{ fontSize: 11.5, color: C.muted }}>{rows.length > 0 ? `${rows.length} 条` : ''}</span>
@@ -369,11 +368,11 @@ export function QrDecodePage() {
                 </svg>
                 <div style={{ fontSize: 13.5, color: C.muted }}>暂无解码记录</div>
                 <div style={{ fontSize: 12, color: '#b3bcab', marginTop: 5, lineHeight: 1.8 }}>
-                  在左边拖入图片，解出来的码会一条条显示在这里<br />（记录只存本机浏览器）
+                  把图片拖进上面的框，解出来的码会一条条显示在这里<br />（记录只存本机浏览器）
                 </div>
               </div>
             ) : (
-              <div style={{ padding: '4px 4px 8px', maxHeight: 'calc(100vh - 240px)', overflowY: 'auto' }}>
+              <div style={{ padding: '4px 4px 8px', maxHeight: 'calc(100vh - 300px)', overflowY: 'auto' }}>
                 {rows.map((r) => (
                   <div
                     key={r.id}
