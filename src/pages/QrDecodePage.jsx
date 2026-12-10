@@ -197,6 +197,8 @@ export function QrDecodePage() {
   const [banner, setBanner] = useState('')       // 整批都没解出来时的提示
   // 常驻状态行：每次操作（拖 / 选 / 粘贴）都写一条，肉眼能看出「到底收没收到、卡在哪一步」
   const [status, setStatus] = useState(null)     // { msg, kind: 'busy' | 'ok' | 'err' }
+  // 常驻诊断：这一行不管有没有操作都显示，用来确认「页面是新版」「事件到底有没有进来」
+  const [evtCount, setEvtCount] = useState(0)    // 收到过几次拖拽/粘贴/选图
   const [busy, setBusy] = useState(false)
   const [dragOn, setDragOn] = useState(false)
   const fileRef = useRef(null)
@@ -224,6 +226,7 @@ export function QrDecodePage() {
   }
 
   const addFiles = async (fileList) => {
+    setEvtCount((n) => n + 1)
     const all = [...fileList]
     const files = all.filter(isImageFile)
     const detail = all.map((f) => `${f.name || '粘贴的图片'}（${Math.round((f.size || 0) / 1024)}KB${f.type ? '，' + f.type : '，类型未知'}）`).join('、')
@@ -310,15 +313,36 @@ export function QrDecodePage() {
   const addFilesRef = useRef(addFiles)
   addFilesRef.current = addFiles
   useEffect(() => {
-    const onDrop = (e) => {
+    const onDrop = async (e) => {
       const dt = e.dataTransfer
       if (!dt) return
       const files = [...(dt.files || [])]
-      if (files.length === 0) return   // 不是拖文件（例如拖文字），交给页面自己的逻辑
       e.preventDefault()
       e.stopPropagation()
       setDragOn(false)
-      addFilesRef.current(files)
+      if (files.length > 0) { addFilesRef.current(files); return }
+      // 从浏览器 / 聊天窗口拖过来的往往不是文件，而是图片链接：取出来下载成 File 再解
+      const uri = dt.getData('text/uri-list') || ''
+      const html = dt.getData('text/html') || ''
+      const plain = dt.getData('text/plain') || ''
+      const src = (html.match(/src=["']([^"']+)["']/i) || [])[1]
+        || uri.split('\n').map((x) => x.trim()).find((x) => x.startsWith('http'))
+        || (plain.startsWith('http') ? plain.trim() : '')
+      if (!src) {
+        setEvtCount((n) => n + 1)
+        setStatus({ msg: '页面收到了这次拖拽，但里面没有图片文件（拖的是文字或别的对象），请拖图片文件本身，或点上传框选图', kind: 'err' })
+        return
+      }
+      setStatus({ msg: `拖进来的是图片链接，正在下载：${src.slice(0, 120)}`, kind: 'busy' })
+      try {
+        const r = await fetch(src)
+        if (!r.ok) throw new Error(`HTTP ${r.status}`)
+        const blob = await r.blob()
+        addFilesRef.current([new File([blob], 'dropped-image', { type: blob.type || 'image/png' })])
+      } catch (err) {
+        setEvtCount((n) => n + 1)
+        setStatus({ msg: `图片链接读不到（${err?.message || err}，多半是防盗链）：请先把图另存到电脑再拖进来`, kind: 'err' })
+      }
     }
     const onDragOver = (e) => {
       if ([...(e.dataTransfer?.types || [])].includes('Files')) {
@@ -447,14 +471,15 @@ export function QrDecodePage() {
               >清空</button>
             </div>
 
-            {status && (
-              <div style={{
-                padding: '8px 14px', fontSize: 12, lineHeight: 1.7, wordBreak: 'break-all',
-                borderBottom: `1px solid ${C.line}`,
-                background: status.kind === 'err' ? '#fff7e8' : status.kind === 'ok' ? '#f2f8ef' : '#f7f8f5',
-                color: status.kind === 'err' ? '#b45309' : status.kind === 'ok' ? '#3f6b39' : C.muted,
-              }}>{status.msg}</div>
-            )}
+            <div style={{
+              padding: '8px 14px', fontSize: 12, lineHeight: 1.7, wordBreak: 'break-all',
+              borderBottom: `1px solid ${C.line}`,
+              background: !status ? '#f7f8f5' : status.kind === 'err' ? '#fff7e8' : status.kind === 'ok' ? '#f2f8ef' : '#f7f8f5',
+              color: !status ? C.muted : status.kind === 'err' ? '#b45309' : status.kind === 'ok' ? '#3f6b39' : C.muted,
+            }}>
+              {status ? status.msg : '还没收到图片：拖、Ctrl+V、或点上面的框选图，结果会写在这一行'}
+              <span style={{ color: '#b3bcab' }}>{`　·　触发 ${evtCount} 次 · 诊断版 v3`}</span>
+            </div>
 
             {rows.length === 0 ? (
               <div style={{ padding: '46px 20px 52px', textAlign: 'center' }}>
