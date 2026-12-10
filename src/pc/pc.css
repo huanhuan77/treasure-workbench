@@ -382,7 +382,8 @@
   /* 四块并排：发布计划 + 今日计划都放宽（今日计划原来只有 1fr，卡里大片空白，用户要求加宽），
      待办清单 / 待投流收窄 */
   /* 发布计划再放宽一档（账号胶囊原来在右边缘被裁掉，用户要求「再加宽一点」） */
-  grid-template-columns: minmax(0, 2.02fr) minmax(0, 1.22fr) minmax(0, 0.9fr) minmax(0, 0.9fr);
+  /* 用户要求：待办清单 +10%、今日计划 -10%（发布计划小幅回补，总宽不变） */
+  grid-template-columns: minmax(0, 2.05fr) minmax(0, 1.1fr) minmax(0, 0.99fr) minmax(0, 0.9fr);
   gap: 16px;
   align-items: start;
 }
