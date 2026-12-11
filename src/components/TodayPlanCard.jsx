@@ -1,34 +1,48 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 
 // 手机版总览的「今日计划」卡：和「每日计划」页同一份数据（localStorage 的 daily_plan_v1），
-// 只展示今天的任务、可直接勾选；改动立刻写回并广播 dailyPlanUpdated，两边永远一致。
-// 「＋ 添加」在总览就地弹底部弹窗，一次能写多条（一行一条），不用跳到每日计划页。
+// 可直接勾选；改动立刻写回并广播 dailyPlanUpdated，两边永远一致。
+// 「＋ 添加」在总览就地弹出底部弹窗，一次能写多条（一行一条），不用跳到每日计划页。
+//
+// 样式对齐 PC 版（用户要求「h5 样式参考 pc 也改」）：
+//   · 「今日 / 明日」切换单独占最上面一行，粉色实心选中、加宽好点
+//   · 第二行：标题在左，右侧是「暂无任务 / 已完成 x/y」+ 「＋ 新增」+ 「去管理」
 const DAY_KEY = 'daily_plan_v1'
 const pad = (n) => String(n).padStart(2, '0')
-const todayStr = () => {
+const fmt = (d) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`
+const todayStr = () => fmt(new Date())
+const tomorrowStr = () => {
   const d = new Date()
-  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`
+  d.setDate(d.getDate() + 1)
+  return fmt(d)
 }
+const dateOf = (day) => (day === 'tomorrow' ? tomorrowStr() : todayStr())
 const newId = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 6)
 
-const loadToday = () => {
+const loadTasks = (date) => {
   try {
     const raw = localStorage.getItem(DAY_KEY)
     const parsed = raw ? JSON.parse(raw) : {}
     if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return []
-    const tasks = parsed[todayStr()]?.tasks
+    const tasks = parsed[date]?.tasks
     return Array.isArray(tasks) ? tasks : []
   } catch { return [] }
 }
 
 export function TodayPlanCard({ onManage, onToast }) {
-  const [tasks, setTasks] = useState(loadToday)
+  // 'today' | 'tomorrow'：只影响这张卡读写哪天的计划
+  const [day, setDay] = useState('today')
+  const planDate = dateOf(day)
+  const [tasks, setTasks] = useState(() => loadTasks(dateOf('today')))
   const [open, setOpen] = useState(false)
   const [draft, setDraft] = useState('')
   const areaRef = useRef(null)
 
+  // 每日计划页改完会 dispatch 这个事件；跨标签页改动走 storage 事件。
+  // 切「今日 / 明日」时也要按新的日期重新读一遍。
   useEffect(() => {
-    const reload = () => setTasks(loadToday())
+    const reload = () => setTasks(loadTasks(planDate))
+    reload()
     window.addEventListener('dailyPlanUpdated', reload)
     window.addEventListener('storage', reload)
     window.addEventListener('focus', reload)
@@ -37,7 +51,7 @@ export function TodayPlanCard({ onManage, onToast }) {
       window.removeEventListener('storage', reload)
       window.removeEventListener('focus', reload)
     }
-  }, [])
+  }, [planDate])
 
   useEffect(() => {
     if (open) setTimeout(() => areaRef.current?.focus(), 60)
@@ -53,7 +67,7 @@ export function TodayPlanCard({ onManage, onToast }) {
       const all = raw ? JSON.parse(raw) : {}
       localStorage.setItem(DAY_KEY, JSON.stringify({
         ...(all && typeof all === 'object' && !Array.isArray(all) ? all : {}),
-        [todayStr()]: { tasks: next },
+        [planDate]: { tasks: next },
       }))
     } catch { ok = false }
     setTasks(next)
@@ -64,7 +78,7 @@ export function TodayPlanCard({ onManage, onToast }) {
   // 勾选前先以本地最新数据为基准（卡片里的 tasks 可能比 localStorage 旧，
   // 例如刚同步回来的勾选），否则整份写回会把别处刚勾上的又抹掉
   const toggle = (id) => {
-    const fresh = loadToday()
+    const fresh = loadTasks(planDate)
     const base = fresh.length ? fresh : tasks
     commit(base.map((t) => (t.id === id ? { ...t, done: !t.done, updatedAt: Date.now() } : t)))
   }
@@ -76,35 +90,69 @@ export function TodayPlanCard({ onManage, onToast }) {
       areaRef.current?.focus()
       return
     }
-    const ok = commit([...tasks, ...titles.map((title) => ({ id: newId(), title, done: false, updatedAt: Date.now() }))])
+    const base = loadTasks(planDate)
+    const ok = commit([...(base.length ? base : tasks), ...titles.map((title) => ({ id: newId(), title, done: false, updatedAt: Date.now() }))])
     setDraft('')
     setOpen(false)
-    onToast?.(ok ? (titles.length > 1 ? `已添加 ${titles.length} 条` : '已添加') : '本地存储写入失败，这条只在本次打开期间有效')
+    const when = day === 'tomorrow' ? '明日' : '今日'
+    onToast?.(ok ? (titles.length > 1 ? `已添加 ${titles.length} 条${when}计划` : `已添加${when}计划`) : '本地存储写入失败，这条只在本次打开期间有效')
   }
 
+  const dayWord = day === 'tomorrow' ? '明日' : '今日'
+
   return (
-    <div className="pc-card" style={{ background: '#fff', border: '1px solid #ece3e6', borderRadius: '10px', padding: '12px 14px', boxShadow: '0 1px 3px rgba(120,90,100,0.06)' }}>
-      {/* 卡头：标题 + 已完成 x/y 在左，右侧「＋ 新增」粉色胶囊 + 去管理（和 PC 版口径一致）。
-          窄屏时允许换行，保证「新增」不会被挤没。 */}
+    <div className="pc-card" style={{ background: '#fff', border: '1px solid #ece3e6', borderRadius: '10px', padding: '10px 14px 12px', boxShadow: '0 1px 3px rgba(120,90,100,0.06)' }}>
+      {/* 今日 / 明日 切换：单独占最上面一行（和 PC 版一致） */}
+      <div style={{
+        display: 'inline-flex', alignItems: 'center', gap: 2,
+        background: '#fdf0f5', border: '1px solid rgba(217,100,143,0.22)',
+        borderRadius: 8, padding: 2, marginBottom: 8,
+      }}>
+        {[['today', '今日'], ['tomorrow', '明日']].map(([k, label]) => {
+          const on = day === k
+          return (
+            <button
+              key={k}
+              type="button"
+              onClick={() => setDay(k)}
+              style={{
+                fontSize: 12.5, lineHeight: 1.6, padding: '4px 20px', borderRadius: 6, border: 'none',
+                minWidth: 62, cursor: 'pointer', whiteSpace: 'nowrap',
+                background: on ? '#d9648f' : 'transparent',
+                color: on ? '#fff' : '#bb7a94',
+                fontWeight: on ? 700 : 500,
+                boxShadow: on ? '0 1px 3px rgba(217,100,143,0.35)' : 'none',
+                transition: 'background .15s, color .15s',
+              }}
+            >{label}</button>
+          )
+        })}
+      </div>
+
+      {/* 第二行：标题在左；右侧「状态 + 新增 + 去管理」成组靠右 */}
       <div style={{ display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: '8px' }}>
-        <span style={{ fontSize: '13px', fontWeight: 700, color: '#111', whiteSpace: 'nowrap' }}>今日计划</span>
-        <span style={{ fontSize: '11px', fontWeight: 600, color: '#94a3b8', whiteSpace: 'nowrap' }}>
-          {total === 0 ? '暂无任务' : `已完成 ${done}/${total}`}
-        </span>
-        <div style={{ flex: 1, minWidth: 0 }} />
-        <button onClick={() => setOpen(true)} style={{
-          background: '#f472b6', border: 'none', color: '#fff', fontSize: '12px',
-          fontWeight: 600, padding: '5px 12px', borderRadius: '9px', cursor: 'pointer', whiteSpace: 'nowrap',
-        }}>＋ 新增</button>
-        <button onClick={onManage} style={{
-          background: 'transparent', border: 'none', cursor: 'pointer',
-          fontSize: '11px', color: '#db2777', fontWeight: 600, padding: 0, whiteSpace: 'nowrap',
-        }}>去管理 ›</button>
+        <span style={{ fontSize: '13px', fontWeight: 700, color: '#111', whiteSpace: 'nowrap' }}>{dayWord}计划</span>
+        <div style={{
+          display: 'flex', alignItems: 'center', gap: '8px',
+          marginLeft: 'auto', flexShrink: 0,
+        }}>
+          <span style={{ fontSize: '11px', fontWeight: 600, color: '#94a3b8', whiteSpace: 'nowrap' }}>
+            {total === 0 ? '暂无任务' : `已完成 ${done}/${total}`}
+          </span>
+          <button onClick={() => setOpen(true)} style={{
+            background: '#f472b6', border: 'none', color: '#fff', fontSize: '12px',
+            fontWeight: 600, padding: '5px 12px', borderRadius: '9px', cursor: 'pointer', whiteSpace: 'nowrap',
+          }}>＋ 新增</button>
+          <button onClick={onManage} style={{
+            background: 'transparent', border: 'none', cursor: 'pointer',
+            fontSize: '11px', color: '#db2777', fontWeight: 600, padding: 0, whiteSpace: 'nowrap',
+          }}>去管理 ›</button>
+        </div>
       </div>
 
       {total === 0 ? (
-        <div onClick={() => setOpen(true)} style={{ padding: '14px 2px 2px', fontSize: '12px', color: '#94a3b8', cursor: 'pointer' }}>
-          今天还没有计划，点这里加一条
+        <div onClick={() => setOpen(true)} style={{ padding: '12px 2px 2px', fontSize: '12px', color: '#94a3b8', cursor: 'pointer' }}>
+          {day === 'tomorrow' ? '明天还没有计划，点这里加一条' : '今天还没有计划，点这里加一条'}
         </div>
       ) : (
         <div
@@ -138,7 +186,7 @@ export function TodayPlanCard({ onManage, onToast }) {
         </div>
       )}
 
-      {/* 新增弹窗（底部抽出） */}
+      {/* 新增弹窗（底部抽出）：标题和写入日期都跟着「今日 / 明日」走 */}
       {open && (
         <div
           onClick={() => setOpen(false)}
@@ -157,7 +205,7 @@ export function TodayPlanCard({ onManage, onToast }) {
             }}
           >
             <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '10px' }}>
-              <span style={{ fontSize: '15px', fontWeight: 700, color: '#111' }}>新增今日计划</span>
+              <span style={{ fontSize: '15px', fontWeight: 700, color: '#111' }}>新增{dayWord}计划</span>
               <button onClick={() => setOpen(false)} style={{
                 background: 'transparent', border: 'none', fontSize: '20px', color: '#9ca3af', cursor: 'pointer', lineHeight: 1,
               }}>×</button>
@@ -166,7 +214,7 @@ export function TodayPlanCard({ onManage, onToast }) {
               ref={areaRef}
               rows={4}
               maxLength={2000}
-              placeholder="今天要做什么？一行一条，可以一次写多条"
+              placeholder={`${day === 'tomorrow' ? '明天' : '今天'}要做什么？一行一条，可以一次写多条`}
               value={draft}
               onChange={(e) => setDraft(e.target.value)}
               style={{
@@ -175,6 +223,7 @@ export function TodayPlanCard({ onManage, onToast }) {
                 background: '#fcfcfd', color: '#111',
               }}
             />
+            <div style={{ fontSize: '11px', color: '#9ca3af', marginTop: '6px' }}>{planDate}</div>
             <div style={{ display: 'flex', gap: '10px', marginTop: '12px' }}>
               <button onClick={() => setOpen(false)} style={{
                 flex: 1, height: '40px', borderRadius: '10px', border: '1px solid #ece3e6',
