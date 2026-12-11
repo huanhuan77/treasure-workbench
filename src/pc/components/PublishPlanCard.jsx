@@ -367,8 +367,8 @@ export function PublishPlanCard() {
               const col = theme.c || '#6b7280'
               const on = accFilter === a
               const done = (todayCounts[a] || 0) >= DAILY_PUBLISH_TARGET
-              // 用户口径：完成就打勾，颜色不要变 —— 不再把整颗染成绿底绿字，
-              // 也不在被选中时刷成实心色块；选中只加粗描边 + 加一圈同色淡淡的外环。
+              // 用户口径：完成就打勾（✓），不用变色表达「已完成」。
+              // 但「点中筛选」必须一眼看出来 —— 选中整颗填成该账号的主题色、字变白。
               return (
                 <button
                   key={a}
@@ -378,9 +378,10 @@ export function PublishPlanCard() {
                     padding: '3px 10px', borderRadius: 999, cursor: 'pointer', whiteSpace: 'nowrap',
                     fontSize: 12, fontWeight: on ? 700 : 600,
                     border: `${on ? 1.6 : 1}px solid ${col}`,
-                    background: '#fff',
-                    color: col,
+                    background: on ? col : '#fff',
+                    color: on ? '#fff' : col,
                     boxShadow: on ? `0 0 0 2px ${theme.bg || 'rgba(148,163,184,0.18)'}` : 'none',
+                    transition: 'background .15s, color .15s, box-shadow .15s',
                   }}
                 >{accountWithPlatform(a, hiddenAccounts)}{done && <span style={{ marginLeft: 3 }}>✓</span>}</button>
               )
