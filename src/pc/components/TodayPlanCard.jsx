@@ -112,8 +112,9 @@ export function TodayPlanCard() {
       <div style={{ display: 'flex', alignItems: 'center', padding: '9px 14px 0' }}>
         {/* 今日 / 明日 切换：小胶囊，切完下面列表和「＋新增」都跟着走 */}
         <div style={{
-          display: 'flex', alignItems: 'center', gap: 1, flexShrink: 0,
-          background: '#f4f5f7', borderRadius: 7, padding: 2,
+          display: 'flex', alignItems: 'center', gap: 2, flexShrink: 0,
+          background: '#fdf0f5', border: '1px solid rgba(217,100,143,0.22)',
+          borderRadius: 8, padding: 2,
         }}>
           {[['today', '今日'], ['tomorrow', '明日']].map(([k, label]) => {
             const on = day === k
@@ -124,12 +125,14 @@ export function TodayPlanCard() {
                 onClick={() => setDay(k)}
                 title={k === 'tomorrow' ? `看 ${tomorrowStr()} 的计划` : `看 ${todayStr()} 的计划`}
                 style={{
-                  fontSize: 11, lineHeight: 1.5, padding: '2px 8px', borderRadius: 5, border: 'none',
-                  cursor: 'pointer', whiteSpace: 'nowrap',
-                  background: on ? '#fff' : 'transparent',
-                  color: on ? '#334155' : '#94a3b8',
-                  fontWeight: on ? 600 : 400,
-                  boxShadow: on ? '0 1px 2px rgba(15,23,42,0.10)' : 'none',
+                  // 选中的用主题粉实心，未选中的留白但字仍是粉调（用户要求「加个颜色 + 加宽」）
+                  fontSize: 12, lineHeight: 1.6, padding: '3px 15px', borderRadius: 6, border: 'none',
+                  minWidth: 54, cursor: 'pointer', whiteSpace: 'nowrap',
+                  background: on ? '#d9648f' : 'transparent',
+                  color: on ? '#fff' : '#bb7a94',
+                  fontWeight: on ? 700 : 500,
+                  boxShadow: on ? '0 1px 3px rgba(217,100,143,0.35)' : 'none',
+                  transition: 'background .15s, color .15s',
                 }}
               >{label}</button>
             )
