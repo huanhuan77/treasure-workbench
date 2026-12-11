@@ -108,11 +108,12 @@ export function TodayPlanCard() {
 
   return (
     <div className="pcv-card">
-      <div className="pcv-card-h">
-        <span>{dayWord}计划</span>
+      {/* 卡片被挤窄时不要逐字换行：整条允许折成两行，标题和按钮都禁止内部断行 */}
+      <div className="pcv-card-h" style={{ flexWrap: 'wrap', rowGap: 6 }}>
+        <span style={{ whiteSpace: 'nowrap' }}>{dayWord}计划</span>
         {/* 今日 / 明日 切换：小胶囊，切完下面列表和「＋新增」都跟着走 */}
         <div style={{
-          display: 'flex', alignItems: 'center', gap: 1, marginLeft: 8,
+          display: 'flex', alignItems: 'center', gap: 1, marginLeft: 8, flexShrink: 0,
           background: '#f4f5f7', borderRadius: 7, padding: 2,
         }}>
           {[['today', '今日'], ['tomorrow', '明日']].map(([k, label]) => {
@@ -135,13 +136,24 @@ export function TodayPlanCard() {
             )
           })}
         </div>
-        <span style={{ fontSize: 12, fontWeight: 400, color: '#94a3b8', marginLeft: 8 }}>
+        <span style={{ fontSize: 12, fontWeight: 400, color: '#94a3b8', marginLeft: 8, whiteSpace: 'nowrap', flexShrink: 0 }}>
           {total === 0 ? '暂无任务' : `已完成 ${done}/${total}`}
         </span>
-        <div className="pcv-spacer" />
-        {/* 「新增」放在去管理左边，做成粉色小胶囊（之前混在标题后面字号太小，用户说看不到） */}
-        <button className="pcv-plan-add" title={`新增${dayWord}任务`} onClick={() => setOpen(true)}>＋ 新增</button>
-        <button className="pcv-btn-text" style={{ marginLeft: 10 }} onClick={() => navigate('/pc/daily')}>去管理</button>
+        {/* 两个按钮绑成一组：窄屏折行时一起落到第二行并靠右，不会单个孤零零掉下去 */}
+        <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginLeft: 'auto', flexShrink: 0 }}>
+          {/* 「新增」放在去管理左边，做成粉色小胶囊（之前混在标题后面字号太小，用户说看不到） */}
+          <button
+            className="pcv-plan-add"
+            title={`新增${dayWord}任务`}
+            style={{ whiteSpace: 'nowrap', flexShrink: 0 }}
+            onClick={() => setOpen(true)}
+          >＋ 新增</button>
+          <button
+            className="pcv-btn-text"
+            style={{ whiteSpace: 'nowrap', flexShrink: 0 }}
+            onClick={() => navigate('/pc/daily')}
+          >去管理</button>
+        </div>
       </div>
 
       {total === 0 ? (
