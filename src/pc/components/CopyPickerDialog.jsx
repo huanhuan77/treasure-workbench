@@ -10,8 +10,9 @@ import { ConfirmModal } from '../../components/Modal'
 
 // 发布计划行里的「文案」弹窗（用户要求「点开关掉这个界面，用弹窗显示」）：
 // 内容就是文案库右侧那块面板 —— 产品名 + 条数、话题、筛选、文案列表，
-// 每条文案的复制 / 出单 / 爆单 / 用过 / 置顶 / 置底 / 编辑 / 删除都照搬，
-// 只多一个「用这条」把文案挂到这条发布计划上。
+// 每条文案的复制 / 出单 / 爆单 / 用过 / 置顶 / 置底 / 编辑 / 删除都照搬。
+// **纯查看 + 复制**（用户明确「不要选购那个功能，我只是为了方便找文案」），
+// 没有「用这条」、也没有选中态；复制按钮按用户要求放在每条最右边。
 // 样式全部复用 pc.css 里 .pcv-copys-head / .pcv-topicrow / .pcv-copyfilter / .pcv-copyitem 那一套，
 // 所以弹窗里看到的和文案库长得一模一样。
 
@@ -55,7 +56,7 @@ function usedAgo(dateStr) {
   return `${-diff}天后`
 }
 
-export function CopyPickerDialog({ product, selectedId, onPick, onClose }) {
+export function CopyPickerDialog({ product, onClose }) {
   const { updateCopy, deleteCopy } = useStore()
   const { show } = useToast()
   const [filter, setFilter] = useState('all')
@@ -185,8 +186,6 @@ export function CopyPickerDialog({ product, selectedId, onPick, onClose }) {
                       onClick={() => setFilter(f.key)}
                     >{f.label} {f.n}</button>
                   ))}
-                  {/* 「用这条」按钮去掉后，给一行小提示：点卡片就选用（用户要求去掉按钮） */}
-                  <span style={{ marginLeft: 'auto', fontSize: 11.5, color: '#9aa0a9', whiteSpace: 'nowrap' }}>点卡片＝用这条文案</span>
                 </div>
               )}
 
@@ -198,47 +197,24 @@ export function CopyPickerDialog({ product, selectedId, onPick, onClose }) {
                 ) : (
                   list.map((c) => {
                     const bar = (FLAGS.find((f) => c[f.key]) || {}).bar || null
-                    const on = c.id === selectedId
                     return (
                       <div
                         key={c.id}
                         className="pcv-copyitem"
                         data-copypick={c.id}
-                        title={on ? '再点一次＝取消用这条' : '点这张卡片＝用这条文案'}
-                        onClick={() => onPick(c)}
                         style={{
-                          cursor: 'pointer',
                           // 每条单独一张卡、四周留白（用户要求「左右两边加边距」），
                           // 左侧竖条仍然按 置顶粉 / 置底蓝 / 出单绿 / 爆单红 / 用过黄 标状态
                           padding: '12px 14px', borderRadius: 10, marginBottom: 10,
-                          border: on ? '1px solid #9fd8bb' : '1px solid rgba(15,23,42,0.07)',
-                          background: on ? '#f1faf5' : '#fff',
+                          border: '1px solid rgba(15,23,42,0.07)',
+                          background: '#fff',
                           boxShadow: c.pinned ? 'inset 3px 0 0 #b8517f'
                             : c.pinnedBottom ? 'inset 3px 0 0 #2563eb'
                             : bar ? `inset 3px 0 0 ${bar}` : 'none',
                         }}
                       >
-                        <div style={{ display: 'flex', alignItems: 'flex-start', gap: 10 }}>
-                          <div className="pcv-copytext" style={{ flex: 1, minWidth: 0 }}>{c.content}</div>
-                          {on && (
-                            <span style={{
-                              flexShrink: 0, fontSize: 11, fontWeight: 700, padding: '2px 8px', borderRadius: 999,
-                              background: '#2f7d57', color: '#fff', whiteSpace: 'nowrap',
-                            }}>✓ 已用</span>
-                          )}
-                        </div>
+                        <div className="pcv-copytext">{c.content}</div>
                         <div className="pcv-copyfoot" onClick={(e) => e.stopPropagation()}>
-                          <button
-                            className="pcv-btn"
-                            style={{ padding: '7px 8px', fontSize: 14, display: 'inline-flex', alignItems: 'center', gap: 5 }}
-                            onClick={() => copyOne(c)}
-                          >
-                            <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-                              <rect x="9" y="9" width="12" height="12" rx="2" />
-                              <path d="M5 15V5a2 2 0 0 1 2-2h10" />
-                            </svg>
-                            复制
-                          </button>
                           {FLAGS.map((f) => (
                             <button
                               key={f.key}
@@ -281,6 +257,19 @@ export function CopyPickerDialog({ product, selectedId, onPick, onClose }) {
                           </button>
                           <button className="pcv-btn pcv-btn-ghost" style={{ padding: '5px 10px' }} onClick={() => setEditCopy(c)}>编辑</button>
                           <button className="pcv-btn pcv-btn-ghost pcv-btn-ghost--danger" style={{ padding: '5px 10px' }} onClick={() => setDelCopy(c)}>删除</button>
+                          {/* 复制放最右边（用户要求「复制按钮放最右边」）：找文案时手落在行尾，一按就复制 */}
+                          <button
+                            className="pcv-btn"
+                            style={{ marginLeft: 'auto', padding: '7px 12px', fontSize: 14, display: 'inline-flex', alignItems: 'center', gap: 5 }}
+                            title="复制这条文案"
+                            onClick={() => copyOne(c)}
+                          >
+                            <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                              <rect x="9" y="9" width="12" height="12" rx="2" />
+                              <path d="M5 15V5a2 2 0 0 1 2-2h10" />
+                            </svg>
+                            复制
+                          </button>
                         </div>
                       </div>
                     )

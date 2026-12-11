@@ -73,19 +73,7 @@ export function PublishPlanCard() {
       || all.find((p) => name.includes(displayTitle(p)) || displayTitle(p).includes(name))
       || null
   }
-  // 选用：文案 id + 完整正文都记到计划上（正文另存一份，产品被删/改名后行里还能显示）。
-  // 再点一次已选中的那条＝取消（弹窗里那颗按钮会显示「✓ 已用这条」，点它就取消）
-  const chooseCopy = (c) => {
-    if (copyFor.copyId === c.id) {
-      updatePublishPlan(copyFor.id, { copyId: '', copyText: '' })
-      setCopyFor(null)
-      show('已取消文案', 'success')
-      return
-    }
-    updatePublishPlan(copyFor.id, { copyId: c.id, copyText: c.content || '' })
-    setCopyFor(null)
-    show('已用这条文案', 'success')
-  }
+  // 文案弹窗只用来「找文案 + 复制」（用户明确：不要选购功能），所以这里不做任何写回
 
   // 先按账号分组（同账号排在一起，账号之间按 PLAN_ACCOUNTS 固定顺序），
   // 组内按发布时间升序（没填日期的排最后），同一天按创建时间倒序
@@ -464,30 +452,21 @@ export function PublishPlanCard() {
                       overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap',
                     }}
                   >{p.name}</span>
-                  {/* 文案入口（用户要求「别叫选文案了，叫文案，点击打开那个界面，用弹窗显示」）：
-                      做成一小颗实底药丸，选中过就显示文案开头，不再拉一条虚线大胶囊占满整列 */}
+                  {/* 文案入口（用户要求：只做「找文案」的快捷入口，不做选购）：
+                      一小颗粉色胶囊，点开就是该产品的文案面板 */}
                   <button
                     className="pcv-copytag"
                     data-copytag={p.id}
-                    title={p.copyText ? `${p.copyText}\n\n（点击可换一条 / 取消）` : '看这个产品的文案'}
+                    title="看这个产品的文案（找文案 / 复制）"
                     onClick={() => setCopyFor(p)}
                     style={{
-                      flexShrink: 0, maxWidth: 132, display: 'inline-flex', alignItems: 'center', gap: 4,
-                      height: 22, padding: p.copyText ? '0 9px' : '0 10px',
+                      flexShrink: 0, display: 'inline-flex', alignItems: 'center', gap: 4,
+                      height: 22, padding: '0 10px',
                       borderRadius: 999, border: 'none', cursor: 'pointer', fontFamily: 'inherit',
-                      overflow: 'hidden',
-                      fontSize: 11.5, fontWeight: 600, lineHeight: 1,
-                      background: p.copyText ? '#e9f7ef' : '#fdf1f6',
-                      color: p.copyText ? '#2f7d57' : '#b8517f',
+                      fontSize: 11.5, fontWeight: 600, lineHeight: 1, whiteSpace: 'nowrap',
+                      background: '#fdf1f6', color: '#b8517f',
                     }}
-                  >
-                    <span style={{ flexShrink: 0, fontSize: 11 }}>{p.copyText ? '📄' : '文案'}</span>
-                    {p.copyText ? (
-                      <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-                        {Array.from(p.copyText.replace(/\s+/g, ' ')).slice(0, 10).join('')}
-                      </span>
-                    ) : null}
-                  </button>
+                  >文案</button>
                   {/* 弹性空档：名字和「文案」贴左边，后面的数量/账号/日期/按钮照旧贴右边 */}
                   <span style={{ flex: 1, minWidth: 6 }} />
                   <span style={{
@@ -558,12 +537,10 @@ export function PublishPlanCard() {
       </div>
 
       {/* 文案弹窗：内容就是文案库右侧那块面板（话题 / 筛选 / 每条文案的操作都在），
-          右下角「用这条」把文案挂到这条发布计划上 */}
+          只用来找文案、复制，不做任何选用写回 */}
       {copyFor && (
         <CopyPickerDialog
           product={findProduct(copyFor.name)}
-          selectedId={copyFor.copyId}
-          onPick={chooseCopy}
           onClose={() => setCopyFor(null)}
         />
       )}
