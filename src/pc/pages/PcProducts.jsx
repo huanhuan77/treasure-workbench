@@ -162,8 +162,9 @@ export function PcProducts() {
   const SPLIT_KEY = 'pc_products_split_w'
   const [splitW, setSplitW] = useState(() => {
     const v = Number(localStorage.getItem(SPLIT_KEY))
-    // 默认 560：1440 视口下右栏仍比左栏宽，符合「左边小一点」的诉求。可拖 320~900。
-    return v >= 320 && v <= 900 ? v : 560
+    // 默认 660：五个操作按钮（置顶/置底/编辑/放弃/删除）要在这个宽度里排成一行且够大，
+    // 560 时会被挤到出横向滚动条。可拖 320~900。
+    return v >= 320 && v <= 900 ? v : 660
   })
   const splitWRef = useRef(splitW)
   const [dragging, setDragging] = useState(false)
@@ -464,8 +465,9 @@ export function PcProducts() {
                               )}
                             </td>
                             <td style={{ whiteSpace: 'nowrap', padding: '9px 8px' }}>
-                              {/* 按钮排成一行；卡片被拖到很窄时自动换行，不会把「删除」挤到看不见 */}
-                              <div style={{ display: 'flex', flexWrap: 'nowrap', alignItems: 'center', gap: 2 }}>
+                              {/* 按钮在主栏里均分铺开（不再堆在左边留一大片空白）；
+                                  每个按钮保底 fit-content，卡片拖窄时只会把表格挤出横向滚动，不会压掉文字 */}
+                              <div style={{ display: 'flex', alignItems: 'center', gap: 6, width: '100%' }}>
                               {/* 拖动把手放在最前面（原来单独占一列，已被去掉） */}
                               {dragHandle}
                               {/* 已放弃视图里只留「恢复 / 删除」，置顶置底编辑这些在放弃状态下没意义 */}
@@ -473,13 +475,13 @@ export function PcProducts() {
                                 <>
                                   <button
                                     className="pcv-btn pcv-btn-ghost"
-                                    style={{ padding: '4px 5px', fontSize: 11, marginLeft: 2 }}
+                                    style={{ padding: '6px 9px', fontSize: 13, flex: '1 1 auto', minWidth: 'fit-content', justifyContent: 'center' }}
                                     title="恢复到文案库"
                                     onClick={(e) => { e.stopPropagation(); toggleArchived(p) }}
                                   >↩ 恢复</button>
                                   <button
                                     className="pcv-btn pcv-btn-ghost pcv-btn-ghost--danger"
-                                    style={{ padding: '4px 5px', fontSize: 11, marginLeft: 3 }}
+                                    style={{ padding: '6px 9px', fontSize: 13, flex: '1 1 auto', minWidth: 'fit-content', justifyContent: 'center', display: 'inline-flex', alignItems: 'center', gap: 3 }}
                                     onClick={(e) => { e.stopPropagation(); setDelProduct(p) }}
                                   ><ActIcon d={ICON_TRASH} />删除</button>
                                 </>
@@ -487,31 +489,31 @@ export function PcProducts() {
                                 <>
                               <button
                                 className="pcv-btn pcv-btn-ghost"
-                                style={{ padding: '4px 5px', fontSize: 11, marginLeft: 2, display: 'inline-flex', alignItems: 'center', gap: 2, ...(p.pinned ? { color: '#b8517f', borderColor: 'rgba(184,81,127,0.45)' } : null) }}
+                                style={{ padding: '6px 9px', fontSize: 13, flex: '1 1 auto', minWidth: 'fit-content', justifyContent: 'center', display: 'inline-flex', alignItems: 'center', gap: 3, ...(p.pinned ? { color: '#b8517f', borderColor: 'rgba(184,81,127,0.45)' } : null) }}
                                 title={p.pinned ? '取消置顶' : '置顶'}
                                 onClick={(e) => { e.stopPropagation(); togglePin(p) }}
-                              ><ActIcon d={ICON_PIN} /></button>
+                              ><ActIcon d={ICON_PIN} />置顶</button>
                               <button
                                 className="pcv-btn pcv-btn-ghost"
-                                style={{ padding: '4px 5px', fontSize: 11, marginLeft: 3, display: 'inline-flex', alignItems: 'center', gap: 2, ...(p.pinnedBottom ? { color: '#2563eb', borderColor: 'rgba(37,99,235,0.45)' } : null) }}
+                                style={{ padding: '6px 9px', fontSize: 13, flex: '1 1 auto', minWidth: 'fit-content', justifyContent: 'center', display: 'inline-flex', alignItems: 'center', gap: 3, ...(p.pinnedBottom ? { color: '#2563eb', borderColor: 'rgba(37,99,235,0.45)' } : null) }}
                                 title={p.pinnedBottom ? '取消置底' : '置底'}
                                 onClick={(e) => { e.stopPropagation(); togglePinBottom(p) }}
-                              ><ActIcon d={ICON_PIN} rotate /></button>
+                              ><ActIcon d={ICON_PIN} rotate />置底</button>
                               <button
                                 className="pcv-btn pcv-btn-ghost"
-                                style={{ padding: '4px 5px', fontSize: 11, marginLeft: 3, display: 'inline-flex', alignItems: 'center', gap: 2 }}
+                                style={{ padding: '6px 9px', fontSize: 13, flex: '1 1 auto', minWidth: 'fit-content', justifyContent: 'center', display: 'inline-flex', alignItems: 'center', gap: 3 }}
                                 onClick={(e) => { e.stopPropagation(); setEditing(p) }}
                               ><ActIcon d={ICON_EDIT} />编辑</button>
                               {/* 放弃：从文案库隐藏这个产品（文案一条都不删），可在筛选行「已放弃」里恢复 */}
                               <button
                                 className="pcv-btn pcv-btn-ghost"
-                                style={{ padding: '4px 5px', fontSize: 11, marginLeft: 3, color: '#6b7280' }}
+                                style={{ padding: '6px 9px', fontSize: 13, flex: '1 1 auto', minWidth: 'fit-content', justifyContent: 'center', color: '#6b7280' }}
                                 title="放弃这个产品：从列表隐藏，文案保留，随时可恢复"
                                 onClick={(e) => { e.stopPropagation(); toggleArchived(p) }}
                               >放弃</button>
                               <button
                                 className="pcv-btn pcv-btn-ghost pcv-btn-ghost--danger"
-                                style={{ padding: '4px 5px', fontSize: 11, marginLeft: 3, display: 'inline-flex', alignItems: 'center', gap: 2 }}
+                                style={{ padding: '6px 9px', fontSize: 13, flex: '1 1 auto', minWidth: 'fit-content', justifyContent: 'center', display: 'inline-flex', alignItems: 'center', gap: 3 }}
                                 onClick={(e) => { e.stopPropagation(); setDelProduct(p) }}
                               ><ActIcon d={ICON_TRASH} />删除</button>
                                 </>
