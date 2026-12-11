@@ -136,7 +136,7 @@ export function CopyPickerDialog({ product, onClose }) {
     <div className="pcv-overlay" onClick={onClose}>
       <div
         className="pcv-dialog pcv-dialog--tall"
-        style={{ width: 900, maxWidth: '95vw', height: 'min(740px, 88vh)' }}
+        style={{ width: 920, maxWidth: '95vw', height: 'min(920px, 94vh)', maxHeight: 'min(920px, 94vh)' }}
         onClick={(e) => e.stopPropagation()}
       >
         <div className="pcv-dialog-h">
