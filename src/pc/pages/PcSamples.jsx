@@ -20,6 +20,10 @@ import { ConfirmModal } from '../../components/Modal'
 // 状态色调只用三档 + 一档淡出：
 //   中性（未到货）/ 待办（未拍、已拍未发）/ 完成（已发布）/ 淡出（已放弃）
 // 手机版是「一个状态一种颜色」，在这里会被压成浅色系里的一片花，所以按语义归一。
+// 筛选条上的一排胶囊：样品页要塞下 分类(9) + 账号(6) + 出单(3) + 重置，
+// 统一压到 padding 3×8、字号 11.5（用户要求「并成一行，少一层高度」）
+const CHIP_TIGHT = { padding: '3px 8px', fontSize: 11.5 }
+
 const TONE = {
   neutral: { background: '#f3f4f6', color: '#6b7280' },
   warn: { background: '#faf1e3', color: '#a97c46' },
@@ -398,12 +402,17 @@ export function PcSamples() {
           </div>
         )}
 
-        {/* 分类筛选（用户要求「可以按分类筛选」）：一行胶囊，全部分类 + 8 个分类，
-            与账号筛选同样式；数量放在 title 里，不占宽度 */}
-        <div className="pcv-accountbar" style={{ padding: '0 0 8px', borderBottom: 'none' }}>
-          <span style={{ fontSize: 12, fontWeight: 700, color: '#9aa0a9', marginRight: 4 }}>分类</span>
+        {/* 分类 + 账号 + 是否出单 全部挤在同一行（用户要求「并成一行，少一层高度」）：
+            分类打头，后面用竖线分隔三组；窗口窄时这一行会自动换行，不会把表格挤窄 */}
+        <div
+          className="pcv-accountbar"
+          style={{ padding: '0 0 10px', borderBottom: 'none', gap: 4, flexWrap: 'wrap', rowGap: 6 }}
+        >
+          {/* 一行装下 分类 + 账号 + 出单 三组：胶囊统一收紧（padding 3×8、字号 11.5），
+              不然 18 颗胶囊在 1500px 下必然折行 */}
           <button
             className={categoryFilter === 'all' ? 'on' : ''}
+            style={CHIP_TIGHT}
             onClick={() => setCategoryFilter('all')}
           >全部</button>
           {CATEGORIES.map((c) => (
@@ -411,19 +420,21 @@ export function PcSamples() {
               key={c}
               className={categoryFilter === c ? 'on' : ''}
               title={`${c}：${categoryCount[c] || 0} 个样品`}
-              style={categoryFilter === c ? undefined : { color: (CATEGORY_STYLE[c] || {}).color || undefined }}
+              style={categoryFilter === c ? CHIP_TIGHT : { ...CHIP_TIGHT, color: (CATEGORY_STYLE[c] || {}).color || undefined }}
               onClick={() => setCategoryFilter(categoryFilter === c ? 'all' : c)}
             >{c}</button>
           ))}
-        </div>
-
-        {/* 账号筛选 + 是否出单筛选（排序入口已移到表头：点「收货日期」/「截止日期」列名） */}
-        <div className="pcv-accountbar" style={{ padding: '0 0 10px', borderBottom: 'none' }}>
-          <button className={accountFilter === 'all' ? 'on' : ''} onClick={() => setAccountFilter('all')}>全部账号</button>
+          <span style={{ width: 1, height: 16, background: 'rgba(15,23,42,0.10)', margin: '0 3px' }} />
+          <button className={accountFilter === 'all' ? 'on' : ''} style={CHIP_TIGHT} onClick={() => setAccountFilter('all')}>全部账号</button>
           {ACCOUNTS.map((a) => (
-            <button key={a} className={accountFilter === a ? 'on' : ''} onClick={() => setAccountFilter(a)}>{accountWithPlatform(a, hiddenAccounts)}</button>
+            <button
+              key={a}
+              className={accountFilter === a ? 'on' : ''}
+              style={CHIP_TIGHT}
+              onClick={() => setAccountFilter(a)}
+            >{accountWithPlatform(a, hiddenAccounts)}</button>
           ))}
-          <button className={publishGt5 ? 'on' : ''} onClick={() => setPublishGt5((v) => !v)}>发布超过5条</button>
+          <button className={publishGt5 ? 'on' : ''} style={CHIP_TIGHT} onClick={() => setPublishGt5((v) => !v)}>发布≥5条</button>
           {/* 竖线把两组筛选分开，避免读成一长串同类按钮 */}
           <span style={{ width: 1, height: 16, background: 'rgba(15,23,42,0.10)', margin: '0 4px' }} />
           {/* 是否出单：三档胶囊，默认档直接叫「全部」（与账号组的「全部账号」同义） */}
@@ -435,6 +446,7 @@ export function PcSamples() {
             <button
               key={o.key}
               className={orderFilter === o.key ? 'on' : ''}
+              style={CHIP_TIGHT}
               onClick={() => setOrderFilter(o.key)}
             >{o.label}</button>
           ))}
