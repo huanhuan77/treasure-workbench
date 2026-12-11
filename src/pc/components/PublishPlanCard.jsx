@@ -460,7 +460,7 @@ export function PublishPlanCard() {
                   <span
                     title={p.name}
                     style={{
-                      flex: 1, minWidth: 40, fontSize: 14, color: '#333a45',
+                      flex: '0 1 auto', minWidth: 40, maxWidth: 168, fontSize: 14, color: '#333a45',
                       overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap',
                     }}
                   >{p.name}</span>
@@ -488,6 +488,8 @@ export function PublishPlanCard() {
                       </span>
                     ) : null}
                   </button>
+                  {/* 弹性空档：名字和「文案」贴左边，后面的数量/账号/日期/按钮照旧贴右边 */}
+                  <span style={{ flex: 1, minWidth: 6 }} />
                   <span style={{
                     fontSize: 13, fontWeight: 700, color: '#b8517f', background: '#fdf1f6',
                     padding: '2px 6px', borderRadius: 6, flexShrink: 0,

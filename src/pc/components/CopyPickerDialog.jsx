@@ -135,7 +135,7 @@ export function CopyPickerDialog({ product, selectedId, onPick, onClose }) {
     <div className="pcv-overlay" onClick={onClose}>
       <div
         className="pcv-dialog pcv-dialog--tall"
-        style={{ width: 760, maxWidth: '94vw', height: 'min(720px, 88vh)' }}
+        style={{ width: 900, maxWidth: '95vw', height: 'min(740px, 88vh)' }}
         onClick={(e) => e.stopPropagation()}
       >
         <div className="pcv-dialog-h">
@@ -143,13 +143,14 @@ export function CopyPickerDialog({ product, selectedId, onPick, onClose }) {
             {product ? displayTitle(product) : '文案'}
           </span>
           <span style={{ fontSize: 12, fontWeight: 400, color: '#94a3b8' }}>{copies.length} 条</span>
-          <div className="pcv-spacer" />
+          {/* 导出按钮紧跟在「产品名 + 条数」后面（用户要求「按钮放在名称后面」），不再推到最右 */}
           <button
             className="pcv-btn pcv-btn-ghost"
             onClick={exportTxt}
             title="导出全部文案为 txt"
-            style={{ color: '#7a5ea8', borderColor: 'rgba(122,94,168,0.75)', background: '#f7f2fc', fontWeight: 600 }}
+            style={{ color: '#7a5ea8', borderColor: 'rgba(122,94,168,0.75)', background: '#f7f2fc', fontWeight: 600, padding: '4px 10px', fontSize: 12.5 }}
           >📤 导出 txt</button>
+          <div className="pcv-spacer" />
           <button className="pcv-dialog-x" title="关闭" onClick={onClose}>×</button>
         </div>
 
@@ -159,7 +160,7 @@ export function CopyPickerDialog({ product, selectedId, onPick, onClose }) {
           ) : (
             <>
               {topics.length > 0 && (
-                <div className="pcv-topicrow" style={{ flexShrink: 0 }}>
+                <div className="pcv-topicrow" style={{ flexShrink: 0, padding: '10px 18px' }}>
                   <span style={{ fontSize: 11, fontWeight: 700, color: '#9aa0a9', flexShrink: 0 }}>话题</span>
                   {topics.map((t, i) => <span key={i} className="pcv-topic">{t}</span>)}
                   <button className="pcv-btn-text" style={{ marginLeft: 'auto', flexShrink: 0 }} onClick={copyAllTopics}>
@@ -169,7 +170,7 @@ export function CopyPickerDialog({ product, selectedId, onPick, onClose }) {
               )}
 
               {copies.length > 0 && (
-                <div className="pcv-copyfilter" style={{ flexShrink: 0 }}>
+                <div className="pcv-copyfilter" style={{ flexShrink: 0, padding: '8px 18px' }}>
                   {[
                     { key: 'all', label: '全部', n: counts.all },
                     { key: 'order', label: '已出单', n: counts.order, color: '#5f8a74' },
@@ -187,7 +188,7 @@ export function CopyPickerDialog({ product, selectedId, onPick, onClose }) {
                 </div>
               )}
 
-              <div style={{ flex: 1, minHeight: 0, overflowY: 'auto' }}>
+              <div style={{ flex: 1, minHeight: 0, overflowY: 'auto', padding: '12px 18px 6px' }}>
                 {copies.length === 0 ? (
                   <div className="pcv-empty">这个产品还没有文案，去文案库加几条再来</div>
                 ) : list.length === 0 ? (
@@ -202,10 +203,14 @@ export function CopyPickerDialog({ product, selectedId, onPick, onClose }) {
                         className="pcv-copyitem"
                         data-copypick={c.id}
                         style={{
-                          ...(c.pinned ? { boxShadow: 'inset 3px 0 0 #b8517f', background: '#fdf9fb' }
-                            : c.pinnedBottom ? { boxShadow: 'inset 3px 0 0 #2563eb', background: '#f8faff' }
-                            : bar ? { boxShadow: `inset 3px 0 0 ${bar}` } : undefined),
-                          ...(on ? { background: '#f1faf5', boxShadow: 'inset 3px 0 0 #9fd8bb' } : null),
+                          // 每条单独一张卡、四周留白（用户要求「左右两边加边距」），
+                          // 左侧竖条仍然按 置顶粉 / 置底蓝 / 出单绿 / 爆单红 / 用过黄 标状态
+                          padding: '12px 14px', borderRadius: 10, marginBottom: 10,
+                          border: on ? '1px solid #9fd8bb' : '1px solid rgba(15,23,42,0.07)',
+                          background: on ? '#f1faf5' : '#fff',
+                          boxShadow: c.pinned ? 'inset 3px 0 0 #b8517f'
+                            : c.pinnedBottom ? 'inset 3px 0 0 #2563eb'
+                            : bar ? `inset 3px 0 0 ${bar}` : 'none',
                         }}
                       >
                         <div className="pcv-copytext">{c.content}</div>
