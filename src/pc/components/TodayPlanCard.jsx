@@ -108,12 +108,11 @@ export function TodayPlanCard() {
 
   return (
     <div className="pcv-card">
-      {/* 卡片被挤窄时不要逐字换行：整条允许折成两行，标题和按钮都禁止内部断行 */}
-      <div className="pcv-card-h" style={{ flexWrap: 'wrap', rowGap: 6 }}>
-        <span style={{ whiteSpace: 'nowrap' }}>{dayWord}计划</span>
+      {/* 今日 / 明日 切换单独占最上面一行 */}
+      <div style={{ display: 'flex', alignItems: 'center', padding: '9px 14px 0' }}>
         {/* 今日 / 明日 切换：小胶囊，切完下面列表和「＋新增」都跟着走 */}
         <div style={{
-          display: 'flex', alignItems: 'center', gap: 1, marginLeft: 8, flexShrink: 0,
+          display: 'flex', alignItems: 'center', gap: 1, flexShrink: 0,
           background: '#f4f5f7', borderRadius: 7, padding: 2,
         }}>
           {[['today', '今日'], ['tomorrow', '明日']].map(([k, label]) => {
@@ -136,6 +135,11 @@ export function TodayPlanCard() {
             )
           })}
         </div>
+      </div>
+
+      {/* 卡片被挤窄时不要逐字换行：整条允许折成两行，标题和按钮都禁止内部断行 */}
+      <div className="pcv-card-h" style={{ flexWrap: 'wrap', rowGap: 6 }}>
+        <span style={{ whiteSpace: 'nowrap' }}>{dayWord}计划</span>
         {/* 两个按钮绑成一组：窄屏折行时一起落到第二行并靠右，不会单个孤零零掉下去 */}
         <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginLeft: 'auto', flexShrink: 0 }}>
           {/* 状态文字跟按钮一起靠右（用户要求）：左边只留标题和「今日/明日」 */}
