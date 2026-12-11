@@ -54,10 +54,11 @@ export function PcDaily() {
   const tomorrow = addDays(today, 1)
 
   const [data, setData] = useState(load)
-  const [dayTab, setDayTab] = useState('today')     // today | tomorrow
+  // today | tomorrow | history
+  // 用户要求「打开这个页面就列出历史数据」：今天本来没任务时直接落在历史，别开个空表
+  const [dayTab, setDayTab] = useState(() => (((load()[todayStr()]?.tasks) || []).length > 0 ? 'today' : 'history'))
   const [input, setInput] = useState('')
   const inputRef = useRef(null)
-  const [historyOpen, setHistoryOpen] = useState(false)
   const [historyDate, setHistoryDate] = useState(null)
   // 历史改成月历看：当前翻到哪个月（用户要求「历史以日历的格式列出来」）
   const [calYm, setCalYm] = useState(() => {
@@ -66,7 +67,7 @@ export function PcDaily() {
   })
   const [delTarget, setDelTarget] = useState(null)
 
-  const viewDate = dayTab === 'today' ? today : tomorrow
+  const viewDate = dayTab === 'today' ? today : dayTab === 'tomorrow' ? tomorrow : (historyDate || today)
   const tasks = data[viewDate]?.tasks || []
 
   const total = tasks.length
@@ -122,7 +123,9 @@ export function PcDaily() {
       .sort((a, b) => b.localeCompare(a)),
     [data, today],
   )
-  const historyTasks = historyDate ? (data[historyDate]?.tasks || []) : []
+  // 历史页默认停在「最近一天有记录」的日子，打开就能看到内容
+  const histSel = historyDate || historyDays[0] || today
+  const historyTasks = (data[histSel]?.tasks || [])
 
   // 月历格子：按「周一」打头排，1 号前补空格子；每格带上当天的任务统计
   const calCells = useMemo(() => {
@@ -141,8 +144,8 @@ export function PcDaily() {
   }, [data, calYm])
   const calMonthDays = useMemo(() => calCells.filter((c) => c && c.count > 0).length, [calCells])
   const toggleHistory = (id) => {
-    if (!historyDate) return
-    sync(historyTasks.map((t) => (t.id === id ? { ...t, done: !t.done, updatedAt: Date.now() } : t)), historyDate)
+    if (!histSel) return
+    sync(historyTasks.map((t) => (t.id === id ? { ...t, done: !t.done, updatedAt: Date.now() } : t)), histSel)
   }
 
   return (
@@ -162,12 +165,15 @@ export function PcDaily() {
           <button className={dayTab === 'tomorrow' ? 'on' : ''} onClick={() => setDayTab('tomorrow')}>
             <span>明日</span><span className="pcv-count">{((data[tomorrow]?.tasks) || []).length}</span>
           </button>
+          <button className={dayTab === 'history' ? 'on' : ''} onClick={() => setDayTab('history')}>
+            <span>历史</span><span className="pcv-count">{historyDays.length}</span>
+          </button>
         </div>
         <input
           className="pcv-input"
           style={{ width: 260 }}
           maxLength={MAX_LEN}
-          placeholder={dayTab === 'today' ? '今天要做什么？' : '明天要做什么？'}
+          placeholder={dayTab === 'tomorrow' ? '明天要做什么？' : '今天要做什么？'}
           ref={inputRef}
           value={input}
           onChange={(e) => setInput(e.target.value)}
@@ -179,12 +185,141 @@ export function PcDaily() {
           onClick={addTask}
           style={input.trim() ? undefined : { opacity: 0.65 }}
         >＋ 添加</button>
-        <button className="pcv-btn pcv-btn-ghost" onClick={() => { setHistoryOpen(true); setHistoryDate(null) }}>
-          📅 历史
-        </button>
+
       </div>
 
       <div className="pcv-body pcv-body--fill">
+        {dayTab === 'history' ? (
+          /* 历史：左边月历、右边选中那天的任务（用户要求「打开这个页面就列出历史数据」） */
+          <div style={{ display: 'flex', gap: 14, flex: 1, minHeight: 0 }}>
+            <div className="pcv-card" style={{ flex: 1, minWidth: 0, padding: '12px 14px', display: 'flex', flexDirection: 'column', minHeight: 0 }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: 6, marginBottom: 10 }}>
+                <button
+                  className="pcv-btn pcv-btn-ghost"
+                  style={{ padding: '2px 9px', lineHeight: 1.4 }}
+                  title="上个月"
+                  onClick={() => setCalYm(({ y, m }) => (m === 0 ? { y: y - 1, m: 11 } : { y, m: m - 1 }))}
+                >‹</button>
+                <span style={{ fontSize: 15, fontWeight: 700, color: '#333a45', fontVariantNumeric: 'tabular-nums' }}>
+                  {calYm.y} 年 {calYm.m + 1} 月
+                </span>
+                <button
+                  className="pcv-btn pcv-btn-ghost"
+                  style={{ padding: '2px 9px', lineHeight: 1.4 }}
+                  title="下个月"
+                  onClick={() => setCalYm(({ y, m }) => (m === 11 ? { y: y + 1, m: 0 } : { y, m: m + 1 }))}
+                >›</button>
+                <button
+                  className="pcv-btn-text"
+                  style={{ marginLeft: 4 }}
+                  onClick={() => { const d = new Date(); setCalYm({ y: d.getFullYear(), m: d.getMonth() }) }}
+                >回到本月</button>
+                <div className="pcv-spacer" />
+                <span style={{ fontSize: 11.5, color: '#9aa0a9' }}>
+                  本月 {calMonthDays} 天有记录 · 累计 {historyDays.length} 天
+                </span>
+              </div>
+
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(7, minmax(0, 1fr))', gap: 6, marginBottom: 6 }}>
+                {['一', '二', '三', '四', '五', '六', '日'].map((w) => (
+                  <div key={w} style={{ textAlign: 'center', fontSize: 11.5, color: '#9aa0a9', paddingBottom: 2 }}>{w}</div>
+                ))}
+              </div>
+
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(7, minmax(0, 1fr))', gap: 6, flex: 1, minHeight: 0, gridAutoRows: 'minmax(0, 1fr)' }}>
+                {calCells.map((c, i) => {
+                  if (!c) return <div key={`pad${i}`} />
+                  const has = c.count > 0
+                  const isToday = c.key === today
+                  const selected = c.key === histSel
+                  const baseBg = !has ? '#fafbfc' : (c.all ? '#eef7f1' : '#fdf4f8')
+                  const baseBd = !has ? 'rgba(15,23,42,0.06)' : (c.all ? '#cfe6d8' : '#f6dbe7')
+                  const numColor = !has ? '#c9cdd4' : (c.all ? '#3f6b52' : '#a15c7f')
+                  return (
+                    <button
+                      key={c.key}
+                      type="button"
+                      disabled={!has}
+                      title={has ? `看 ${c.key} 的 ${c.count} 条任务（完成 ${c.done} 条）` : '这天没有任务'}
+                      onClick={() => has && setHistoryDate(c.key)}
+                      style={{
+                        minHeight: 62, padding: '7px 6px 6px', borderRadius: 10,
+                        border: `${selected || isToday ? 2 : 1}px solid ${selected ? '#d9648f' : (isToday ? '#ee8fb6' : baseBd)}`,
+                        background: baseBg,
+                        cursor: has ? 'pointer' : 'default',
+                        display: 'flex', flexDirection: 'column', alignItems: 'stretch', justifyContent: 'flex-start',
+                        gap: 2, fontVariantNumeric: 'tabular-nums', overflow: 'hidden',
+                      }}
+                    >
+                      <span style={{
+                        fontSize: 14.5, lineHeight: 1.1,
+                        fontWeight: (has || isToday) ? 700 : 400,
+                        color: isToday && !has ? '#d9648f' : numColor,
+                      }}>
+                        {c.d}
+                      </span>
+                      {has && (
+                        <span style={{ fontSize: 11, color: c.all ? '#4a7d5f' : '#b2738f', lineHeight: 1.2 }}>
+                          {c.done}/{c.count}{c.all ? ' ✓' : ''}
+                        </span>
+                      )}
+                      {/* 格子里带两行任务标题，格子被撑高后也不至于空着 */}
+                      {has && (data[c.key]?.tasks || []).slice(0, 3).map((t) => (
+                        <span key={t.id} style={{
+                          fontSize: 10.5, lineHeight: 1.35, color: t.done ? '#b0b5bd' : '#6f757e',
+                          textDecoration: t.done ? 'line-through' : 'none',
+                          whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis',
+                        }}>{t.title}</span>
+                      ))}
+                      {has && c.count > 3 && (
+                        <span style={{ fontSize: 10, color: '#b3b8bf', lineHeight: 1.2 }}>+{c.count - 3}</span>
+                      )}
+                    </button>
+                  )
+                })}
+              </div>
+              {historyDays.length === 0 && (
+                <div className="pcv-empty" style={{ paddingTop: 16 }}>还没有历史计划（每天加过任务后会自动留在这里）</div>
+              )}
+            </div>
+
+            <div className="pcv-card" style={{ width: 380, flexShrink: 0, display: 'flex', flexDirection: 'column', minHeight: 0 }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '11px 14px', borderBottom: '1px solid rgba(15,23,42,0.06)' }}>
+                <span style={{ fontSize: 14, fontWeight: 700, color: '#333a45' }}>{dateLabel(histSel, today)}</span>
+                <span style={{ fontSize: 12, color: '#9aa0a9' }}>
+                  {historyTasks.filter((t) => t.done).length}/{historyTasks.length} 完成
+                </span>
+              </div>
+              <div style={{ flex: 1, minHeight: 0, overflowY: 'auto', padding: 12 }}>
+                {historyTasks.length === 0 ? (
+                  <div className="pcv-empty">这一天没有任务</div>
+                ) : (
+                  <div className="pcv-entrylist">
+                    {historyTasks.map((t) => (
+                      <div key={t.id} className="pcv-entry" style={{ cursor: 'pointer' }} onClick={() => toggleHistory(t.id)}>
+                        <button
+                          style={{
+                            width: 17, height: 17, borderRadius: '50%', flexShrink: 0, padding: 0, cursor: 'pointer',
+                            border: `1.5px solid ${t.done ? '#5f8a74' : '#c4b5fd'}`,
+                            background: t.done ? '#5f8a74' : 'transparent',
+                            color: '#fff', fontSize: 10, lineHeight: 1,
+                            display: 'inline-flex', alignItems: 'center', justifyContent: 'center',
+                          }}
+                        >{t.done ? '✓' : ''}</button>
+                        <span style={{
+                          flex: 1, minWidth: 0, fontSize: 14,
+                          color: t.done ? '#9aa0a9' : '#333a45',
+                          textDecoration: t.done ? 'line-through' : 'none',
+                        }}>{t.title}</span>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+            </div>
+          </div>
+        ) : (
+          <>
         {/* 进度条 + 说明：0% 时只剩一条空槽，单看像一块没内容的空白（用户问「这是什么」），
             所以右侧常驻「已完成 x/y · z%」，让它自己说明这是什么 */}
         <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 10 }}>
@@ -269,135 +404,9 @@ export function PcDaily() {
             </tbody>
           </table>
         </div>
+          </>
+        )}
       </div>
-
-      {/* 历史计划 */}
-      {historyOpen && (
-        <div className="pcv-overlay" onClick={() => setHistoryOpen(false)}>
-          <div className="pcv-dialog" style={{ maxWidth: 680 }} onClick={(e) => e.stopPropagation()}>
-            <div className="pcv-dialog-h">
-              {historyDate ? (
-                <button className="pcv-btn pcv-btn-ghost" onClick={() => setHistoryDate(null)}>‹ 返回</button>
-              ) : null}
-              <span>{historyDate ? dateLabel(historyDate, today) : '历史计划'}</span>
-              {historyDate && (
-                <span style={{ fontSize: 12, fontWeight: 400, color: '#9aa0a9' }}>
-                  {historyTasks.filter((t) => t.done).length}/{historyTasks.length} 完成
-                </span>
-              )}
-              <div className="pcv-spacer" />
-              <button className="pcv-dialog-x" title="关闭" onClick={() => setHistoryOpen(false)}>×</button>
-            </div>
-
-            <div className="pcv-dialog-b">
-              {historyDate ? (
-                historyTasks.length === 0 ? (
-                  <div className="pcv-empty">这一天没有任务</div>
-                ) : (
-                  <div className="pcv-entrylist">
-                    {historyTasks.map((t) => (
-                      <div key={t.id} className="pcv-entry" style={{ cursor: 'pointer' }} onClick={() => toggleHistory(t.id)}>
-                        <button
-                          style={{
-                            width: 16, height: 16, borderRadius: '50%', flexShrink: 0, padding: 0, cursor: 'pointer',
-                            border: `1.5px solid ${t.done ? '#5f8a74' : '#c4b5fd'}`,
-                            background: t.done ? '#5f8a74' : 'transparent',
-                            color: '#fff', fontSize: 10, lineHeight: 1,
-                            display: 'inline-flex', alignItems: 'center', justifyContent: 'center',
-                          }}
-                        >{t.done ? '✓' : ''}</button>
-                        <span style={{
-                          flex: 1, minWidth: 0, fontSize: 14,
-                          color: t.done ? '#9aa0a9' : '#333a45',
-                          textDecoration: t.done ? 'line-through' : 'none',
-                        }}>{t.title}</span>
-                      </div>
-                    ))}
-                  </div>
-                )
-              ) : (
-                <>
-                  {/* 月历：一眼看出这个月哪天有任务、当天完成了几条；点有记录的日期再看明细 */}
-                  <div style={{ display: 'flex', alignItems: 'center', gap: 6, marginBottom: 10 }}>
-                    <button
-                      className="pcv-btn pcv-btn-ghost"
-                      style={{ padding: '2px 8px', lineHeight: 1.4 }}
-                      title="上个月"
-                      onClick={() => setCalYm(({ y, m }) => (m === 0 ? { y: y - 1, m: 11 } : { y, m: m - 1 }))}
-                    >‹</button>
-                    <span style={{ fontSize: 14, fontWeight: 700, color: '#333a45', fontVariantNumeric: 'tabular-nums' }}>
-                      {calYm.y} 年 {calYm.m + 1} 月
-                    </span>
-                    <button
-                      className="pcv-btn pcv-btn-ghost"
-                      style={{ padding: '2px 8px', lineHeight: 1.4 }}
-                      title="下个月"
-                      onClick={() => setCalYm(({ y, m }) => (m === 11 ? { y: y + 1, m: 0 } : { y, m: m + 1 }))}
-                    >›</button>
-                    <div className="pcv-spacer" />
-                    <span style={{ fontSize: 11, color: '#9aa0a9' }}>
-                      本月 {calMonthDays} 天有记录 · 累计 {historyDays.length} 天
-                    </span>
-                  </div>
-
-                  <div style={{ display: 'grid', gridTemplateColumns: 'repeat(7, minmax(0, 1fr))', gap: 6 }}>
-                    {['一', '二', '三', '四', '五', '六', '日'].map((w) => (
-                      <div key={w} style={{ textAlign: 'center', fontSize: 11, color: '#9aa0a9', paddingBottom: 1 }}>{w}</div>
-                    ))}
-                    {calCells.map((c, i) => {
-                      if (!c) return <div key={`pad${i}`} />
-                      const has = c.count > 0
-                      const isToday = c.key === today
-                      const baseBg = !has ? '#fafbfc' : (c.all ? '#eef7f1' : '#fdf4f8')
-                      const baseBd = !has ? 'rgba(15,23,42,0.06)' : (c.all ? '#cfe6d8' : '#f6dbe7')
-                      const numColor = !has ? '#c9cdd4' : (c.all ? '#3f6b52' : '#a15c7f')
-                      return (
-                        <button
-                          key={c.key}
-                          type="button"
-                          disabled={!has}
-                          title={has ? `看 ${c.key} 的 ${c.count} 条任务（完成 ${c.done} 条）` : '这天没有任务'}
-                          onClick={() => has && setHistoryDate(c.key)}
-                          style={{
-                            height: 54, padding: '4px 2px 3px', borderRadius: 9,
-                            border: `1px ${isToday ? '2px' : '1px'} solid ${isToday ? '#ee8fb6' : baseBd}`,
-                            background: baseBg,
-                            cursor: has ? 'pointer' : 'default',
-                            display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center',
-                            gap: 2, fontVariantNumeric: 'tabular-nums',
-                          }}
-                        >
-                          <span style={{
-                            fontSize: 13.5, lineHeight: 1.1,
-                            fontWeight: (has || isToday) ? 700 : 400,
-                            // 今天即使没任务也点一下颜色，别在一堆灰格子里找不到自己
-                            color: isToday && !has ? '#d9648f' : numColor,
-                          }}>
-                            {c.d}
-                          </span>
-                          {has && (
-                            <span style={{ fontSize: 10.5, color: c.all ? '#4a7d5f' : '#b2738f', lineHeight: 1 }}>
-                              {c.done}/{c.count}{c.all ? ' ✓' : ''}
-                            </span>
-                          )}
-                        </button>
-                      )
-                    })}
-                  </div>
-                  {historyDays.length === 0 && (
-                    <div className="pcv-empty" style={{ paddingTop: 14 }}>还没有历史计划（每天加过任务后会自动留在这里）</div>
-                  )}
-                </>
-              )}
-            </div>
-
-            <div className="pcv-dialog-f">
-              <div className="pcv-spacer" />
-              <button className="pcv-btn" onClick={() => setHistoryOpen(false)}>关闭</button>
-            </div>
-          </div>
-        </div>
-      )}
 
       <ConfirmModal
         open={!!delTarget}
