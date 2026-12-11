@@ -5,6 +5,7 @@ import { PLAN_ACCOUNTS, ACCOUNT_COLOR, getAccounts, accountWithPlatform, cleanAc
 import { isArchivedSample } from '../../utils/sampleStatus'
 import { AccountTabs } from './AccountTabs'
 import { dailyPublishCounts, DAILY_PUBLISH_TARGET } from '../../utils/publish'
+import { displayTitle } from '../../utils/productDisplay'
 
 // 总览「发布计划」卡片（用户要求）：
 //   字段 = 发布产品 / 发布账号 / 发布数量 / 发布时间
@@ -31,9 +32,14 @@ const newEntry = () => ({ name: '', qty: '1', sampleId: '' })
 // 同一天的条目共用一档底色（三档循环），隔天颜色就变，方便一眼看出「哪天有几条」。
 // 三档都带淡色、不用纯白 —— 否则第一天（列表最上面那组）看着像「没上背景色」。
 const DATE_TONES = ['#fdf6fa', '#f5f8fd', '#fbfaf2']
+// 选文案弹窗里的标记小胶囊（出单绿 / 爆单红 / 用过黄 / 置顶灰），配色与文案库一致
+const miniTag = (bg, fg) => ({
+  fontSize: 10, fontWeight: 600, lineHeight: 1.5, padding: '1px 6px',
+  borderRadius: 999, background: bg, color: fg,
+})
 
 export function PublishPlanCard() {
-  const { samples, publishPlans, publishRecords, addPublishPlan, updatePublishPlan, deletePublishPlan, addPublishRecord, hiddenAccounts } = useStore()
+  const { samples, products, publishPlans, publishRecords, addPublishPlan, updatePublishPlan, deletePublishPlan, addPublishRecord, hiddenAccounts } = useStore()
   const { show } = useToast()
   const [editing, setEditing] = useState(null)   // null=关闭 / 'new' / 条目对象
   const [account, setAccount] = useState(PLAN_ACCOUNTS[0] || '')
@@ -48,11 +54,40 @@ export function PublishPlanCard() {
   // 选品面板里勾选的产品名（可多选，保留点击顺序）
   const [picked, setPicked] = useState([])
   const [flashId, setFlashId] = useState('')     // 刚保存的那条：滚动定位 + 高亮 4 秒
+  // 选文案弹窗（用户要求「加个选文案的功能，点击弹窗显示该产品的文案」）
+  // 存整条计划，弹窗里才知道该列哪个产品的文案
+  const [copyFor, setCopyFor] = useState(null)
+  const [copyQuery, setCopyQuery] = useState('')  // 弹窗内搜索文案关键字
   // 防重复提交锁：连点「保存」只写入一次（用户反馈出现两条一模一样的计划）
   const savingRef = useRef(false)
 
   // 「隐藏账号」= 名字打星号，不做筛选（用户明确「是账号显示星号，不是筛选」）
   const list = publishPlans || []
+
+  // 计划行只存产品名，这里按名字反查产品（先精确、再包含），拿它的文案列表
+  const findProduct = (name) => {
+    if (!name) return null
+    const all = products || []
+    return all.find((p) => displayTitle(p) === name)
+      || all.find((p) => (p.name || '').trim() === name.trim())
+      || all.find((p) => name.includes(displayTitle(p)) || displayTitle(p).includes(name))
+      || null
+  }
+  const copyPicking = copyFor ? findProduct(copyFor.name) : null
+  const pickCopies = (copyPicking && copyPicking.copies) || []
+  const kw = copyQuery.trim()
+  const pickCopiesShown = kw ? pickCopies.filter((c) => (c.content || '').includes(kw)) : pickCopies
+  // 选用：文案 id + 完整正文都记到计划上（正文另存一份，产品被删/改名后行里还能显示）
+  const chooseCopy = (c) => {
+    updatePublishPlan(copyFor.id, { copyId: c.id, copyText: c.content || '' })
+    setCopyFor(null); setCopyQuery('')
+    show('已选用这条文案', 'success')
+  }
+  const clearCopy = () => {
+    updatePublishPlan(copyFor.id, { copyId: '', copyText: '' })
+    setCopyFor(null); setCopyQuery('')
+    show('已取消选文案', 'success')
+  }
 
   // 先按账号分组（同账号排在一起，账号之间按 PLAN_ACCOUNTS 固定顺序），
   // 组内按发布时间升序（没填日期的排最后），同一天按创建时间倒序
@@ -427,10 +462,35 @@ export function PublishPlanCard() {
                   <span
                     title={p.name}
                     style={{
-                      flex: 1, minWidth: 40, fontSize: 14, color: '#333a45',
+                      flex: '0 1 auto', minWidth: 40, maxWidth: 150, fontSize: 14, color: '#333a45',
                       overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap',
                     }}
                   >{p.name}</span>
+                  {/* 选文案（用户要求「加个选文案的功能，点击弹窗显示该产品的文案」）：
+                      没选时是一个细按钮；选过之后改成一条浅绿小胶囊显示文案开头，
+                      位置就在产品名和 ×数量 之间，正好填掉原来空着的那一列 */}
+                  <button
+                    className="pcv-copytag"
+                    data-copytag={p.id}
+                    title={p.copyText ? `${p.copyText}\n\n（点击可换一条 / 取消）` : '给这个产品选一条文案'}
+                    onClick={() => { setCopyFor(p); setCopyQuery('') }}
+                    style={{
+                      flex: '1 1 auto', minWidth: 66, maxWidth: 200, justifyContent: 'flex-start',
+                      display: 'inline-flex', alignItems: 'center', gap: 5,
+                      textAlign: 'left', overflow: 'hidden', fontFamily: 'inherit',
+                      fontSize: 11, lineHeight: 1.4, borderRadius: 999, cursor: 'pointer',
+                      padding: p.copyText ? '3px 9px' : '3px 8px',
+                      border: p.copyText ? '1px solid #cbe8d8' : '1px dashed #e6b7cb',
+                      background: p.copyText ? '#f1faf5' : '#fff',
+                      color: p.copyText ? '#2f7d57' : '#b8517f',
+                      fontWeight: p.copyText ? 600 : 500,
+                    }}
+                  >
+                    <span style={{ flexShrink: 0 }}>{p.copyText ? '📄' : '✎'}</span>
+                    <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                      {p.copyText ? Array.from(p.copyText.replace(/\s+/g, ' ')).slice(0, 14).join('') : '选文案'}
+                    </span>
+                  </button>
                   <span style={{
                     fontSize: 13, fontWeight: 700, color: '#b8517f', background: '#fdf1f6',
                     padding: '2px 6px', borderRadius: 6, flexShrink: 0,
@@ -497,6 +557,83 @@ export function PublishPlanCard() {
           </div>
         )}
       </div>
+
+      {/* 选文案弹窗：列出该产品的全部文案，点一条即选用（用户要求「点击弹窗显示该产品的文案」）。
+          文案只取不改，所以是一个轻量列表：搜索 + 出单/爆单/用过标记 + 当前选中的高亮 */}
+      {copyFor && (
+        <div className="pcv-overlay" onClick={() => { setCopyFor(null); setCopyQuery('') }}>
+          <div
+            className="pcv-dialog pcv-dialog--tall"
+            style={{ width: 620, maxWidth: '92vw' }}
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="pcv-dialog-h">
+              <span>选文案</span>
+              <span style={{ fontSize: 12, fontWeight: 400, color: '#9aa0a9', marginLeft: 8 }}>
+                {copyFor.name} · 共 {pickCopies.length} 条
+              </span>
+              <div className="pcv-spacer" />
+              <button className="pcv-dialog-x" title="关闭" onClick={() => { setCopyFor(null); setCopyQuery('') }}>×</button>
+            </div>
+            <div className="pcv-dialog-b" style={{ paddingTop: 12 }}>
+              <input
+                className="pcv-input"
+                style={{ width: '100%', marginBottom: 10 }}
+                placeholder="搜文案关键字…"
+                value={copyQuery}
+                onChange={(e) => setCopyQuery(e.target.value)}
+              />
+              {pickCopiesShown.length === 0 ? (
+                <div className="pcv-empty" style={{ padding: '26px 0', textAlign: 'center' }}>
+                  {kw ? '没有匹配的文案' : '这个产品还没有文案，先去「文案库」加几条'}
+                </div>
+              ) : (
+                pickCopiesShown.map((c) => {
+                  const on = c.id === copyFor.copyId
+                  return (
+                    <div
+                      key={c.id}
+                      data-copypick={c.id}
+                      onClick={() => chooseCopy(c)}
+                      style={{
+                        display: 'flex', alignItems: 'flex-start', gap: 10, cursor: 'pointer',
+                        padding: '9px 11px', marginBottom: 6, borderRadius: 9,
+                        border: on ? '1px solid #9fd8bb' : '1px solid rgba(15,23,42,0.07)',
+                        background: on ? '#f1faf5' : '#fff',
+                      }}
+                    >
+                      <div style={{ flex: 1, minWidth: 0 }}>
+                        <div style={{
+                          fontSize: 13, color: '#333a45', lineHeight: 1.55,
+                          display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical', overflow: 'hidden',
+                        }}>{c.content}</div>
+                        <div style={{ display: 'flex', gap: 6, marginTop: 5, flexWrap: 'wrap' }}>
+                          {c.hasOrder && <span style={miniTag('#d8ecdf', '#2f6b4a')}>出单</span>}
+                          {c.hasHot && <span style={miniTag('#fadada', '#b3261e')}>爆单</span>}
+                          {c.used && <span style={miniTag('#fdf0d5', '#8a6d1f')}>用过</span>}
+                          {c.pinned && <span style={miniTag('#f1f2f4', '#6b7280')}>置顶</span>}
+                        </div>
+                      </div>
+                      <span style={{
+                        flexShrink: 0, alignSelf: 'center', fontSize: 12, fontWeight: on ? 700 : 500,
+                        color: on ? '#2f7d57' : '#b8517f', padding: '3px 10px', borderRadius: 999,
+                        background: on ? 'rgba(47,125,87,0.10)' : '#fdf1f6',
+                      }}>{on ? '✓ 已选' : '选用'}</span>
+                    </div>
+                  )
+                })
+              )}
+            </div>
+            <div className="pcv-dialog-f">
+              {copyFor.copyId ? (
+                <button className="pcv-btn pcv-btn--ghost" onClick={clearCopy}>取消选用</button>
+              ) : null}
+              <div className="pcv-spacer" />
+              <button className="pcv-btn" onClick={() => { setCopyFor(null); setCopyQuery('') }}>关闭</button>
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* 新增 / 编辑弹窗：形态照「记录发布」（切账号 + 可多选行 + 数量加减） */}
       {editing && (
