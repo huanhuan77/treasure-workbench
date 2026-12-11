@@ -9,6 +9,7 @@ import {
 import { deadlineDesc, copyText } from '../../utils/helpers'
 import { sampleDays } from '../../utils/publish'
 import { CATEGORY_STYLE } from '../../utils/productDisplay'
+import { CATEGORIES } from '../../utils/categories'
 import { isAccountsHidden, setAccountsHidden } from '../../utils/accountVis'
 import { SampleDialog } from '../components/SampleDialog'
 import { ResetButton } from '../components/ResetButton'
@@ -57,6 +58,8 @@ export function PcSamples() {
   const [qtyOpen, setQtyOpen] = useState(null)
   // 是否出单筛选：all=全部 / yes=已出单 / no=未出单（口径同「是否出单」列，以出单记录表为准）
   const [orderFilter, setOrderFilter] = useState('all')
+  // 分类筛选（用户要求「可以按分类筛选」）：all=全部分类，其余按样品的 category 精确匹配
+  const [categoryFilter, setCategoryFilter] = useState('all')
   const [hideAccount, setHideAccount] = useState(() => isAccountsHidden())
   const [sortKey, setSortKey] = useState('receiveDate')   // 默认按收货日期（新的在前）
   const [sortDir, setSortDir] = useState('desc')
@@ -76,6 +79,7 @@ export function PcSamples() {
       setFilter('all')
       setAccountFilter('all')
       setOrderFilter('all')
+      setCategoryFilter('all')
       setKeyword('')
     }
     setRefreshKey((k) => k + 1)
@@ -217,6 +221,7 @@ export function PcSamples() {
       const total = getAccounts(s).reduce((n, a) => n + (getCounts(s, a).publishCount || 0), 0)
       return total >= 5
     })
+    if (categoryFilter !== 'all') list = list.filter((s) => (s.category || '') === categoryFilter)
     if (filter !== 'all') list = list.filter((s) => sampleMatchesFilter(s, filter))
     // 「全部」默认**不含已放弃**（用户要求）：放弃的样品平时不占列表，
     // 只有点「已放弃」那张状态卡才列出来。这也让「N / 64 个样品」两个数字对得上。
@@ -228,7 +233,7 @@ export function PcSamples() {
     const kw = keyword.trim().toLowerCase()
     if (kw) list = list.filter((s) => `${s.name || ''} ${s.category || ''}`.toLowerCase().includes(kw))
     return list
-  }, [samples, accountFilter, filter, orderFilter, orderCountBySample, keyword, publishGt5])
+  }, [samples, accountFilter, filter, orderFilter, categoryFilter, orderCountBySample, keyword, publishGt5])
 
   // 已过期（未发布/未放弃 + 截止日已过，与「剩 N 天」红字同一口径）的样品排最前面。
   // 默认视图（sortKey=custom）下生效；用户点了表头排序时就按他自己的排序来，不插队。
@@ -267,6 +272,16 @@ export function PcSamples() {
     })
   }, [accountFiltered, sortKey, sortDir, refreshKey])
 
+  // 每个分类下的样品数（含已放弃，筛选前口径），用来给分类胶囊做提示
+  const categoryCount = useMemo(() => {
+    const m = {}
+    for (const s of samples || []) {
+      const c = s.category || '其他'
+      m[c] = (m[c] || 0) + 1
+    }
+    return m
+  }, [samples])
+
   const statusStats = useMemo(() => computeStatusStats(samples, accountFilter), [samples, accountFilter])
   // 与手机版一致：总数扣掉已放弃（「全部」卡用这个活跃数）
   const totalCount = useMemo(
@@ -298,11 +313,12 @@ export function PcSamples() {
 
   // 重置筛选：状态卡 / 账号 / 搜索关键词 / 排序 一次清回默认。
   // hasFilter 只用来控制按钮的可用态与深浅，不影响筛选逻辑。
-  const hasFilter = filter !== 'all' || accountFilter !== 'all' || orderFilter !== 'all' || keyword !== '' || sortKey !== 'custom'
+  const hasFilter = filter !== 'all' || accountFilter !== 'all' || orderFilter !== 'all' || categoryFilter !== 'all' || keyword !== '' || sortKey !== 'custom'
   const resetFilters = () => {
     setFilter('all')
     setAccountFilter('all')
     setOrderFilter('all')
+    setCategoryFilter('all')
     setKeyword('')
     setSortKey('custom')
     setSortDir('desc')
@@ -381,6 +397,25 @@ export function PcSamples() {
             <button className="pcv-btn" onClick={() => setBatchOpen(true)}>批量恢复出过单的样品</button>
           </div>
         )}
+
+        {/* 分类筛选（用户要求「可以按分类筛选」）：一行胶囊，全部分类 + 8 个分类，
+            与账号筛选同样式；数量放在 title 里，不占宽度 */}
+        <div className="pcv-accountbar" style={{ padding: '0 0 8px', borderBottom: 'none' }}>
+          <span style={{ fontSize: 12, fontWeight: 700, color: '#9aa0a9', marginRight: 4 }}>分类</span>
+          <button
+            className={categoryFilter === 'all' ? 'on' : ''}
+            onClick={() => setCategoryFilter('all')}
+          >全部</button>
+          {CATEGORIES.map((c) => (
+            <button
+              key={c}
+              className={categoryFilter === c ? 'on' : ''}
+              title={`${c}：${categoryCount[c] || 0} 个样品`}
+              style={categoryFilter === c ? undefined : { color: (CATEGORY_STYLE[c] || {}).color || undefined }}
+              onClick={() => setCategoryFilter(categoryFilter === c ? 'all' : c)}
+            >{c}</button>
+          ))}
+        </div>
 
         {/* 账号筛选 + 是否出单筛选（排序入口已移到表头：点「收货日期」/「截止日期」列名） */}
         <div className="pcv-accountbar" style={{ padding: '0 0 10px', borderBottom: 'none' }}>
