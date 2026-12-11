@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { useStore } from '../../store'
 import { useToast } from '../../components/Toast'
 import { copyText as writeClipboard } from '../../utils/clipboard'
@@ -6,6 +6,9 @@ import { allTopicTags } from './TopicDialog'
 import { displayTitle } from '../../utils/productDisplay'
 import { todayStr } from '../../utils/helpers'
 import { CopyDialog } from './CopyDialog'
+import { CopyImportDialog } from './CopyImportDialog'
+import { TopicDialog } from './TopicDialog'
+import { readTextFiles } from '../../utils/readTextFile'
 import { ConfirmModal } from '../../components/Modal'
 
 // 发布计划行里的「文案」弹窗（用户要求「点开关掉这个界面，用弹窗显示」）：
@@ -62,6 +65,12 @@ export function CopyPickerDialog({ product, onClose }) {
   const [filter, setFilter] = useState('all')
   const [editCopy, setEditCopy] = useState(null)
   const [delCopy, setDelCopy] = useState(null)
+  // 与文案库同一组入口（用户要求「这些功能也加上」）：
+  //   话题管理 / 导入 txt（选文件→预览→入库）/ 新增文案（打开同一个导入框，粘一批）
+  const [topicOpen, setTopicOpen] = useState(false)
+  const [importOpen, setImportOpen] = useState(false)
+  const [importText, setImportText] = useState('')
+  const copyFileRef = useRef(null)
 
   // 弹窗打开期间锁住页面滚动：否则窗口一矮，滚轮会带动背后的整页翻动
   useEffect(() => {
@@ -158,14 +167,57 @@ export function CopyPickerDialog({ product, onClose }) {
             {product ? displayTitle(product) : '文案'}
           </span>
           <span style={{ fontSize: 12, fontWeight: 400, color: '#94a3b8' }}>{copies.length} 条</span>
-          {/* 导出按钮紧跟在「产品名 + 条数」后面（用户要求「按钮放在名称后面」），不再推到最右 */}
-          <button
-            className="pcv-btn pcv-btn-ghost"
-            onClick={exportTxt}
-            title="导出全部文案为 txt"
-            style={{ color: '#7a5ea8', borderColor: 'rgba(122,94,168,0.75)', background: '#f7f2fc', fontWeight: 600, padding: '4px 10px', fontSize: 12.5 }}
-          >📤 导出 txt</button>
+          {/* 与文案库卡片头同一排、同一顺序（用户要求「这些功能也加上」）：
+              产品名 + 条数 ｜ 弹性空档 ｜ # 话题 / 📄 导入 txt / 📤 导出 txt / ＋ 新增文案 / × */}
           <div className="pcv-spacer" />
+          {product && (
+            <>
+              <button
+                className="pcv-btn-text"
+                onClick={() => setTopicOpen(true)}
+                title="管理这个产品的话题"
+                style={{ flexShrink: 0 }}
+              ># 话题{topics.length > 0 ? ` ${topics.length}` : ''}</button>
+              <input
+                ref={copyFileRef}
+                type="file"
+                accept=".txt,.md,text/plain"
+                multiple
+                style={{ display: 'none' }}
+                onChange={async (e) => {
+                  const files = [...(e.target.files || [])]
+                  e.target.value = ''
+                  if (!files.length) return
+                  try {
+                    const merged = await readTextFiles(files)
+                    if (!merged) { show('文件是空的', 'error'); return }
+                    setImportText(merged)
+                    setImportOpen(true)
+                  } catch (err) {
+                    show('读取文件失败，请确认是文本文件', 'error')
+                  }
+                }}
+              />
+              <button
+                className="pcv-btn pcv-btn-ghost"
+                onClick={() => { if (copyFileRef.current) copyFileRef.current.click() }}
+                title="导入 txt / md 文档，自动识别编码与分段"
+                style={{ color: '#7a5ea8', borderColor: 'rgba(122,94,168,0.75)', background: '#f7f2fc', fontWeight: 600, padding: '4px 10px', fontSize: 12.5, flexShrink: 0 }}
+              >📄 导入 txt</button>
+              <button
+                className="pcv-btn pcv-btn-ghost"
+                onClick={exportTxt}
+                title="导出全部文案为 txt"
+                style={{ color: '#7a5ea8', borderColor: 'rgba(122,94,168,0.75)', background: '#f7f2fc', fontWeight: 600, padding: '4px 10px', fontSize: 12.5, flexShrink: 0 }}
+              >📤 导出 txt</button>
+              <button
+                className="pcv-btn pcv-btn-ghost"
+                onClick={() => { setImportText(''); setImportOpen(true) }}
+                title="粘贴 / 导入一批新文案"
+                style={{ flexShrink: 0, padding: '4px 10px', fontSize: 12.5 }}
+              >＋ 新增文案</button>
+            </>
+          )}
           <button className="pcv-dialog-x" title="关闭" onClick={onClose}>×</button>
         </div>
 
@@ -295,9 +347,19 @@ export function CopyPickerDialog({ product, onClose }) {
         </div>
       </div>
 
-      {/* 编辑 / 删除：与文案库共用同一个弹窗组件，行为完全一致 */}
+      {/* 编辑 / 删除 / 导入 / 话题：与文案库共用同一套弹窗组件，行为完全一致。
+          外面包一层挡冒泡，否则点这些弹窗里的东西会顺手把文案弹窗关掉。 */}
+      <div onClick={(e) => e.stopPropagation()}>
       {editCopy && (
         <CopyDialog product={product} copy={editCopy} onClose={() => setEditCopy(null)} />
+      )}
+      {topicOpen && product && <TopicDialog product={product} onClose={() => setTopicOpen(false)} />}
+      {importOpen && product && (
+        <CopyImportDialog
+          product={product}
+          initialText={importText}
+          onClose={() => { setImportOpen(false); setImportText('') }}
+        />
       )}
       <ConfirmModal
         open={!!delCopy}
@@ -312,6 +374,7 @@ export function CopyPickerDialog({ product, onClose }) {
         confirmText="删除"
         danger
       />
+      </div>
     </div>
   )
 }
