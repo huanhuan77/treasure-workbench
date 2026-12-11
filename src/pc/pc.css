@@ -2557,3 +2557,9 @@ tr:hover .pcv-x--soft {
 /* 轨道给一层很浅的粉灰底：既看得出「这里有一条滚动条」，又不像系统灰槽那么压 */
 .pcv-accscroll::-webkit-scrollbar-track { background: rgba(238,143,182,0.12); border-radius: 999px; }
 .pcv-accscroll::-webkit-scrollbar-button { display: none; }
+
+/* 出单数量明细弹窗的关闭按钮：悬停浅底，点得准 */
+.pcv-qtydetail-x:hover {
+  background: #f4eff3 !important;
+  color: #6b7280 !important;
+}

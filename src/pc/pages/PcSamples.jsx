@@ -207,13 +207,17 @@ export function PcSamples() {
     return new Map([...tmp.entries()].map(([sid, m]) => [sid, [...m.entries()].sort((p, q) => q[1] - p[1])]))
   }, [orders])
 
-  // 悬停明细：账号 / 日期 / 数量
-  const orderDetailText = useMemo(() => {
+  // 明细行：账号 / 日期 / 数量（出单数量弹窗用）
+  const orderDetailRows = useMemo(() => {
     const m = new Map()
     for (const o of orders || []) {
       if (!o || !o.sampleId) continue
       if (!m.has(o.sampleId)) m.set(o.sampleId, [])
-      m.get(o.sampleId).push(`${o.account || '未指定'}　${o.date || '未填日期'}　×${Number(o.qty) > 0 ? Number(o.qty) : 1}`)
+      m.get(o.sampleId).push({
+        account: o.account || '未指定',
+        date: o.date || '未填日期',
+        qty: Number(o.qty) > 0 ? Number(o.qty) : 1,
+      })
     }
     return m
   }, [orders])
@@ -626,7 +630,7 @@ export function PcSamples() {
                             color: (ACCOUNT_COLOR[a] || {}).c || '#c9cdd4',
                             qty: v,
                           }))}
-                          lines={orderDetailText.get(qtyOpen.id) || []}
+                          lines={orderDetailRows.get(qtyOpen.id) || []}
                           onClose={() => setQtyOpen(null)}
                         />
                       )}
