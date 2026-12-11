@@ -470,20 +470,23 @@ export function PcProducts() {
                               <div style={{ display: 'flex', alignItems: 'center', gap: 6, width: '100%' }}>
                               {/* 拖动把手放在最前面（原来单独占一列，已被去掉） */}
                               {dragHandle}
-                              {/* 已放弃视图里只留「恢复 / 删除」，置顶置底编辑这些在放弃状态下没意义 */}
+                              {/* 已放弃视图里只留「恢复 / 删除」，置顶置底编辑这些在放弃状态下没意义。
+                                  只有两个按钮，不能让它们跟着均分去撑满整列 ——
+                                  用户反馈「已放弃的按钮太大了」，改成按内容宽度、贴齐左边 */}
                               {p.archived ? (
                                 <>
                                   <button
                                     className="pcv-btn pcv-btn-ghost"
-                                    style={{ padding: '6px 9px', fontSize: 13, flex: '1 1 auto', minWidth: 'fit-content', justifyContent: 'center' }}
+                                    style={{ padding: '5px 12px', fontSize: 12.5, flex: '0 0 auto', whiteSpace: 'nowrap' }}
                                     title="恢复到文案库"
                                     onClick={(e) => { e.stopPropagation(); toggleArchived(p) }}
                                   >↩ 恢复</button>
                                   <button
                                     className="pcv-btn pcv-btn-ghost pcv-btn-ghost--danger"
-                                    style={{ padding: '6px 9px', fontSize: 13, flex: '1 1 auto', minWidth: 'fit-content', justifyContent: 'center', display: 'inline-flex', alignItems: 'center', gap: 3 }}
+                                    style={{ padding: '5px 12px', fontSize: 12.5, flex: '0 0 auto', whiteSpace: 'nowrap', display: 'inline-flex', alignItems: 'center', gap: 3 }}
                                     onClick={(e) => { e.stopPropagation(); setDelProduct(p) }}
                                   ><ActIcon d={ICON_TRASH} />删除</button>
+                                  <div style={{ flex: 1 }} />
                                 </>
                               ) : (
                                 <>
