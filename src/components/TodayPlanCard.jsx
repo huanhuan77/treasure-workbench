@@ -102,12 +102,14 @@ export function TodayPlanCard({ onManage, onToast }) {
 
   return (
     <div className="pc-card" style={{ background: '#fff', border: '1px solid #ece3e6', borderRadius: '10px', padding: '10px 14px 12px', boxShadow: '0 1px 3px rgba(120,90,100,0.06)' }}>
-      {/* 第一行：左边「今日 / 明日」切换，右边「＋ 新增 / 去管理」（用户要求按钮挪到最上面一行） */}
-      <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap', marginBottom: '9px' }}>
+      {/* 第一行：左边「今日 / 明日」切换，右边「＋ 新增 / 去管理」
+          用户要求切换条和右侧两个按钮**永远在同一行**（窄屏 / 字体放大也不许折行）：
+          这里不设 flexWrap，切换条可压缩，按钮组固定不换行 */}
+      <div style={{ display: 'flex', alignItems: 'center', gap: '6px', flexWrap: 'nowrap', marginBottom: '9px' }}>
       <div style={{
         display: 'inline-flex', alignItems: 'center', gap: 2,
         background: '#fdf0f5', border: '1px solid rgba(217,100,143,0.22)',
-        borderRadius: 8, padding: 2,
+        borderRadius: 8, padding: 2, flexShrink: 1, minWidth: 0,
       }}>
         {[['today', '今日'], ['tomorrow', '明日']].map(([k, label]) => {
           const on = day === k
@@ -117,8 +119,8 @@ export function TodayPlanCard({ onManage, onToast }) {
               type="button"
               onClick={() => setDay(k)}
               style={{
-                fontSize: 12.5, lineHeight: 1.6, padding: '4px 20px', borderRadius: 6, border: 'none',
-                minWidth: 62, cursor: 'pointer', whiteSpace: 'nowrap',
+                fontSize: 12, lineHeight: 1.6, padding: '4px 14px', borderRadius: 6, border: 'none',
+                minWidth: 50, cursor: 'pointer', whiteSpace: 'nowrap',
                 background: on ? '#d9648f' : 'transparent',
                 color: on ? '#fff' : '#bb7a94',
                 fontWeight: on ? 700 : 500,
@@ -129,10 +131,10 @@ export function TodayPlanCard({ onManage, onToast }) {
           )
         })}
       </div>
-        <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginLeft: 'auto', flexShrink: 0 }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: '6px', marginLeft: 'auto', flexShrink: 0 }}>
           <button onClick={() => setOpen(true)} style={{
-            background: '#f472b6', border: 'none', color: '#fff', fontSize: '12px',
-            fontWeight: 600, padding: '5px 12px', borderRadius: '9px', cursor: 'pointer', whiteSpace: 'nowrap',
+            background: '#f472b6', border: 'none', color: '#fff', fontSize: '11.5px',
+            fontWeight: 600, padding: '5px 10px', borderRadius: '9px', cursor: 'pointer', whiteSpace: 'nowrap',
           }}>＋ 新增</button>
           <button onClick={onManage} style={{
             background: 'transparent', border: 'none', cursor: 'pointer',
