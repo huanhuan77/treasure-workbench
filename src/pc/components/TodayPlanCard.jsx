@@ -108,8 +108,8 @@ export function TodayPlanCard() {
 
   return (
     <div className="pcv-card">
-      {/* 今日 / 明日 切换单独占最上面一行 */}
-      <div style={{ display: 'flex', alignItems: 'center', padding: '9px 14px 0' }}>
+      {/* 第一行：左边「今日 / 明日」切换，右边「＋ 新增 / 去管理」（和手机版对齐） */}
+      <div style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '9px 14px 0' }}>
         {/* 今日 / 明日 切换：小胶囊，切完下面列表和「＋新增」都跟着走 */}
         <div style={{
           display: 'flex', alignItems: 'center', gap: 2, flexShrink: 0,
@@ -143,12 +143,10 @@ export function TodayPlanCard() {
       {/* 卡片被挤窄时不要逐字换行：整条允许折成两行，标题和按钮都禁止内部断行 */}
       <div className="pcv-card-h" style={{ flexWrap: 'wrap', rowGap: 6 }}>
         <span style={{ whiteSpace: 'nowrap' }}>{dayWord}计划</span>
-        {/* 两个按钮绑成一组：窄屏折行时一起落到第二行并靠右，不会单个孤零零掉下去 */}
+        <span style={{ marginLeft: 'auto', fontSize: 12, fontWeight: 400, color: '#94a3b8', whiteSpace: 'nowrap' }}>
+          {total === 0 ? '暂无任务' : `已完成 ${done}/${total}`}
+        </span>
         <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginLeft: 'auto', flexShrink: 0 }}>
-          {/* 状态文字跟按钮一起靠右（用户要求）：左边只留标题和「今日/明日」 */}
-          <span style={{ fontSize: 12, fontWeight: 400, color: '#94a3b8', whiteSpace: 'nowrap' }}>
-            {total === 0 ? '暂无任务' : `已完成 ${done}/${total}`}
-          </span>
           {/* 「新增」放在去管理左边，做成粉色小胶囊（之前混在标题后面字号太小，用户说看不到） */}
           <button
             className="pcv-plan-add"
