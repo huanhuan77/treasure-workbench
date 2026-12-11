@@ -135,6 +135,8 @@ export function PcProducts() {
   const { products, updateCopy, deleteCopy, deleteProduct, updateProduct, reorderProducts, addCopy } = useStore()
   const [keyword, setKeyword] = useState('')
   const [category, setCategory] = useState('')
+  // 是否只看「已放弃」的产品（用户要：行内加「放弃」，点了从文案库隐藏但文案保留，可恢复）
+  const [showArchived, setShowArchived] = useState(false)
   const [activeId, setActiveId] = useState('')
   const [delTarget, setDelTarget] = useState(null)   // 待删除的「文案」
   const [delProduct, setDelProduct] = useState(null) // 待删除的「产品」（之前漏了状态，点删除会静默报错）
@@ -191,6 +193,8 @@ export function PcProducts() {
   const list = useMemo(() => {
     const kw = keyword.trim().toLowerCase()
     const arr = (products || []).filter((p) => {
+      // 「在用」和「已放弃」分开看：默认列表里再也见不到放弃掉的产品，文案一条都不动
+      if (!!p.archived !== showArchived) return false
       if (category && p.category !== category) return false
       if (!kw) return true
       return `${p.brand || ''} ${p.name || ''}`.toLowerCase().includes(kw)
@@ -200,7 +204,19 @@ export function PcProducts() {
       const rank = (p) => p.pinned ? 0 : p.pinnedBottom ? 2 : 1
       return rank(a) - rank(b)
     })
-  }, [products, keyword, category])
+  }, [products, keyword, category, showArchived])
+
+  // 已放弃数量（筛选行上的入口用）
+  const archivedCount = useMemo(() => (products || []).filter((p) => p.archived).length, [products])
+  const aliveCount = useMemo(() => (products || []).filter((p) => !p.archived).length, [products])
+
+  // 放弃 / 恢复：只改产品上的 archived 标记，文案、样品、发布记录都不动
+  const toggleArchived = (p) => {
+    updateProduct(p.id, { archived: !p.archived })
+    // 恢复后直接切回「在用」列表，否则停在「已放弃」视图会看到空表，以为产品丢了
+    if (p.archived) setShowArchived(false)
+    show(p.archived ? `已恢复「${displayTitle(p)}」` : `已放弃「${displayTitle(p)}」，可在筛选行「已放弃」里找回`, 'success')
+  }
 
   // 置顶：写在产品记录上（pinned 字段），随 store 一起落本地 + 云同步，换设备也在
   const togglePin = (p) => updateProduct(p.id, { pinned: !p.pinned })
@@ -348,11 +364,12 @@ export function PcProducts() {
     show('产品已删除', 'success')
   }
 
-  // 重置：只清「搜索 + 分类筛选」，不动当前选中的产品（那是浏览位置，不是筛选）
-  const hasFilter = keyword !== '' || category !== ''
+  // 重置：清「搜索 + 分类筛选 + 已放弃视图」，不动当前选中的产品（那是浏览位置，不是筛选）
+  const hasFilter = keyword !== '' || category !== '' || showArchived
   const resetFilters = () => {
     setKeyword('')
     setCategory('')
+    setShowArchived(false)
   }
 
   return (
@@ -360,7 +377,7 @@ export function PcProducts() {
       <div className="pcv-bar">
         <div>
           <div className="pcv-title">文案库</div>
-          <div className="pcv-sub">{(products || []).length} 个产品 · {totalCopies} 条文案</div>
+          <div className="pcv-sub">{aliveCount} 个产品 · {totalCopies} 条文案{archivedCount > 0 ? ` · 已放弃 ${archivedCount}` : ''}</div>
         </div>
         <div className="pcv-spacer" />
         <input
@@ -380,6 +397,14 @@ export function PcProducts() {
           {CATEGORIES.map((c) => (
             <button key={c} className={category === c ? 'on' : ''} onClick={() => setCategory(c)}>{c}</button>
           ))}
+          {/* 已放弃：默认不显示，点这里才把放弃掉的产品列出来（可逐个恢复） */}
+          {archivedCount > 0 && (
+            <button
+              className={showArchived ? 'on' : ''}
+              onClick={() => setShowArchived((v) => !v)}
+              title={showArchived ? '回到在用产品' : '查看已放弃的产品，可恢复'}
+            >已放弃 {archivedCount}</button>
+          )}
           <ResetButton active={hasFilter} onClick={resetFilters} />
         </div>
 
@@ -425,6 +450,9 @@ export function PcProducts() {
                               <span className="pcv-namecell">
                                 <span className="pcv-caticon" style={{ background: icon.bg, color: icon.color }}>{icon.text}</span>
                                 <span className="pcv-nametext" title={displayTitle(p)}>{displayTitle(p)}</span>
+                                {p.archived && (
+                                  <span className="pcv-chip" style={{ background: '#f1f5f9', color: '#94a3b8', fontWeight: 600 }}>已放弃</span>
+                                )}
                               </span>
                             </td>
                             <td>
@@ -435,31 +463,60 @@ export function PcProducts() {
                                 </span>
                               )}
                             </td>
-                            <td style={{ whiteSpace: 'nowrap' }}>
+                            <td style={{ whiteSpace: 'nowrap', padding: '9px 8px' }}>
+                              {/* 按钮排成一行；卡片被拖到很窄时自动换行，不会把「删除」挤到看不见 */}
+                              <div style={{ display: 'flex', flexWrap: 'nowrap', alignItems: 'center', gap: 2 }}>
                               {/* 拖动把手放在最前面（原来单独占一列，已被去掉） */}
                               {dragHandle}
+                              {/* 已放弃视图里只留「恢复 / 删除」，置顶置底编辑这些在放弃状态下没意义 */}
+                              {p.archived ? (
+                                <>
+                                  <button
+                                    className="pcv-btn pcv-btn-ghost"
+                                    style={{ padding: '4px 5px', fontSize: 11, marginLeft: 2 }}
+                                    title="恢复到文案库"
+                                    onClick={(e) => { e.stopPropagation(); toggleArchived(p) }}
+                                  >↩ 恢复</button>
+                                  <button
+                                    className="pcv-btn pcv-btn-ghost pcv-btn-ghost--danger"
+                                    style={{ padding: '4px 5px', fontSize: 11, marginLeft: 3 }}
+                                    onClick={(e) => { e.stopPropagation(); setDelProduct(p) }}
+                                  ><ActIcon d={ICON_TRASH} />删除</button>
+                                </>
+                              ) : (
+                                <>
                               <button
                                 className="pcv-btn pcv-btn-ghost"
-                                style={{ padding: '4px 8px', fontSize: 12, marginLeft: 2, display: 'inline-flex', alignItems: 'center', gap: 3, ...(p.pinned ? { color: '#b8517f', borderColor: 'rgba(184,81,127,0.45)' } : null) }}
+                                style={{ padding: '4px 5px', fontSize: 11, marginLeft: 2, display: 'inline-flex', alignItems: 'center', gap: 2, ...(p.pinned ? { color: '#b8517f', borderColor: 'rgba(184,81,127,0.45)' } : null) }}
                                 title={p.pinned ? '取消置顶' : '置顶'}
                                 onClick={(e) => { e.stopPropagation(); togglePin(p) }}
-                              ><ActIcon d={ICON_PIN} />置顶</button>
+                              ><ActIcon d={ICON_PIN} /></button>
                               <button
                                 className="pcv-btn pcv-btn-ghost"
-                                style={{ padding: '4px 8px', fontSize: 12, marginLeft: 4, display: 'inline-flex', alignItems: 'center', gap: 3, ...(p.pinnedBottom ? { color: '#2563eb', borderColor: 'rgba(37,99,235,0.45)' } : null) }}
+                                style={{ padding: '4px 5px', fontSize: 11, marginLeft: 3, display: 'inline-flex', alignItems: 'center', gap: 2, ...(p.pinnedBottom ? { color: '#2563eb', borderColor: 'rgba(37,99,235,0.45)' } : null) }}
                                 title={p.pinnedBottom ? '取消置底' : '置底'}
                                 onClick={(e) => { e.stopPropagation(); togglePinBottom(p) }}
-                              ><ActIcon d={ICON_PIN} rotate />置底</button>
+                              ><ActIcon d={ICON_PIN} rotate /></button>
                               <button
                                 className="pcv-btn pcv-btn-ghost"
-                                style={{ padding: '4px 8px', fontSize: 12, marginLeft: 4, display: 'inline-flex', alignItems: 'center', gap: 3 }}
+                                style={{ padding: '4px 5px', fontSize: 11, marginLeft: 3, display: 'inline-flex', alignItems: 'center', gap: 2 }}
                                 onClick={(e) => { e.stopPropagation(); setEditing(p) }}
                               ><ActIcon d={ICON_EDIT} />编辑</button>
+                              {/* 放弃：从文案库隐藏这个产品（文案一条都不删），可在筛选行「已放弃」里恢复 */}
+                              <button
+                                className="pcv-btn pcv-btn-ghost"
+                                style={{ padding: '4px 5px', fontSize: 11, marginLeft: 3, color: '#6b7280' }}
+                                title="放弃这个产品：从列表隐藏，文案保留，随时可恢复"
+                                onClick={(e) => { e.stopPropagation(); toggleArchived(p) }}
+                              >放弃</button>
                               <button
                                 className="pcv-btn pcv-btn-ghost pcv-btn-ghost--danger"
-                                style={{ padding: '4px 8px', fontSize: 12, marginLeft: 4, display: 'inline-flex', alignItems: 'center', gap: 3 }}
+                                style={{ padding: '4px 5px', fontSize: 11, marginLeft: 3, display: 'inline-flex', alignItems: 'center', gap: 2 }}
                                 onClick={(e) => { e.stopPropagation(); setDelProduct(p) }}
                               ><ActIcon d={ICON_TRASH} />删除</button>
+                                </>
+                              )}
+                              </div>
                             </td>
                               </>
                             )}
