@@ -185,6 +185,8 @@ export function CopyPickerDialog({ product, selectedId, onPick, onClose }) {
                       onClick={() => setFilter(f.key)}
                     >{f.label} {f.n}</button>
                   ))}
+                  {/* 「用这条」按钮去掉后，给一行小提示：点卡片就选用（用户要求去掉按钮） */}
+                  <span style={{ marginLeft: 'auto', fontSize: 11.5, color: '#9aa0a9', whiteSpace: 'nowrap' }}>点卡片＝用这条文案</span>
                 </div>
               )}
 
@@ -202,7 +204,10 @@ export function CopyPickerDialog({ product, selectedId, onPick, onClose }) {
                         key={c.id}
                         className="pcv-copyitem"
                         data-copypick={c.id}
+                        title={on ? '再点一次＝取消用这条' : '点这张卡片＝用这条文案'}
+                        onClick={() => onPick(c)}
                         style={{
+                          cursor: 'pointer',
                           // 每条单独一张卡、四周留白（用户要求「左右两边加边距」），
                           // 左侧竖条仍然按 置顶粉 / 置底蓝 / 出单绿 / 爆单红 / 用过黄 标状态
                           padding: '12px 14px', borderRadius: 10, marginBottom: 10,
@@ -213,8 +218,16 @@ export function CopyPickerDialog({ product, selectedId, onPick, onClose }) {
                             : bar ? `inset 3px 0 0 ${bar}` : 'none',
                         }}
                       >
-                        <div className="pcv-copytext">{c.content}</div>
-                        <div className="pcv-copyfoot">
+                        <div style={{ display: 'flex', alignItems: 'flex-start', gap: 10 }}>
+                          <div className="pcv-copytext" style={{ flex: 1, minWidth: 0 }}>{c.content}</div>
+                          {on && (
+                            <span style={{
+                              flexShrink: 0, fontSize: 11, fontWeight: 700, padding: '2px 8px', borderRadius: 999,
+                              background: '#2f7d57', color: '#fff', whiteSpace: 'nowrap',
+                            }}>✓ 已用</span>
+                          )}
+                        </div>
+                        <div className="pcv-copyfoot" onClick={(e) => e.stopPropagation()}>
                           <button
                             className="pcv-btn"
                             style={{ padding: '7px 8px', fontSize: 14, display: 'inline-flex', alignItems: 'center', gap: 5 }}
@@ -268,17 +281,6 @@ export function CopyPickerDialog({ product, selectedId, onPick, onClose }) {
                           </button>
                           <button className="pcv-btn pcv-btn-ghost" style={{ padding: '5px 10px' }} onClick={() => setEditCopy(c)}>编辑</button>
                           <button className="pcv-btn pcv-btn-ghost pcv-btn-ghost--danger" style={{ padding: '5px 10px' }} onClick={() => setDelCopy(c)}>删除</button>
-                          {/* 只有这里和文案库不同：把这条挂到发布计划上 */}
-                          <button
-                            className={on ? 'pcv-btn' : 'pcv-btn-ghost pcv-btn'}
-                            style={{
-                              padding: '6px 14px', fontSize: 13, fontWeight: 700,
-                              ...(on
-                                ? { background: '#2f7d57', borderColor: '#2f7d57', color: '#fff' }
-                                : { background: '#fff', borderColor: 'rgba(47,125,87,0.5)', color: '#2f7d57' }),
-                            }}
-                            onClick={() => onPick(c)}
-                          >{on ? '✓ 已用这条' : '用这条'}</button>
                         </div>
                       </div>
                     )
