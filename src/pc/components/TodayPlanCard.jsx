@@ -136,11 +136,12 @@ export function TodayPlanCard() {
             )
           })}
         </div>
-        <span style={{ fontSize: 12, fontWeight: 400, color: '#94a3b8', marginLeft: 8, whiteSpace: 'nowrap', flexShrink: 0 }}>
-          {total === 0 ? '暂无任务' : `已完成 ${done}/${total}`}
-        </span>
         {/* 两个按钮绑成一组：窄屏折行时一起落到第二行并靠右，不会单个孤零零掉下去 */}
         <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginLeft: 'auto', flexShrink: 0 }}>
+          {/* 状态文字跟按钮一起靠右（用户要求）：左边只留标题和「今日/明日」 */}
+          <span style={{ fontSize: 12, fontWeight: 400, color: '#94a3b8', whiteSpace: 'nowrap' }}>
+            {total === 0 ? '暂无任务' : `已完成 ${done}/${total}`}
+          </span>
           {/* 「新增」放在去管理左边，做成粉色小胶囊（之前混在标题后面字号太小，用户说看不到） */}
           <button
             className="pcv-plan-add"
