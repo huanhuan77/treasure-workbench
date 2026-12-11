@@ -464,7 +464,8 @@ export function PublishPlanCard() {
                       height: 22, padding: '0 10px',
                       borderRadius: 999, border: 'none', cursor: 'pointer', fontFamily: 'inherit',
                       fontSize: 11.5, fontWeight: 600, lineHeight: 1, whiteSpace: 'nowrap',
-                      background: '#fdf1f6', color: '#b8517f',
+                      /* 和「新建计划」按钮同底色（.pcv-btn 的 #ee8fb6 + 白字），用户要求统一 */
+                      background: '#ee8fb6', color: '#fff',
                     }}
                   >文案</button>
                   {/* 弹性空档：名字和「文案」贴左边，后面的数量/账号/日期/按钮照旧贴右边 */}

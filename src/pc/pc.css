@@ -2563,3 +2563,8 @@ tr:hover .pcv-x--soft {
   background: #f4eff3 !important;
   color: #6b7280 !important;
 }
+
+/* 发布计划行「文案」胶囊：与 .pcv-btn（新建计划）同底色，悬停略深 */
+.pcv-copytag:hover {
+  background: #e57fa9 !important;
+}
