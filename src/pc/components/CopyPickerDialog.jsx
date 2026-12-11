@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { useStore } from '../../store'
 import { useToast } from '../../components/Toast'
 import { copyText as writeClipboard } from '../../utils/clipboard'
@@ -62,6 +62,13 @@ export function CopyPickerDialog({ product, onClose }) {
   const [filter, setFilter] = useState('all')
   const [editCopy, setEditCopy] = useState(null)
   const [delCopy, setDelCopy] = useState(null)
+
+  // 弹窗打开期间锁住页面滚动：否则窗口一矮，滚轮会带动背后的整页翻动
+  useEffect(() => {
+    const prev = document.body.style.overflow
+    document.body.style.overflow = 'hidden'
+    return () => { document.body.style.overflow = prev }
+  }, [])
 
   const copies = product?.copies || []
   const topics = product ? allTopicTags(product) : []
@@ -136,7 +143,14 @@ export function CopyPickerDialog({ product, onClose }) {
     <div className="pcv-overlay" onClick={onClose}>
       <div
         className="pcv-dialog pcv-dialog--tall"
-        style={{ width: 920, maxWidth: '95vw', height: 'min(920px, 94vh)', maxHeight: 'min(920px, 94vh)' }}
+        style={{
+          width: 920,
+          maxWidth: '95vw',
+          /* 高度永远留在遮罩的 24px 内边距里，窗口再矮也不会撑出屏幕。
+             内容区自己是滚动容器（见下面 .pcv-dialog-b 的内部列表）。 */
+          height: 'min(920px, calc(100vh - 48px))',
+          maxHeight: 'min(920px, calc(100vh - 48px))',
+        }}
         onClick={(e) => e.stopPropagation()}
       >
         <div className="pcv-dialog-h">
@@ -189,7 +203,7 @@ export function CopyPickerDialog({ product, onClose }) {
                 </div>
               )}
 
-              <div style={{ flex: 1, minHeight: 0, overflowY: 'auto', padding: '12px 18px 6px' }}>
+              <div style={{ flex: 1, minHeight: 0, overflowY: 'auto', overscrollBehavior: 'contain', padding: '12px 18px 6px' }}>
                 {copies.length === 0 ? (
                   <div className="pcv-empty">这个产品还没有文案，去文案库加几条再来</div>
                 ) : list.length === 0 ? (
