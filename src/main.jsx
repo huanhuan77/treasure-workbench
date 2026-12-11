@@ -81,6 +81,16 @@ const RUNNING_BUILD = typeof __BUILD_ID__ !== 'undefined' ? String(__BUILD_ID__)
 // 注意不能只比 localStorage 里记的 buildId —— 那次自动刷新若被 CDN 缓存挡住（拿回的还是旧文件），
 // 记录却已经写成新版本，之后就会一直判定「已是最新」，手机端永远卡在旧页面（用户遇到的就是这个）。
 // 所以现在每次都拿「实际运行的版本」比；最多自动刷 2 次，避免缓存死死卡住时无限刷新。
+// 带时间戳的强制刷新：普通 reload 会命中浏览器/CDN 对 index.html 的缓存，
+// 结果又是旧包（手机上就一直「没改」）。加 ?r= 让它当成新地址重新取，刷完 main.jsx 会把参数抹掉。
+function bustReload() {
+  try {
+    const u = new URL(location.href)
+    u.searchParams.set('r', String(Date.now()))
+    location.replace(u.toString())
+  } catch (e) { location.reload() }
+}
+
 export async function checkForUpdate(force = false) {
   try {
     const base = import.meta.env.BASE_URL || ''
@@ -104,14 +114,14 @@ export async function checkForUpdate(force = false) {
 
     let n = 0
     try { n = Number(sessionStorage.getItem('update_reload_n') || 0) || 0 } catch (e) {}
-    if (n >= 2) return 'stale'   // 自动刷过两次还是旧文件：交回界面提示用户手动清缓存
+    if (n >= 3) return 'stale'   // 强制刷新三次还是旧文件：交回界面提示用户手动清缓存
     try { sessionStorage.setItem('update_reload_n', String(n + 1)) } catch (e) {}
     localStorage.setItem(BUILD_ID_KEY, data.buildId)
     try {
       if ('caches' in window) caches.keys().then((keys) => keys.forEach((k) => caches.delete(k)))
       if ('serviceWorker' in navigator) navigator.serviceWorker.getRegistrations().then((regs) => regs.forEach((r) => r.unregister()))
     } catch (_) {}
-    setTimeout(() => location.reload(true), 300)
+    setTimeout(bustReload, 300)
     return 'reloading'
   } catch (e) {
     return 'error'
