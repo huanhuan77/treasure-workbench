@@ -102,11 +102,12 @@ export function TodayPlanCard({ onManage, onToast }) {
 
   return (
     <div className="pc-card" style={{ background: '#fff', border: '1px solid #ece3e6', borderRadius: '10px', padding: '10px 14px 12px', boxShadow: '0 1px 3px rgba(120,90,100,0.06)' }}>
-      {/* 今日 / 明日 切换：单独占最上面一行（和 PC 版一致） */}
+      {/* 第一行：左边「今日 / 明日」切换，右边「＋ 新增 / 去管理」（用户要求按钮挪到最上面一行） */}
+      <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap', marginBottom: '9px' }}>
       <div style={{
         display: 'inline-flex', alignItems: 'center', gap: 2,
         background: '#fdf0f5', border: '1px solid rgba(217,100,143,0.22)',
-        borderRadius: 8, padding: 2, marginBottom: 8,
+        borderRadius: 8, padding: 2,
       }}>
         {[['today', '今日'], ['tomorrow', '明日']].map(([k, label]) => {
           const on = day === k
@@ -128,17 +129,7 @@ export function TodayPlanCard({ onManage, onToast }) {
           )
         })}
       </div>
-
-      {/* 第二行：标题在左；右侧「状态 + 新增 + 去管理」成组靠右 */}
-      <div style={{ display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: '8px' }}>
-        <span style={{ fontSize: '13px', fontWeight: 700, color: '#111', whiteSpace: 'nowrap' }}>{dayWord}计划</span>
-        <div style={{
-          display: 'flex', alignItems: 'center', gap: '8px',
-          marginLeft: 'auto', flexShrink: 0,
-        }}>
-          <span style={{ fontSize: '11px', fontWeight: 600, color: '#94a3b8', whiteSpace: 'nowrap' }}>
-            {total === 0 ? '暂无任务' : `已完成 ${done}/${total}`}
-          </span>
+        <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginLeft: 'auto', flexShrink: 0 }}>
           <button onClick={() => setOpen(true)} style={{
             background: '#f472b6', border: 'none', color: '#fff', fontSize: '12px',
             fontWeight: 600, padding: '5px 12px', borderRadius: '9px', cursor: 'pointer', whiteSpace: 'nowrap',
@@ -148,6 +139,14 @@ export function TodayPlanCard({ onManage, onToast }) {
             fontSize: '11px', color: '#db2777', fontWeight: 600, padding: 0, whiteSpace: 'nowrap',
           }}>去管理 ›</button>
         </div>
+      </div>
+
+      {/* 第二行：标题在左，状态靠右 */}
+      <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+        <span style={{ fontSize: '13px', fontWeight: 700, color: '#111', whiteSpace: 'nowrap' }}>{dayWord}计划</span>
+        <span style={{ marginLeft: 'auto', fontSize: '11px', fontWeight: 600, color: '#94a3b8', whiteSpace: 'nowrap' }}>
+          {total === 0 ? '暂无任务' : `已完成 ${done}/${total}`}
+        </span>
       </div>
 
       {total === 0 ? (
