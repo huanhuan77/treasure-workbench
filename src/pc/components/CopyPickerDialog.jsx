@@ -267,7 +267,7 @@ export function CopyPickerDialog({ product, selectedId, onPick, onClose }) {
                           <button
                             className={on ? 'pcv-btn' : 'pcv-btn-ghost pcv-btn'}
                             style={{
-                              marginLeft: 'auto', padding: '6px 14px', fontSize: 13, fontWeight: 700,
+                              padding: '6px 14px', fontSize: 13, fontWeight: 700,
                               ...(on
                                 ? { background: '#2f7d57', borderColor: '#2f7d57', color: '#fff' }
                                 : { background: '#fff', borderColor: 'rgba(47,125,87,0.5)', color: '#2f7d57' }),
