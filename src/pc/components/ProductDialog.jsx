@@ -28,14 +28,11 @@ export function ProductDialog({ editing, onClose }) {
   const [pickKw, setPickKw] = useState('')
   const [delOpen, setDelOpen] = useState(false)
 
-  // 名称 → 分类映射：已有产品的分类优先，样品库里的分类兜底；选了样品名就自动带出分类
+  // 名称 → 分类映射：分类以样品表里存的为准；选了样品名就自动带出样品表那条分类
   const categoryByName = (() => {
     const map = new Map()
     for (const s of samples || []) {
       if (s.name && s.category) map.set(s.name, s.category)
-    }
-    for (const pr of products || []) {
-      if (pr.name && pr.category) map.set(pr.name, pr.category)
     }
     return map
   })()
