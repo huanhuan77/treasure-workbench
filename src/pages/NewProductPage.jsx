@@ -114,11 +114,11 @@ export function EditProductPage() {
   const [brand, setBrand] = useState(product?.brand || '')
   const [category, setCategory] = useState(product?.category || '')
 
-  // 可关联的样品（非放弃），选样品名即对齐名称和分类
+  // 可关联的样品（非放弃），选样品名即对齐名称和分类；已选分类时只列该分类下的
   const sampleOptions = (() => {
     const set = new Set()
     for (const s of samples || []) {
-      if (getTopStatus(s) !== 'abandoned' && s.name) set.add(s.name)
+      if (getTopStatus(s) !== 'abandoned' && s.name && (!category || s.category === category)) set.add(s.name)
     }
     return [...set].sort((a, b) => a.localeCompare(b, 'zh'))
   })()

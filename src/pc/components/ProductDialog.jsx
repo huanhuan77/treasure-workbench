@@ -40,7 +40,8 @@ export function ProductDialog({ editing, onClose }) {
   const sampleOptions = (() => {
     const set = new Set()
     for (const s of samples || []) {
-      if (getTopStatus(s) !== 'abandoned' && s.name) set.add(s.name)
+      // 已选分类时只列出该分类下的样品；未选分类则全部列出
+      if (getTopStatus(s) !== 'abandoned' && s.name && (!category || s.category === category)) set.add(s.name)
     }
     return [...set].sort((a, b) => a.localeCompare(b, 'zh'))
   })()
