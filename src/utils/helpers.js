@@ -107,7 +107,19 @@ function isProductNameHeader(line) {
   return true
 }
 
-export function parseBulkCopies(text) {
+// 归一化产品名：去空格/标点/话题符号，便于比对首行是不是产品名
+function normalizeName(s) {
+  return String(s || '').trim().replace(/[\s#·,，.。!！?？:：、()（）]/g, '').toLowerCase()
+}
+// 首行是否与当前产品名匹配（完全相同 / 互为包含，处理简称、品牌+品名写法）
+function matchesProductName(line, productName) {
+  const l = normalizeName(line)
+  const p = normalizeName(productName)
+  if (!l || !p) return false
+  return l === p || l.includes(p) || p.includes(l)
+}
+
+export function parseBulkCopies(text, productName = '') {
   if (!text) return []
   // 去掉独立的 --- 分隔线（用户导入格式：每条文案之间用 --- 隔开）
   text = String(text).split('\n').filter((line) => !/^\s*-{3,}\s*$/.test(line)).join('\n')
@@ -116,8 +128,10 @@ export function parseBulkCopies(text) {
   if (_lines.length > 1 && /^\s*产品名称[：:]\s*/.test(_lines[0])) {
     text = _lines.slice(1).join('\n')
   }
-  // 首行像产品名表头（纯名词短语）→ 去掉该行不入库
-  else if (_lines.length > 1 && isProductNameHeader(_lines[0])) {
+  // 首行像产品名表头（纯名词短语）→ 去掉该行不入库。
+  // 必须同时与当前产品名匹配才剥：否则会把文案自己的开头标题行误当表头删掉，
+  // 表现为「第一条文案开头一行没了」。
+  else if (_lines.length > 1 && productName && isProductNameHeader(_lines[0]) && matchesProductName(_lines[0], productName)) {
     text = _lines.slice(1).join('\n')
   }
   const blocks = text.split(/\n\s*\n/)

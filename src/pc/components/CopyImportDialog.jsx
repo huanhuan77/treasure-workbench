@@ -18,7 +18,7 @@ export function CopyImportDialog({ product, onClose, initialText = '' }) {
   // 卡片头「导入 txt」读到的内容会通过 initialText 预填进来（保持预览再确认的流程）
   const [text, setText] = useState(initialText)
 
-  const list = useMemo(() => parseBulkCopies(text), [text])
+  const list = useMemo(() => parseBulkCopies(text, product?.name || ''), [text, product?.name])
   const ordered = list.filter((i) => i.hasOrder).length
   const used = list.filter((i) => i.used).length
   const baseTopics = product?.topics && product.topics.length ? product.topics : DEFAULT_IMPORT_TOPICS
