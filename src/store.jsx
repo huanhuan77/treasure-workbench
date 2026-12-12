@@ -3287,11 +3287,12 @@ function loadData() {
         const seen = new Set()
         return {
           ...p,
+          updatedAt: p.updatedAt || p.createdAt || Date.now(),
           copies: (p.copies || []).map((c) => {
             let id = c.id || uid()
             while (seen.has(id)) id = uid()  // 发现重复就重新生成，保证唯一
             seen.add(id)
-            return c.id === id ? c : { ...c, id }
+            return { ...c, id, updatedAt: c.updatedAt || c.createdAt || Date.now() }
           }),
         }
       })
