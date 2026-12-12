@@ -24,7 +24,7 @@ export function BatchImportPage() {
     )
   }
 
-  const list = parseBulkCopies(text, product.name)
+  const list = parseBulkCopies(text)
   const ordered = list.filter(i => i.hasOrder).length
   const used = list.filter(i => i.used).length
 

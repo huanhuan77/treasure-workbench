@@ -93,47 +93,11 @@ function takeTopicLine(content) {
   return { topics: [], rest: content }
 }
 
-// 判断首行是否是「产品名表头」：
-// 纯名词短语（品牌+品类），不含口语词/代词/动词，避免把文案第一句误当产品名
-const COPY_LIKE_CHARS = /[你我他她它这那很真太怎么哪什么谁不没别就还也都了吗吧啊呢啦哟哦咋啥被让把给在从对于是有要会能懂跟和与上下去来吃用做玩拍想知看说写笑爱恨]/
-function isProductNameHeader(line) {
-  const s = (line || '').trim()
-  if (!s || s.length < 2 || s.length > 12) return false
-  if (s.includes('\n')) return false
-  if (/[\u2705\u{1F44D}](?:[\u{FE0F}\u{1F3FB}-\u{1F3FF}])?/u.test(s)) return false
-  if (/^#\S+(\s+#\S+)*$/.test(s)) return false
-  if (/[。！？，；：、.!?,;:'"'"'()（）]/.test(s)) return false
-  if (COPY_LIKE_CHARS.test(s)) return false  // 含口语/代词/动词 → 是文案不是产品名
-  return true
-}
-
-// 归一化产品名：去空格/标点/话题符号，便于比对首行是不是产品名
-function normalizeName(s) {
-  return String(s || '').trim().replace(/[\s#·,，.。!！?？:：、()（）]/g, '').toLowerCase()
-}
-// 首行是否与当前产品名匹配（完全相同 / 互为包含，处理简称、品牌+品名写法）
-function matchesProductName(line, productName) {
-  const l = normalizeName(line)
-  const p = normalizeName(productName)
-  if (!l || !p) return false
-  return l === p || l.includes(p) || p.includes(l)
-}
-
-export function parseBulkCopies(text, productName = '') {
+export function parseBulkCopies(text) {
   if (!text) return []
   // 去掉独立的 --- 分隔线（用户导入格式：每条文案之间用 --- 隔开）
   text = String(text).split('\n').filter((line) => !/^\s*-{3,}\s*$/.test(line)).join('\n')
-  const _lines = text.split('\n')
-  // 首行以「产品名称：」开头 → 去掉该行（用户显式标记产品名）
-  if (_lines.length > 1 && /^\s*产品名称[：:]\s*/.test(_lines[0])) {
-    text = _lines.slice(1).join('\n')
-  }
-  // 首行像产品名表头（纯名词短语）→ 去掉该行不入库。
-  // 必须同时与当前产品名匹配才剥：否则会把文案自己的开头标题行误当表头删掉，
-  // 表现为「第一条文案开头一行没了」。
-  else if (_lines.length > 1 && productName && isProductNameHeader(_lines[0]) && matchesProductName(_lines[0], productName)) {
-    text = _lines.slice(1).join('\n')
-  }
+  // 用户粘贴的全是文案，不再做「产品名表头」判断：首行、中间行一律原样保留，只按空行分块
   const blocks = text.split(/\n\s*\n/)
 
   // 末尾整块「仅剩一个话题行」（抽完话题+标记后内容为空）→ 视为全批共享话题
