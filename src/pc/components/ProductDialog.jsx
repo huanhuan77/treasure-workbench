@@ -111,7 +111,7 @@ export function ProductDialog({ editing, onClose }) {
               value={pickKw}
               onChange={(e) => setPickKw(e.target.value)}
             />
-            <div className="pcv-picker" style={{ maxHeight: 360, minHeight: 300 }}>
+            <div className="pcv-picker" style={{ maxHeight: 360 }}>
               {sampleOptions.length === 0 ? (
                 <span style={{ fontSize: 12, color: '#9aa0a9' }}>样品库暂无非放弃产品</span>
               ) : pickedOptions.length === 0 ? (
