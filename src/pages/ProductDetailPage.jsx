@@ -534,8 +534,8 @@ export function ProductDetailPage() {
                   const ok = await copyText(text)
                   show(ok ? `已复制 ${topicDraft.length} 个话题` : '复制失败', ok ? 'success' : 'error')
                 }} style={{
-                  padding: '4px 10px', borderRadius: '6px', border: '1px solid rgba(99,102,241,0.3)',
-                  background: 'rgba(99,102,241,0.08)', color: '#4f46e5',
+                  padding: '4px 10px', borderRadius: '6px', border: '1px solid #e8a8c4',
+                  background: '#fff', color: '#b8517f',
                   fontSize: '11px', fontWeight: 600, cursor: 'pointer',
                 }}>📋 复制全部到剪贴板</button>
               </div>

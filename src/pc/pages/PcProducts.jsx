@@ -623,7 +623,7 @@ export function PcProducts() {
                     {topics.map((t, i) => (
                       <span key={i} className="pcv-topic">{t}</span>
                     ))}
-                    <button className="pcv-btn-text" style={{ marginLeft: 'auto', flexShrink: 0 }} onClick={copyAllTopics}>
+                    <button className="pcv-btn pcv-btn-ghost pcv-btn-ghost--pink" style={{ marginLeft: 'auto', flexShrink: 0 }} onClick={copyAllTopics}>
                       复制全部
                     </button>
                   </div>

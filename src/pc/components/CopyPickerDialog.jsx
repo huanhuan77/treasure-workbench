@@ -230,7 +230,7 @@ export function CopyPickerDialog({ product, onClose }) {
                 <div className="pcv-topicrow" style={{ flexShrink: 0, padding: '10px 18px' }}>
                   <span style={{ fontSize: 11, fontWeight: 700, color: '#9aa0a9', flexShrink: 0 }}>话题</span>
                   {topics.map((t, i) => <span key={i} className="pcv-topic">{t}</span>)}
-                  <button className="pcv-btn-text" style={{ marginLeft: 'auto', flexShrink: 0 }} onClick={copyAllTopics}>
+                  <button className="pcv-btn pcv-btn-ghost pcv-btn-ghost--pink" style={{ marginLeft: 'auto', flexShrink: 0 }} onClick={copyAllTopics}>
                     复制全部
                   </button>
                 </div>
