@@ -64,14 +64,19 @@ export function PublishPlanCard() {
   // 「隐藏账号」= 名字打星号，不做筛选（用户明确「是账号显示星号，不是筛选」）
   const list = publishPlans || []
 
-  // 计划行只存产品名，这里按名字反查产品（先精确、再包含），拿它的文案列表
-  const findProduct = (name) => {
-    if (!name) return null
-    const all = products || []
-    return all.find((p) => displayTitle(p) === name)
-      || all.find((p) => (p.name || '').trim() === name.trim())
-      || all.find((p) => name.includes(displayTitle(p)) || displayTitle(p).includes(name))
-      || null
+  // 计划行只存产品名（有时是简称），这里反查产品拿它的文案列表：
+  // 先按计划名精确/包含匹配，再按样品记录里存的全名兜底（历史计划名常被简写对不上产品名）。
+  const findProduct = (plan) => {
+    if (!plan) return null
+    const sample = (samples || []).find((s) => s.id === plan.sampleId)
+    const names = [plan.name, sample && sample.name].filter(Boolean)
+    for (const nm of names) {
+      const found = (products || []).find((p) => displayTitle(p) === nm)
+        || (products || []).find((p) => (p.name || '').trim() === nm.trim())
+        || (products || []).find((p) => nm.includes(displayTitle(p)) || displayTitle(p).includes(nm))
+      if (found) return found
+    }
+    return null
   }
   // 文案弹窗只用来「找文案 + 复制」（用户明确：不要选购功能），所以这里不做任何写回
 
@@ -541,7 +546,7 @@ export function PublishPlanCard() {
           只用来找文案、复制，不做任何选用写回 */}
       {copyFor && (
         <CopyPickerDialog
-          product={findProduct(copyFor.name)}
+          product={findProduct(copyFor)}
           onClose={() => setCopyFor(null)}
         />
       )}
