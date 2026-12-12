@@ -60,6 +60,14 @@ function resolveMasterId(rawProducts, productId) {
 // 名称归一：去空白、转小写，用于产品 ↔ 样品同名匹配
 function normName(s) { return String(s || '').replace(/\s+/g, '').toLowerCase() }
 
+// 名称去空格：去掉中文与中文/非汉字之间的分隔空格，保留英文单词之间的空格；首尾空白也去掉
+function squashName(s) {
+  return String(s || '')
+    .replace(/\s+/g, ' ').trim()
+    .replace(/([\u4e00-\u9fa5])\s+/g, '$1')
+    .replace(/\s+([\u4e00-\u9fa5])/g, '$1')
+}
+
 const STORAGE_KEY = 'blogger_workbench_data_v1'
 const VERSION_KEY = 'blogger_workbench_version'
 const CURRENT_VERSION = '29'
@@ -3481,8 +3489,8 @@ function loadData() {
       plansDedup.push(p)
     }
     return renameAccounts(normalizeDates({
-      products: productsFinal,
-      samples: categorized,
+      products: (productsFinal || []).map((p) => ({ ...p, name: squashName(p.name) })),
+      samples: (categorized || []).map((s) => ({ ...s, name: squashName(s.name) })),
       orders: migrated.orders,  // 独立出单台账
       publishRecords: unified,
       transactions: migrateTransactions((Array.isArray(old.transactions) && old.transactions.length ? old.transactions : (defaultData.transactions || [])).map((t) => ({ ...t, account: mapAccount(t.account) }))),
@@ -4376,7 +4384,7 @@ export function StoreProvider({ children }) {
     const now = Date.now()
     const newProduct = {
       id: uid(),
-      name: product.name,
+      name: squashName(product.name),
       brand: product.brand || '',
       category: product.category || '',
       cover: product.cover || '',
@@ -4419,12 +4427,13 @@ export function StoreProvider({ children }) {
 
   const updateProduct = useCallback((id, patch) => {
     const touchesCopies = patch && ('copies' in patch || 'topics' in patch)
+    const nextPatch = patch?.name ? { ...patch, name: squashName(patch.name) } : patch
     setData((d) => {
       // 批量覆盖 copies/topics 属于共享文案，路由到组主；其余字段（名称/分类/置顶/归档）改成员自身
       const targetId = touchesCopies ? resolveMasterId(d.products, id) : id
       return {
         ...d,
-        products: d.products.map((p) => (p.id === targetId ? { ...p, ...patch, updatedAt: Date.now() } : p)),
+        products: d.products.map((p) => (p.id === targetId ? { ...p, ...nextPatch, updatedAt: Date.now() } : p)),
       }
     })
   }, [])
@@ -4743,7 +4752,7 @@ export function StoreProvider({ children }) {
     const accList = uniq.filter(Boolean)
     const created = {
       id: uid(),
-      name: sample.name || '',
+      name: squashName(sample.name),
       receiveDate: sample.receiveDate || '',
       deadline: sample.deadline || '',
       remark: sample.remark || '',
@@ -4804,6 +4813,7 @@ export function StoreProvider({ children }) {
       const nextSamples = d.samples.map((s) => {
         if (s.id !== id) return s
         const next = { ...s, ...patch, updatedAt: Date.now() }
+        if (typeof next.name === 'string') next.name = squashName(next.name)
         const accounts = getAccounts(next)
         const execByAccount = { ...(next.execByAccount || {}) }
         const countsByAccount = { ...(next.countsByAccount || {}) }
