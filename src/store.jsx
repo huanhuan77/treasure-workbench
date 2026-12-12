@@ -4704,9 +4704,18 @@ export function StoreProvider({ children }) {
       if (newName && oldName && newName !== oldName) {
         const norm = (v) => String(v || '').replace(/\s+/g, '')
         const oldNorm = norm(oldName)
+        // 关联产品按名称匹配：样品改名/改分类后，把同名产品的名称、分类一起对齐（不同步处理状态）
+        const syncedProducts = (d.products || []).map((p) => {
+          if (norm(p.name) !== oldNorm) return p
+          const next = { ...p, updatedAt: Date.now() }
+          next.name = newName
+          if (patch.category != null && String(patch.category).trim() !== '') next.category = String(patch.category).trim()
+          return next
+        })
         return {
           ...d,
           samples: nextSamples,
+          products: syncedProducts,
           orders: (d.orders || []).map((o) =>
             o.sampleId === id || norm(o.name) === oldNorm ? { ...o, name: newName } : o),
           publishPlans: (d.publishPlans || []).map((p) =>
@@ -4714,6 +4723,18 @@ export function StoreProvider({ children }) {
           adQueue: (d.adQueue || []).map((a) =>
             a.sampleId === id || norm(a.name) === oldNorm ? { ...a, name: newName } : a),
         }
+      }
+      // 只改分类（没改名）：把同名产品的分类对齐到样品分类
+      if (patch.category != null && oldName) {
+        const norm = (v) => String(v || '').replace(/\s+/g, '')
+        const oldNorm = norm(oldName)
+        const syncedProducts = (d.products || []).map((p) => {
+          if (norm(p.name) !== oldNorm) return p
+          const cat = String(patch.category).trim()
+          if (cat === '') return p
+          return { ...p, category: cat, updatedAt: Date.now() }
+        })
+        return { ...d, samples: nextSamples, products: syncedProducts }
       }
       return { ...d, samples: nextSamples }
     })
