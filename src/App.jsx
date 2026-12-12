@@ -2,6 +2,7 @@ import { useEffect, useRef } from 'react'
 import { HashRouter, useLocation, useNavigate } from 'react-router-dom'
 import { StoreProvider, useStore } from './store'
 import { ToastProvider, useToast } from './components/Toast'
+import { BootLoading } from './components/BootLoading'
 import { GlobalKeyboardFix } from './components/GlobalKeyboardFix'
 import { BottomNav } from './components/BottomNav'
 import { DashboardPage } from './pages/DashboardPage'
@@ -163,6 +164,7 @@ function App() {
     <StoreProvider>
         <ToastProvider>
           <GlobalKeyboardFix />
+          <BootLoading />
         <HashRouter>
           <LaunchRedirect />
           <KeepAliveRoutes routes={routes} />

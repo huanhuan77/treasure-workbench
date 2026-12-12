@@ -554,3 +554,29 @@ body.memo-mode select:focus {
 
 /* 年度备忘录：同步按钮 + 上次同步时间独占一行，不再绝对定位压在标题上 */
 .ym-sync-slot { display: flex; flex-direction: row; align-items: center; gap: 8px; }
+
+/* 首屏加载遮罩（双端通用） */
+.boot-mask {
+  position: fixed;
+  inset: 0;
+  z-index: 4000;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 14px;
+  background: #fff;
+}
+.boot-spinner {
+  width: 36px;
+  height: 36px;
+  border: 3px solid var(--primary-light);
+  border-top-color: var(--primary);
+  border-radius: 50%;
+  animation: spin 0.9s linear infinite;
+}
+.boot-title {
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--text-main);
+}

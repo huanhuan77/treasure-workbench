@@ -4148,6 +4148,14 @@ function backfillPublishedStatus(samples) {
 
 export function StoreProvider({ children }) {
   const [data, setData] = useState(loadData)
+  // 首屏加载：应用刚打开时先显示 loading，数据就绪后再放开页面
+  const [loading, setLoading] = useState(true)
+
+  useEffect(() => {
+    // 数据本机同步读取，这里给一个可见的启动加载窗口，避免 loading 一闪而过
+    const t = setTimeout(() => setLoading(false), 350)
+    return () => clearTimeout(t)
+  }, [])
 
   useEffect(() => {
     localStorage.setItem(STORAGE_KEY, JSON.stringify(data))
@@ -5364,6 +5372,7 @@ export function StoreProvider({ children }) {
 
   const value = {
     ...data,
+    loading,
     products: viewProducts,
     toggleHiddenAccount,
     setHiddenAccounts,
