@@ -18,16 +18,14 @@ function PageHeader({ title, onBack }) {
 
 export function NewProductPage() {
   const navigate = useNavigate()
-  const { addProduct, setProductGroup, samples } = useStore()
+  const { addProduct, samples } = useStore()
   const { show } = useToast()
   const [name, setName] = useState('')
   const [brand, setBrand] = useState('')
   const [category, setCategory] = useState('')
   const [showSamplePicker, setShowSamplePicker] = useState(false)
   const [pickKw, setPickKw] = useState('')
-  const [picked, setPicked] = useState([])
-
-  const togglePick = (n) => setPicked((prev) => (prev.includes(n) ? prev.filter((x) => x !== n) : [...prev, n]))
+  const [pickedName, setPickedName] = useState('')
 
   // 样品库中"非放弃状态"的样品名（去重）；选了分类后只显示该分类下的样品
   const sampleOptions = (() => {
@@ -47,8 +45,7 @@ export function NewProductPage() {
 
   const handleSave = () => {
     if (!name.trim()) { show('请输入产品名称', 'error'); return }
-    const pid = addProduct({ name: name.trim(), brand: brand.trim(), category })
-    setProductGroup(pid, picked)
+    addProduct({ name: name.trim(), brand: brand.trim(), category })
     show('产品已添加', 'success')
     navigate('/products')
   }
@@ -65,8 +62,7 @@ export function NewProductPage() {
               padding: '4px 10px', borderRadius: '999px', fontSize: '11px', fontWeight: 600,
               border: '1px solid rgba(244,114,182,0.35)', background: showSamplePicker ? 'rgba(244,114,182,0.12)' : '#fff',
               color: 'var(--primary)', cursor: 'pointer',
-            }}>📋 从样品库多选</button>
-            <span style={{ fontSize: '11px', color: 'var(--text-sub)' }}>已选 {picked.length} 个 · 共用文案</span>
+            }}>📋 从样品库选择</button>
           </div>
           {showSamplePicker && (
             <div style={{
@@ -85,10 +81,11 @@ export function NewProductPage() {
                   {sampleOptions.length === 0 ? '样品库暂无非放弃产品' : '没有匹配「' + pickKw.trim() + '」的样品'}
                 </span>
               ) : pickedOptions.map((n) => {
-                const on = picked.includes(n)
+                const on = pickedName === n
                 return (
                   <button key={n} type="button" onClick={() => {
-                    togglePick(n)
+                    setPickedName(n)
+                    setName(n)
                     const hit = (samples || []).find((x) => x.name === n)
                     if (hit && hit.category) setCategory(hit.category)
                   }} style={{
@@ -128,7 +125,7 @@ export function NewProductPage() {
 
 export function EditProductPage() {
   const navigate = useNavigate()
-  const { products, samples, updateProduct, deleteProduct, setProductGroup } = useStore()
+  const { products, samples, updateProduct, deleteProduct } = useStore()
   const { show } = useToast()
   // 从 URL 拿 id: /product/:id/edit
   const id = window.location.hash.match(/\/product\/([^/]+)\/edit/)?.[1]
@@ -138,14 +135,8 @@ export function EditProductPage() {
   const [brand, setBrand] = useState(product?.brand || '')
   const [category, setCategory] = useState(product?.category || '')
   const [pickKw, setPickKw] = useState('')
-  // 已选成员：编辑时取当前共享组的所有成员
-  const [picked, setPicked] = useState(() => {
-    if (!product) return []
-    const memberIds = product?._memberIds || []
-    return products.filter((p) => memberIds.includes(p.id)).map((p) => p.name)
-  })
-
-  const togglePick = (n) => setPicked((prev) => (prev.includes(n) ? prev.filter((x) => x !== n) : [...prev, n]))
+  // 单选选中的样品名（编辑时默认当前产品名）
+  const [pickedName, setPickedName] = useState(product?.name || '')
 
   // 可关联的样品（非放弃）；已选分类时只列该分类下的
   const sampleOptions = (() => {
@@ -174,7 +165,6 @@ export function EditProductPage() {
   const handleSave = () => {
     if (!name.trim()) { show('请输入产品名称', 'error'); return }
     updateProduct(id, { name: name.trim(), brand: brand.trim(), category })
-    setProductGroup(id, picked)
     show('产品信息已更新', 'success')
     navigate(-1)
   }
@@ -194,9 +184,6 @@ export function EditProductPage() {
         <div style={{ ...glassStyle, padding: '16px', overflowX: 'hidden' }}>
         <Field label="产品名称" required>
           <input style={inputStyle} value={name} onChange={e => setName(e.target.value)} autoFocus />
-          <div style={{ marginTop: '6px', display: 'flex', alignItems: 'center', gap: '6px' }}>
-            <span style={{ fontSize: '11px', color: 'var(--text-sub)' }}>已选 {picked.length} 个 · 共用文案</span>
-          </div>
           <input
             style={{ ...inputStyle, marginTop: '6px', minHeight: 36, fontSize: 13 }}
             placeholder="输入几个字筛样品，例如「湿巾」"
@@ -209,10 +196,11 @@ export function EditProductPage() {
                 {sampleOptions.length === 0 ? '样品库暂无非放弃产品' : '没有匹配「' + pickKw.trim() + '」的样品'}
               </span>
             ) : pickedOptions.map((n) => {
-              const on = picked.includes(n)
+              const on = pickedName === n
               return (
                 <button key={n} type="button" onClick={() => {
-                  togglePick(n)
+                  setPickedName(n)
+                  setName(n)
                   const c = categoryOf(n)
                   if (c) setCategory(c)
                 }} style={{

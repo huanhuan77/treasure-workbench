@@ -6,10 +6,10 @@ import { CATEGORIES } from '../../utils/categories'
 import { getTopStatus } from '../../utils/sampleStatus'
 
 // PC 版「新增/编辑产品」对话框。
-// 多选样品：勾选的多个产品共用同一份文案（共享组），改一处全组同步。
+// 关联样品为单选：一个产品对应一个样品名，文案各自独立管理。
 // editing 传 'new' 表示新增，传产品对象表示编辑，null/false 表示关闭。
 export function ProductDialog({ editing, onClose }) {
-  const { products, samples, addProduct, updateProduct, deleteProduct, setProductGroup } = useStore()
+  const { samples, addProduct, updateProduct, deleteProduct } = useStore()
   const { show } = useToast()
 
   const isNew = editing === 'new'
@@ -21,16 +21,8 @@ export function ProductDialog({ editing, onClose }) {
   const [pickKw, setPickKw] = useState('')
   const [delOpen, setDelOpen] = useState(false)
 
-  // 已选成员名：编辑时取当前共享组的所有成员；新建时为空
-  const [picked, setPicked] = useState(() => {
-    if (isNew) return []
-    const memberIds = product?._memberIds || []
-    return products.filter((p) => memberIds.includes(p.id)).map((p) => p.name)
-  })
-
-  const togglePick = (n) => {
-    setPicked((prev) => (prev.includes(n) ? prev.filter((x) => x !== n) : [...prev, n]))
-  }
+  // 单选选中的样品名（编辑时默认当前产品名）
+  const [pickedName, setPickedName] = useState(product?.name || '')
 
   // 名称 → 分类映射：分类以样品表里存的为准；选了样品名就自动带出它的分类
   const categoryByName = (() => {
@@ -61,12 +53,10 @@ export function ProductDialog({ editing, onClose }) {
   const save = () => {
     if (!name.trim()) { show('请输入产品名称', 'error'); return }
     if (isNew) {
-      const pid = addProduct({ name: name.trim(), brand: '', category })
-      setProductGroup(pid, picked)
+      addProduct({ name: name.trim(), brand: '', category })
       show('产品已添加', 'success')
     } else {
       updateProduct(product.id, { name: name.trim(), brand: product.brand || '', category })
-      setProductGroup(product.id, picked)
       show('产品信息已更新', 'success')
     }
     onClose()
@@ -102,9 +92,9 @@ export function ProductDialog({ editing, onClose }) {
             />
 
             <div className="pcv-field-label" style={{ marginTop: 16 }}>
-              {isNew ? '从样品库多选（共用同一份文案）' : '关联样品（多选：共用同一份文案）'}
+              {isNew ? '从样品库选择' : '关联样品（单选）'}
               <span style={{ fontWeight: 400, color: '#9aa0a9', marginLeft: 6 }}>
-                （已选 {picked.length} 个 · 也可直接在上面手动输入）
+                （也可直接在上面手动输入）
               </span>
             </div>
             <input
@@ -125,10 +115,11 @@ export function ProductDialog({ editing, onClose }) {
                 pickedOptions.map((n) => (
                   <button
                     key={n}
-                    className={`pcv-flag${picked.includes(n) ? ' on' : ''}`}
+                    className={`pcv-flag${pickedName === n ? ' on' : ''}`}
                     onClick={() => {
-                      togglePick(n)
-                      // 勾选样品名时自动带出它的分类；查不到就保留当前分类
+                      setPickedName(n)
+                      setName(n)
+                      // 选择样品名时自动带出它的分类；查不到就保留当前分类
                       const c = categoryByName.get(n)
                       if (c) setCategory(c)
                     }}

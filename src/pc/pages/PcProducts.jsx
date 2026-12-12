@@ -237,7 +237,7 @@ export function PcProducts() {
   // 选中的产品：默认取第一行；筛选后若选中项被过滤掉，自动回落到第一行
   const active = list.find((p) => p.id === activeId) || list[0] || null
 
-  const totalCopies = (products || []).reduce((n, p) => n + (p._isMaster ? (p.copies?.length || 0) : 0), 0)
+  const totalCopies = (products || []).reduce((n, p) => n + (p.copies?.length || 0), 0)
 
   // 右侧文案筛选：切产品时自动回到「全部」，否则换了产品还停在「已出单」容易以为没数据
   useEffect(() => { setCopyFilter('all') }, [activeId])

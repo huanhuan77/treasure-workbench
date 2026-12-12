@@ -13,50 +13,6 @@ import {
 
 const StoreContext = createContext(null)
 
-// —— 共享文案组 ——
-// 同一 groupId 的产品共用一份文案：copies/topics 只存在组主（组内 createdAt 最早），
-// 派生视图时把组主内容投影到每个成员，组件读取无需感知分组。
-function groupKeyOf(p) { return p.groupId || `__alone_${p.id}` }
-
-function pickMaster(members) {
-  return [...members].sort((a, b) => (a.createdAt || 0) - (b.createdAt || 0))[0]
-}
-
-function buildViewProducts(rawProducts) {
-  const groups = new Map()
-  for (const p of rawProducts || []) {
-    const k = groupKeyOf(p)
-    if (!groups.has(k)) groups.set(k, [])
-    groups.get(k).push(p)
-  }
-  const out = []
-  for (const members of groups.values()) {
-    const master = pickMaster(members)
-    const masterCopies = master.copies || []
-    const masterTopics = master.topics || []
-    for (const m of members) {
-      out.push({
-        ...m,
-        copies: masterCopies,
-        topics: masterTopics,
-        _groupId: master.groupId || '',
-        _isMaster: m.id === master.id,
-        _memberIds: members.map((x) => x.id),
-      })
-    }
-  }
-  return out
-}
-
-// 写操作路由：把任意成员 id 解析到组主 id（独立组返回自身）
-function resolveMasterId(rawProducts, productId) {
-  const p = (rawProducts || []).find((x) => x.id === productId)
-  if (!p) return productId
-  if (!p.groupId) return productId
-  const mates = (rawProducts || []).filter((x) => x.groupId === p.groupId)
-  return pickMaster(mates).id
-}
-
 // 名称归一：去空白、转小写，用于产品 ↔ 样品同名匹配
 function normName(s) { return String(s || '').replace(/\s+/g, '').toLowerCase() }
 
@@ -3489,7 +3445,7 @@ function loadData() {
       plansDedup.push(p)
     }
     return renameAccounts(normalizeDates({
-      products: (productsFinal || []).map((p) => ({ ...p, name: squashName(p.name) })),
+      products: (productsFinal || []).map((p) => ({ ...p, name: squashName(p.name), groupId: '' })),
       samples: (categorized || []).map((s) => ({ ...s, name: squashName(s.name) })),
       orders: migrated.orders,  // 独立出单台账
       publishRecords: unified,
@@ -4388,7 +4344,6 @@ export function StoreProvider({ children }) {
       brand: product.brand || '',
       category: product.category || '',
       cover: product.cover || '',
-      groupId: product.groupId || '',
       createdAt: now,
       updatedAt: now,
       copies: [],
@@ -4399,107 +4354,17 @@ export function StoreProvider({ children }) {
 
   const deleteProduct = useCallback((id) => {
     recordDelete('blogger_workbench_data_v1', id)
-    setData((d) => {
-      const raw = d.products
-      const target = raw.find((p) => p.id === id)
-      // 独立组：直接删。共享组：若删的是组主，把 copies/topics 移交组内下一个成员，避免共享文案被一起删掉
-      if (!target || !target.groupId) {
-        return { ...d, products: raw.filter((p) => p.id !== id) }
-      }
-      const mates = raw.filter((p) => p.groupId === target.groupId)
-      const rest = mates.filter((p) => p.id !== id)
-      if (rest.length === 0) {
-        return { ...d, products: raw.filter((p) => p.id !== id) }
-      }
-      const nextMaster = pickMaster(rest)
-      return {
-        ...d,
-        products: raw
-          .filter((p) => p.id !== id)
-          .map((p) =>
-            p.id === nextMaster.id
-              ? { ...p, copies: target.copies || [], topics: target.topics || [], updatedAt: Date.now() }
-              : p
-          ),
-      }
-    })
+    setData((d) => ({ ...d, products: d.products.filter((p) => p.id !== id) }))
   }, [])
 
   const updateProduct = useCallback((id, patch) => {
-    const touchesCopies = patch && ('copies' in patch || 'topics' in patch)
     const nextPatch = patch?.name ? { ...patch, name: squashName(patch.name) } : patch
-    setData((d) => {
-      // 批量覆盖 copies/topics 属于共享文案，路由到组主；其余字段（名称/分类/置顶/归档）改成员自身
-      const targetId = touchesCopies ? resolveMasterId(d.products, id) : id
-      return {
-        ...d,
-        products: d.products.map((p) => (p.id === targetId ? { ...p, ...nextPatch, updatedAt: Date.now() } : p)),
-      }
-    })
+    setData((d) => ({
+      ...d,
+      products: d.products.map((p) => (p.id === id ? { ...p, ...nextPatch, updatedAt: Date.now() } : p)),
+    }))
   }, [])
 
-  // 设置共享组成员：把当前产品与勾选的样品名绑成一组，共用一份文案。
-  // sampleNames 为最终勾选的样品名（含当前产品自身）；缺产品名的样品自动新建并归入组，取消勾选的原成员移出组。
-  const setProductGroup = useCallback((productId, sampleNames) => {
-    const wanted = [...new Set((sampleNames || []).map((n) => String(n || '').trim()).filter(Boolean))]
-    if (!wanted.length) return
-    setData((d) => {
-      const raw = d.products || []
-      const target = raw.find((p) => p.id === productId)
-      if (!target) return d
-      // 当前产品自身务必留在组里
-      if (!wanted.some((n) => normName(n) === normName(target.name))) wanted.push(target.name)
-
-      const gid = target.groupId || uid()
-      const sampleByName = new Map()
-      for (const s of d.samples || []) sampleByName.set(normName(s.name), s)
-      const matchExisting = (name) => raw.find((p) => normName(p.name) === normName(name))
-
-      const nextProducts = [...raw]
-      const keptIds = new Set()
-
-      for (const name of wanted) {
-        const ex = matchExisting(name)
-        if (ex) {
-          keptIds.add(ex.id)
-          if (ex.groupId !== gid) {
-            const idx = nextProducts.findIndex((x) => x.id === ex.id)
-            nextProducts[idx] = { ...ex, groupId: gid, updatedAt: Date.now() }
-          }
-        } else {
-          const sample = sampleByName.get(normName(name))
-          const np = {
-            id: uid(),
-            name,
-            brand: '',
-            category: sample?.category || '',
-            groupId: gid,
-            createdAt: Date.now(),
-            updatedAt: Date.now(),
-            copies: [],
-          }
-          nextProducts.push(np)
-          keptIds.add(np.id)
-        }
-      }
-
-      // 原组成员中未被勾选的：移出组；若移出的是组主且组内还有留存成员，先移交 copies/topics
-      const oldMembers = raw.filter((p) => p.groupId === gid)
-      for (const m of oldMembers) {
-        if (keptIds.has(m.id)) continue
-        const rest = oldMembers.filter((x) => x.id !== m.id && keptIds.has(x.id))
-        if (rest.length > 0) {
-          const nextMaster = pickMaster(rest)
-          const mi = nextProducts.findIndex((x) => x.id === nextMaster.id)
-          nextProducts[mi] = { ...nextProducts[mi], copies: m.copies || [], topics: m.topics || [], updatedAt: Date.now() }
-        }
-        const mIdx = nextProducts.findIndex((x) => x.id === m.id)
-        nextProducts[mIdx] = { ...nextProducts[mIdx], groupId: '', updatedAt: Date.now() }
-      }
-
-      return { ...d, products: nextProducts }
-    })
-  }, [])
 
   const getSavings = useCallback(() => {
     return data.savingsData || { monthlyGoal: 6000, records: {} }
@@ -4564,11 +4429,10 @@ export function StoreProvider({ children }) {
       updatedAt: now,
     }
     setData((d) => {
-      const masterId = resolveMasterId(d.products, productId)
       return {
         ...d,
         products: d.products.map((p) =>
-          p.id === masterId
+          p.id === productId
             ? { ...p, copies: dedupeCopies([newCopy, ...p.copies]), updatedAt: now }
             : p
         ),
@@ -4581,11 +4445,10 @@ export function StoreProvider({ children }) {
     if (!list || list.length === 0) return
     const now = Date.now()
     setData((d) => {
-      const masterId = resolveMasterId(d.products, productId)
       return {
         ...d,
         products: d.products.map((p) =>
-          p.id === masterId
+          p.id === productId
             ? {
                 ...p,
                 updatedAt: now,
@@ -4655,11 +4518,10 @@ export function StoreProvider({ children }) {
   const deleteCopy = useCallback((productId, copyId) => {
     recordDelete('blogger_workbench_data_v1', copyId)
     setData((d) => {
-      const masterId = resolveMasterId(d.products, productId)
       return {
         ...d,
         products: d.products.map((p) =>
-          p.id === masterId
+          p.id === productId
             ? { ...p, copies: p.copies.filter((c) => c.id !== copyId), updatedAt: Date.now() }
             : p
         ),
@@ -4671,11 +4533,10 @@ export function StoreProvider({ children }) {
   // 清空某产品的全部文案（用于全量重新导入前，避免和旧文案重复）
   const clearCopies = useCallback((productId) => {
     setData((d) => {
-      const masterId = resolveMasterId(d.products, productId)
       return {
         ...d,
         products: d.products.map((p) => {
-          if (p.id !== masterId) return p
+          if (p.id !== productId) return p
           for (const c of p.copies || []) recordDelete('blogger_workbench_data_v1', c.id)
           return { ...p, copies: [], updatedAt: Date.now() }
         }),
@@ -4693,11 +4554,10 @@ export function StoreProvider({ children }) {
     if (!copyId) return
     const editingContent = !!(patch && typeof patch.content === 'string')
     setData((d) => {
-      const masterId = resolveMasterId(d.products, productId)
       return {
         ...d,
         products: d.products.map((p) => {
-          if (p.id !== masterId) return p
+          if (p.id !== productId) return p
           const now = Date.now()
           const target = (p.copies || []).find((c) => c.id === copyId)
           // 正文里被删掉的话题
@@ -5499,15 +5359,15 @@ export function StoreProvider({ children }) {
     return () => { clearTimeout(timer); window.removeEventListener('twb-sync-poke', poke) }
   }, [])
 
-  // 派生视图：共享组把组主的 copies/topics 投影到每个成员，组件读取无需感知分组
-  const viewProducts = buildViewProducts(data.products)
+  // 产品各自独立：每个产品读取自己存的 copies/topics
+  const viewProducts = (data.products || []).map((p) => ({ ...p }))
 
   const value = {
     ...data,
     products: viewProducts,
     toggleHiddenAccount,
     setHiddenAccounts,
-    addProduct, deleteProduct, updateProduct, setProductGroup, reorderProducts, reorderSamples,
+    addProduct, deleteProduct, updateProduct, reorderProducts, reorderSamples,
     addCopy, deleteCopy, updateCopy, addCopies, clearCopies,
     addSample, deleteSample, updateSample, setAccountExec, setSampleLogistics, restoreSample, restoreOrderSamples,
     addOrder, updateOrder, deleteOrder,
