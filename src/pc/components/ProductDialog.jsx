@@ -94,51 +94,47 @@ export function ProductDialog({ editing, onClose }) {
               onKeyDown={(e) => { if (e.key === 'Enter') save() }}
             />
 
-            {isNew && (
-              <>
-                <div className="pcv-field-label" style={{ marginTop: 16 }}>
-                  从样品库选名称
-                  <span style={{ fontWeight: 400, color: '#9aa0a9', marginLeft: 6 }}>
-                    （共 {sampleOptions.length} 个 · 也可以直接在上面手动输入）
-                  </span>
-                </div>
-                <input
-                  className="pcv-input"
-                  style={{ width: '100%' }}
-                  placeholder="输入几个字筛一下，例如「湿巾」"
-                  value={pickKw}
-                  onChange={(e) => setPickKw(e.target.value)}
-                />
-                <div className="pcv-picker">
-                  {sampleOptions.length === 0 ? (
-                    <span style={{ fontSize: 12, color: '#9aa0a9' }}>样品库暂无非放弃产品</span>
-                  ) : pickedOptions.length === 0 ? (
-                    <span style={{ fontSize: 12, color: '#9aa0a9' }}>
-                      没有匹配「{pickKw.trim()}」的样品 —— 上面直接手动输入这个名字即可
-                    </span>
-                  ) : (
-                    pickedOptions.map((n) => (
-                      <button
-                        key={n}
-                        // 选中当前名称时上色，省得点了哪条自己还要对一遍
-                        className={`pcv-flag${n === name.trim() ? ' on' : ''}`}
-                        // 不再关闭候选区：连选几次改名字时免得反复展开
-                        onClick={() => {
-                          setName(n)
-                          // 选样品名时自动带出它的分类；查不到就保留当前分类
-                          const c = categoryByName.get(n)
-                          if (c) setCategory(c)
-                        }}
-                      >{n}</button>
-                    ))
-                  )}
-                </div>
-                {pickKwTrim && pickedOptions.length > 0 && (
-                  <div style={{ fontSize: 11, color: '#9aa0a9', marginTop: 6 }}>
-                    匹配 {pickedOptions.length} / {sampleOptions.length} 个
-                  </div>
-                )}
-              </>
+            <div className="pcv-field-label" style={{ marginTop: 16 }}>
+              {isNew ? '从样品库选名称' : '关联样品（选名称即对齐样品名和分类）'}
+              <span style={{ fontWeight: 400, color: '#9aa0a9', marginLeft: 6 }}>
+                （共 {sampleOptions.length} 个 · 也可以直接在上面手动输入）
+              </span>
+            </div>
+            <input
+              className="pcv-input"
+              style={{ width: '100%' }}
+              placeholder="输入几个字筛一下，例如「湿巾」"
+              value={pickKw}
+              onChange={(e) => setPickKw(e.target.value)}
+            />
+            <div className="pcv-picker">
+              {sampleOptions.length === 0 ? (
+                <span style={{ fontSize: 12, color: '#9aa0a9' }}>样品库暂无非放弃产品</span>
+              ) : pickedOptions.length === 0 ? (
+                <span style={{ fontSize: 12, color: '#9aa0a9' }}>
+                  没有匹配「{pickKw.trim()}」的样品 —— 上面直接手动输入这个名字即可
+                </span>
+              ) : (
+                pickedOptions.map((n) => (
+                  <button
+                    key={n}
+                    // 选中当前名称时上色，省得点了哪条自己还要对一遍
+                    className={`pcv-flag${n === name.trim() ? ' on' : ''}`}
+                    // 不再关闭候选区：连选几次改名字时免得反复展开
+                    onClick={() => {
+                      setName(n)
+                      // 选样品名时自动带出它的分类；查不到就保留当前分类
+                      const c = categoryByName.get(n)
+                      if (c) setCategory(c)
+                    }}
+                  >{n}</button>
+                ))
+              )}
+            </div>
+            {pickKwTrim && pickedOptions.length > 0 && (
+              <div style={{ fontSize: 11, color: '#9aa0a9', marginTop: 6 }}>
+                匹配 {pickedOptions.length} / {sampleOptions.length} 个
+              </div>
             )}
 
             <div className="pcv-field-label" style={{ marginTop: 18 }}>分类（选填）</div>

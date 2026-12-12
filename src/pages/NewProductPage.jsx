@@ -105,7 +105,7 @@ export function NewProductPage() {
 
 export function EditProductPage() {
   const navigate = useNavigate()
-  const { products, updateProduct, deleteProduct } = useStore()
+  const { products, samples, updateProduct, deleteProduct } = useStore()
   const { show } = useToast()
   // 从 URL 拿 id: /product/:id/edit
   const id = window.location.hash.match(/\/product\/([^/]+)\/edit/)?.[1]
@@ -113,6 +113,16 @@ export function EditProductPage() {
   const [name, setName] = useState(product?.name || '')
   const [brand, setBrand] = useState(product?.brand || '')
   const [category, setCategory] = useState(product?.category || '')
+
+  // 可关联的样品（非放弃），选样品名即对齐名称和分类
+  const sampleOptions = (() => {
+    const set = new Set()
+    for (const s of samples || []) {
+      if (getTopStatus(s) !== 'abandoned' && s.name) set.add(s.name)
+    }
+    return [...set].sort((a, b) => a.localeCompare(b, 'zh'))
+  })()
+  const categoryOf = (n) => (samples || []).find((x) => x.name === n)?.category || ''
 
   if (!product) {
     return (
@@ -145,6 +155,21 @@ export function EditProductPage() {
         <div style={{ ...glassStyle, padding: '16px', overflowX: 'hidden' }}>
         <Field label="产品名称" required>
           <input style={inputStyle} value={name} onChange={e => setName(e.target.value)} autoFocus />
+          <div style={{ marginTop: '6px', display: 'flex', flexWrap: 'wrap', gap: '6px' }}>
+            {sampleOptions.map((n) => (
+              <button key={n} type="button" onClick={() => {
+                setName(n)
+                const c = categoryOf(n)
+                if (c) setCategory(c)
+              }} style={{
+                fontSize: '12px', fontWeight: 600, padding: '4px 10px', borderRadius: '999px',
+                border: '1px solid rgba(244,114,182,0.35)',
+                background: n === name.trim() ? 'rgba(244,114,182,0.12)' : '#fff',
+                color: n === name.trim() ? 'var(--primary)' : 'var(--text-main)',
+                cursor: 'pointer',
+              }}>{n}</button>
+            ))}
+          </div>
         </Field>
         <Field label="分类（选填）">
           <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
