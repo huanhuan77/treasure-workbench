@@ -66,7 +66,12 @@ export function NewProductPage() {
               {sampleOptions.length === 0 ? (
                 <span style={{ fontSize: '12px', color: 'var(--text-sub)', padding: '6px' }}>样品库暂无非放弃产品</span>
               ) : sampleOptions.map((n) => (
-                <button key={n} type="button" onClick={() => { setName(n); setShowSamplePicker(false) }} style={{
+                <button key={n} type="button" onClick={() => {
+                  setName(n)
+                  const hit = (samples || []).find((x) => x.name === n)
+                  if (hit && hit.category) setCategory(hit.category)
+                  setShowSamplePicker(false)
+                }} style={{
                   fontSize: '12px', fontWeight: 600, padding: '4px 10px', borderRadius: '999px',
                   border: '1px solid rgba(0,0,0,0.10)', background: '#fff', color: 'var(--text-main)', cursor: 'pointer',
                 }}>{n}</button>

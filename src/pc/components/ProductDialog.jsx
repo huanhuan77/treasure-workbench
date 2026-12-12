@@ -28,6 +28,18 @@ export function ProductDialog({ editing, onClose }) {
   const [pickKw, setPickKw] = useState('')
   const [delOpen, setDelOpen] = useState(false)
 
+  // 名称 → 分类映射：已有产品的分类优先，样品库里的分类兜底；选了样品名就自动带出分类
+  const categoryByName = (() => {
+    const map = new Map()
+    for (const s of samples || []) {
+      if (s.name && s.category) map.set(s.name, s.category)
+    }
+    for (const pr of products || []) {
+      if (pr.name && pr.category) map.set(pr.name, pr.category)
+    }
+    return map
+  })()
+
   const sampleOptions = (() => {
     const set = new Set()
     for (const s of samples || []) {
@@ -114,7 +126,12 @@ export function ProductDialog({ editing, onClose }) {
                         // 选中当前名称时上色，省得点了哪条自己还要对一遍
                         className={`pcv-flag${n === name.trim() ? ' on' : ''}`}
                         // 不再关闭候选区：连选几次改名字时免得反复展开
-                        onClick={() => setName(n)}
+                        onClick={() => {
+                          setName(n)
+                          // 选样品名时自动带出它的分类；查不到就保留当前分类
+                          const c = categoryByName.get(n)
+                          if (c) setCategory(c)
+                        }}
                       >{n}</button>
                     ))
                   )}
