@@ -5,6 +5,7 @@ import { useToast } from '../components/Toast'
 import { Modal, inputStyle, btnPrimary, btnGhost, ConfirmModal, glassStyle } from '../components/Modal'
 import { copyText, todayStr, daysDiff, parseBulkCopies } from '../utils/helpers'
 import { readTextFiles } from '../utils/readTextFile'
+import { displayTitle } from '../utils/productDisplay'
 import {
   generateTopics, generateSimilarCopy,
   getStyles, rewriteSimilar,
@@ -20,15 +21,6 @@ const STYLE_OPTIONS = [
   { key: '情绪', label: '情绪爆发', emoji: '💥', color: '#ef4444' },
   { key: '测评', label: '人群标签', emoji: '📋', color: '#f97316' },
 ]
-
-// 品牌名 + 产品名 拼接显示（避免品牌重复，如「珀芙研冷膜」）
-function displayTitle(p) {
-  const brand = (p.brand || '').trim()
-  const name = (p.name || '').trim()
-  if (!brand) return name
-  if (name && name.startsWith(brand)) return name
-  return `${brand} ${name}`
-}
 
 export function ProductDetailPage() {
   const { id } = useParams()

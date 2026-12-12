@@ -33,7 +33,7 @@ export function getIconInfo(name, category) {
 }
 
 // 品牌名 + 产品名 拼接显示（避免品牌重复，如「珀芙研冷膜」）
-// 产品列表显示名：固定「品牌名 产品名」（前面品牌，后面产品）
+// 产品列表显示名：品牌 + 产品紧凑连写，中间不加空格
 export function displayTitle(p) {
   const brand = (p.brand || '').trim()
   const name = (p.name || '').trim()
@@ -43,5 +43,5 @@ export function displayTitle(p) {
     core = name.slice(brand.length).trim()
   }
   if (!core) core = name
-  return `${brand} ${core}`
+  return `${brand}${core}`
 }
