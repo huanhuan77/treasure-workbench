@@ -24,6 +24,7 @@ export function NewProductPage() {
   const [brand, setBrand] = useState('')
   const [category, setCategory] = useState('')
   const [showSamplePicker, setShowSamplePicker] = useState(false)
+  const [pickKw, setPickKw] = useState('')
   // 样品库中"非放弃状态"的样品名（去重）；选了分类后只显示该分类下的样品
   const sampleOptions = (() => {
     const set = new Set()
@@ -33,6 +34,11 @@ export function NewProductPage() {
       }
     }
     return [...set].sort((a, b) => a.localeCompare(b, 'zh'))
+  })()
+  // 再按关键字筛一下（不分大小写，按中文名匹配）
+  const pickedOptions = (() => {
+    const kw = pickKw.trim().toLowerCase()
+    return kw ? sampleOptions.filter((n) => n.toLowerCase().includes(kw)) : sampleOptions
   })()
 
   const handleSave = () => {
@@ -63,14 +69,23 @@ export function NewProductPage() {
               background: '#fff', border: '1px solid rgba(0,0,0,0.08)', borderRadius: '10px',
               display: 'flex', flexWrap: 'wrap', gap: '6px',
             }}>
-              {sampleOptions.length === 0 ? (
-                <span style={{ fontSize: '12px', color: 'var(--text-sub)', padding: '6px' }}>样品库暂无非放弃产品</span>
-              ) : sampleOptions.map((n) => (
+              <input
+                style={{ ...inputStyle, flex: '1 1 100%', minHeight: 36, fontSize: 13 }}
+                placeholder="输入几个字筛一下，例如「湿巾」"
+                value={pickKw}
+                onChange={(e) => setPickKw(e.target.value)}
+              />
+              {pickedOptions.length === 0 ? (
+                <span style={{ fontSize: '12px', color: 'var(--text-sub)', padding: '6px' }}>
+                  {sampleOptions.length === 0 ? '样品库暂无非放弃产品' : '没有匹配「' + pickKw.trim() + '」的样品'}
+                </span>
+              ) : pickedOptions.map((n) => (
                 <button key={n} type="button" onClick={() => {
                   setName(n)
                   const hit = (samples || []).find((x) => x.name === n)
                   if (hit && hit.category) setCategory(hit.category)
                   setShowSamplePicker(false)
+                  setPickKw('')
                 }} style={{
                   fontSize: '12px', fontWeight: 600, padding: '4px 10px', borderRadius: '999px',
                   border: '1px solid rgba(0,0,0,0.10)', background: '#fff', color: 'var(--text-main)', cursor: 'pointer',
@@ -113,6 +128,7 @@ export function EditProductPage() {
   const [name, setName] = useState(product?.name || '')
   const [brand, setBrand] = useState(product?.brand || '')
   const [category, setCategory] = useState(product?.category || '')
+  const [pickKw, setPickKw] = useState('')
 
   // 可关联的样品（非放弃），选样品名即对齐名称和分类；已选分类时只列该分类下的
   const sampleOptions = (() => {
@@ -121,6 +137,11 @@ export function EditProductPage() {
       if (getTopStatus(s) !== 'abandoned' && s.name && (!category || s.category === category)) set.add(s.name)
     }
     return [...set].sort((a, b) => a.localeCompare(b, 'zh'))
+  })()
+  // 再按关键字筛一下
+  const pickedOptions = (() => {
+    const kw = pickKw.trim().toLowerCase()
+    return kw ? sampleOptions.filter((n) => n.toLowerCase().includes(kw)) : sampleOptions
   })()
   const categoryOf = (n) => (samples || []).find((x) => x.name === n)?.category || ''
 
@@ -155,8 +176,18 @@ export function EditProductPage() {
         <div style={{ ...glassStyle, padding: '16px', overflowX: 'hidden' }}>
         <Field label="产品名称" required>
           <input style={inputStyle} value={name} onChange={e => setName(e.target.value)} autoFocus />
+          <input
+            style={{ ...inputStyle, marginTop: '6px', minHeight: 36, fontSize: 13 }}
+            placeholder="输入几个字筛样品，例如「湿巾」"
+            value={pickKw}
+            onChange={(e) => setPickKw(e.target.value)}
+          />
           <div style={{ marginTop: '6px', display: 'flex', flexWrap: 'wrap', gap: '6px' }}>
-            {sampleOptions.map((n) => (
+            {pickedOptions.length === 0 ? (
+              <span style={{ fontSize: '12px', color: 'var(--text-sub)' }}>
+                {sampleOptions.length === 0 ? '样品库暂无非放弃产品' : '没有匹配「' + pickKw.trim() + '」的样品'}
+              </span>
+            ) : pickedOptions.map((n) => (
               <button key={n} type="button" onClick={() => {
                 setName(n)
                 const c = categoryOf(n)
