@@ -72,7 +72,7 @@ export function ProductDialog({ editing, onClose }) {
   return (
     <>
       <div className="pcv-overlay" onClick={onClose}>
-        <div className="pcv-dialog" style={{ maxWidth: 760 }} onClick={(e) => e.stopPropagation()}>
+        <div className="pcv-dialog" style={{ maxWidth: 800 }} onClick={(e) => e.stopPropagation()}>
           <div className="pcv-dialog-h">
             <span>{isNew ? '添加产品' : '编辑产品'}</span>
             <div className="pcv-spacer" />
@@ -116,6 +116,7 @@ export function ProductDialog({ editing, onClose }) {
                   <button
                     key={n}
                     className={`pcv-flag${pickedName === n ? ' on' : ''}`}
+                    style={{ fontSize: 13, padding: '5px 12px' }}
                     onClick={() => {
                       setPickedName(n)
                       setName(n)
