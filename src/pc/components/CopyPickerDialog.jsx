@@ -15,7 +15,7 @@ import { ConfirmModal } from '../../components/Modal'
 // 内容就是文案库右侧那块面板 —— 产品名 + 条数、话题、筛选、文案列表，
 // 每条文案的复制 / 出单 / 爆单 / 用过 / 置顶 / 置底 / 编辑 / 删除都照搬。
 // **纯查看 + 复制**（用户明确「不要选购那个功能，我只是为了方便找文案」），
-// 没有「用这条」、也没有选中态；复制按钮按用户要求放在每条最右边。
+// 没有「用这条」、也没有选中态；复制按钮按用户要求放在每条最左边。
 // 样式全部复用 pc.css 里 .pcv-copys-head / .pcv-topicrow / .pcv-copyfilter / .pcv-copyitem 那一套，
 // 所以弹窗里看到的和文案库长得一模一样。
 
@@ -281,6 +281,19 @@ export function CopyPickerDialog({ product, onClose }) {
                       >
                         <div className="pcv-copytext">{c.content}</div>
                         <div className="pcv-copyfoot" onClick={(e) => e.stopPropagation()}>
+                          {/* 复制放最左边（用户要求）：最常用的动作固定在行首 */}
+                          <button
+                            className="pcv-btn"
+                            style={{ padding: '7px 12px', fontSize: 14, display: 'inline-flex', alignItems: 'center', gap: 5 }}
+                            title="复制这条文案"
+                            onClick={() => copyOne(c)}
+                          >
+                            <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                              <rect x="9" y="9" width="12" height="12" rx="2" />
+                              <path d="M5 15V5a2 2 0 0 1 2-2h10" />
+                            </svg>
+                            复制
+                          </button>
                           {FLAGS.map((f) => (
                             <button
                               key={f.key}
@@ -323,19 +336,6 @@ export function CopyPickerDialog({ product, onClose }) {
                           </button>
                           <button className="pcv-btn pcv-btn-ghost" style={{ padding: '5px 10px' }} onClick={() => setEditCopy(c)}>编辑</button>
                           <button className="pcv-btn pcv-btn-ghost pcv-btn-ghost--danger" style={{ padding: '5px 10px' }} onClick={() => setDelCopy(c)}>删除</button>
-                          {/* 复制放最右边（用户要求「复制按钮放最右边」）：找文案时手落在行尾，一按就复制 */}
-                          <button
-                            className="pcv-btn"
-                            style={{ marginLeft: 'auto', padding: '7px 12px', fontSize: 14, display: 'inline-flex', alignItems: 'center', gap: 5 }}
-                            title="复制这条文案"
-                            onClick={() => copyOne(c)}
-                          >
-                            <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-                              <rect x="9" y="9" width="12" height="12" rx="2" />
-                              <path d="M5 15V5a2 2 0 0 1 2-2h10" />
-                            </svg>
-                            复制
-                          </button>
                         </div>
                       </div>
                     )
