@@ -91,6 +91,13 @@ export function ProductDialog({ editing, onClose }) {
               onKeyDown={(e) => { if (e.key === 'Enter') save() }}
             />
 
+            <div className="pcv-field-label" style={{ marginTop: 16 }}>分类（选填）</div>
+            <div className="pcv-catpick">
+              {CATEGORIES.map((c) => (
+                <button key={c} className={category === c ? 'on' : ''} onClick={() => setCategory(c)}>{c}</button>
+              ))}
+            </div>
+
             <div className="pcv-field-label" style={{ marginTop: 16 }}>
               {isNew ? '从样品库选择' : '关联样品（单选）'}
               <span style={{ fontWeight: 400, color: '#9aa0a9', marginLeft: 6 }}>
@@ -133,13 +140,6 @@ export function ProductDialog({ editing, onClose }) {
                 匹配 {pickedOptions.length} / {sampleOptions.length} 个
               </div>
             )}
-
-            <div className="pcv-field-label" style={{ marginTop: 18 }}>分类（选填）</div>
-            <div className="pcv-catpick">
-              {CATEGORIES.map((c) => (
-                <button key={c} className={category === c ? 'on' : ''} onClick={() => setCategory(c)}>{c}</button>
-              ))}
-            </div>
           </div>
 
           <div className="pcv-dialog-f">
