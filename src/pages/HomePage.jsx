@@ -275,7 +275,7 @@ export function HomePage() {
       }}>
         <div style={{ flexShrink: 0 }}>
           <h1 style={{ margin: 0, fontSize: '18px', fontWeight: 700, color: 'var(--text-main)', letterSpacing: '-0.3px' }}>宝藏工作台</h1>
-          <p style={{ margin: '4px 0 0', fontSize: '13px', color: 'var(--text-sub)' }}>{products.length}个产品 · {(products || []).reduce((s, p) => s + (p.copies?.length || 0), 0)}条文案</p>
+          <p style={{ margin: '4px 0 0', fontSize: '13px', color: 'var(--text-sub)' }}>{products.length}个产品 · {(products || []).reduce((s, p) => s + (p._isMaster ? (p.copies?.length || 0) : 0), 0)}条文案</p>
         </div>
         {/* 搜索框：与标题同行，靠右 */}
         <div style={{

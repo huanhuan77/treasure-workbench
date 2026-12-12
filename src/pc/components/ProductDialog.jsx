@@ -6,29 +6,33 @@ import { CATEGORIES } from '../../utils/categories'
 import { getTopStatus } from '../../utils/sampleStatus'
 
 // PC 版「新增/编辑产品」对话框。
-// 用户要求：点编辑直接弹窗，不要跳页面（列表上下文不丢）。
-// 字段与校验口径照抄手机版 NewProductPage：
-//   名称必填、分类选填、新增时可「从样品库选名称」（只列非放弃样品）；
-//   编辑时底部多一个「删除该产品」（复用 ConfirmModal，会连带删除全部文案）。
+// 多选样品：勾选的多个产品共用同一份文案（共享组），改一处全组同步。
 // editing 传 'new' 表示新增，传产品对象表示编辑，null/false 表示关闭。
 export function ProductDialog({ editing, onClose }) {
-  const { products, samples, addProduct, updateProduct, deleteProduct } = useStore()
+  const { products, samples, addProduct, updateProduct, deleteProduct, setProductGroup } = useStore()
   const { show } = useToast()
 
   const isNew = editing === 'new'
   const product = isNew ? null : editing
   const open = !!editing
 
-  // 用 key 在打开时重建组件，避免残留上一个产品的输入
   const [name, setName] = useState(product?.name || '')
   const [category, setCategory] = useState(product?.category || '')
-  // 样品库候选的关键字。原来这里是个「从样品库选名称」的折叠开关 ——
-  // 展开后三十多个名字平铺、只能靠眼睛扫，用户反馈「一点都不方便」。
-  // 改成候选常驻 + 一个独立搜索框：搜到就能点，不用先展开再肉眼找。
   const [pickKw, setPickKw] = useState('')
   const [delOpen, setDelOpen] = useState(false)
 
-  // 名称 → 分类映射：分类以样品表里存的为准；选了样品名就自动带出样品表那条分类
+  // 已选成员名：编辑时取当前共享组的所有成员；新建时为空
+  const [picked, setPicked] = useState(() => {
+    if (isNew) return []
+    const memberIds = product?._memberIds || []
+    return products.filter((p) => memberIds.includes(p.id)).map((p) => p.name)
+  })
+
+  const togglePick = (n) => {
+    setPicked((prev) => (prev.includes(n) ? prev.filter((x) => x !== n) : [...prev, n]))
+  }
+
+  // 名称 → 分类映射：分类以样品表里存的为准；选了样品名就自动带出它的分类
   const categoryByName = (() => {
     const map = new Map()
     for (const s of samples || []) {
@@ -57,10 +61,12 @@ export function ProductDialog({ editing, onClose }) {
   const save = () => {
     if (!name.trim()) { show('请输入产品名称', 'error'); return }
     if (isNew) {
-      addProduct({ name: name.trim(), brand: '', category })
+      const pid = addProduct({ name: name.trim(), brand: '', category })
+      setProductGroup(pid, picked)
       show('产品已添加', 'success')
     } else {
       updateProduct(product.id, { name: name.trim(), brand: product.brand || '', category })
+      setProductGroup(product.id, picked)
       show('产品信息已更新', 'success')
     }
     onClose()
@@ -96,9 +102,9 @@ export function ProductDialog({ editing, onClose }) {
             />
 
             <div className="pcv-field-label" style={{ marginTop: 16 }}>
-              {isNew ? '从样品库选名称' : '关联样品（选名称即对齐样品名和分类）'}
+              {isNew ? '从样品库多选（共用同一份文案）' : '关联样品（多选：共用同一份文案）'}
               <span style={{ fontWeight: 400, color: '#9aa0a9', marginLeft: 6 }}>
-                （共 {sampleOptions.length} 个 · 也可以直接在上面手动输入）
+                （已选 {picked.length} 个 · 也可直接在上面手动输入）
               </span>
             </div>
             <input
@@ -119,12 +125,10 @@ export function ProductDialog({ editing, onClose }) {
                 pickedOptions.map((n) => (
                   <button
                     key={n}
-                    // 选中当前名称时上色，省得点了哪条自己还要对一遍
-                    className={`pcv-flag${n === name.trim() ? ' on' : ''}`}
-                    // 不再关闭候选区：连选几次改名字时免得反复展开
+                    className={`pcv-flag${picked.includes(n) ? ' on' : ''}`}
                     onClick={() => {
-                      setName(n)
-                      // 选样品名时自动带出它的分类；查不到就保留当前分类
+                      togglePick(n)
+                      // 勾选样品名时自动带出它的分类；查不到就保留当前分类
                       const c = categoryByName.get(n)
                       if (c) setCategory(c)
                     }}
@@ -148,7 +152,6 @@ export function ProductDialog({ editing, onClose }) {
 
           <div className="pcv-dialog-f">
             {!isNew && (
-              // 用真按钮（带描边）而不是纯文字，和右侧「取消」同一视觉层级
               <button
                 className="pcv-btn pcv-btn-ghost"
                 style={{ color: '#b96a66', borderColor: 'rgba(185, 106, 102, 0.35)' }}
