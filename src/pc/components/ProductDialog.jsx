@@ -72,7 +72,7 @@ export function ProductDialog({ editing, onClose }) {
   return (
     <>
       <div className="pcv-overlay" onClick={onClose}>
-        <div className="pcv-dialog" style={{ maxWidth: 800 }} onClick={(e) => e.stopPropagation()}>
+        <div className="pcv-dialog" style={{ maxWidth: 800, maxHeight: '92vh' }} onClick={(e) => e.stopPropagation()}>
           <div className="pcv-dialog-h">
             <span>{isNew ? '添加产品' : '编辑产品'}</span>
             <div className="pcv-spacer" />
@@ -111,7 +111,7 @@ export function ProductDialog({ editing, onClose }) {
               value={pickKw}
               onChange={(e) => setPickKw(e.target.value)}
             />
-            <div className="pcv-picker" style={{ maxHeight: 260 }}>
+            <div className="pcv-picker" style={{ maxHeight: 360, minHeight: 300 }}>
               {sampleOptions.length === 0 ? (
                 <span style={{ fontSize: 12, color: '#9aa0a9' }}>样品库暂无非放弃产品</span>
               ) : pickedOptions.length === 0 ? (
