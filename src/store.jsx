@@ -3376,7 +3376,7 @@ function loadData() {
           if (prod.id !== 'p_shiqinyu') continue
           const preset = defaultData.products.find((p) => p.id === 'p_shiqinyu')
           if (preset && Array.isArray(preset.copies)) {
-            prod.copies = preset.copies.map((c) => ({ ...c }))
+            prod.copies = preset.copies.map((c) => ({ ...c, id: c.id || uid() }))
             console.log('[v29] 写入湿轻浴文案', prod.copies.length, '条')
           }
         }

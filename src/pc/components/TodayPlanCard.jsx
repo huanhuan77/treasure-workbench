@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useToast } from '../../components/Toast'
+import { markLocalDirty } from '../../utils/sync'
 
 // 总览上的「今日计划」小卡：数据源和「每日计划」页完全同一份（localStorage 的 daily_plan_v1），
 // 这里只做当天任务的勾选 + 进度，改动立刻写回同一个 key 并广播 dailyPlanUpdated，
@@ -73,6 +74,7 @@ export function TodayPlanCard() {
         ...(all && typeof all === 'object' && !Array.isArray(all) ? all : {}),
         [planDate]: { tasks: next },
       }))
+      markLocalDirty()
     } catch {
       show('本地存储写入失败（可能空间已满），这条只在本次打开期间有效', 'error')
     }

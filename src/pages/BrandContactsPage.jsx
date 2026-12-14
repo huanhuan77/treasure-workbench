@@ -2,7 +2,7 @@ import { useState, useEffect } from 'react'
 import { useToast } from '../components/Toast'
 import { Modal, Field, inputStyle, btnPrimary, btnGhost, glassStyle, ConfirmModal } from '../components/Modal'
 import { copyText } from '../utils/helpers'
-import { recordDelete } from '../utils/sync'
+import { recordDelete, markLocalDirty } from '../utils/sync'
 
 const STORAGE_KEY = 'brand_contacts_v1'
 
@@ -12,6 +12,7 @@ function loadData() {
 }
 function saveAll(list) {
   localStorage.setItem(STORAGE_KEY, JSON.stringify(list))
+  markLocalDirty()
 }
 function uid() {
   return Date.now().toString(36) + Math.random().toString(36).slice(2, 8)

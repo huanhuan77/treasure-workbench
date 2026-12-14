@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
+import { markLocalDirty } from '../utils/sync'
 
 // 手机版总览的「今日计划」卡：和「每日计划」页同一份数据（localStorage 的 daily_plan_v1），
 // 可直接勾选；改动立刻写回并广播 dailyPlanUpdated，两边永远一致。
@@ -69,6 +70,7 @@ export function TodayPlanCard({ onManage, onToast }) {
         ...(all && typeof all === 'object' && !Array.isArray(all) ? all : {}),
         [planDate]: { tasks: next },
       }))
+      markLocalDirty()
     } catch { ok = false }
     setTasks(next)
     try { window.dispatchEvent(new Event('dailyPlanUpdated')) } catch { /* 忽略 */ }

@@ -5,7 +5,7 @@ import { SortableContext, useSortable, verticalListSortingStrategy, arrayMove } 
 import { CSS } from '@dnd-kit/utilities'
 import { Modal, glassStyle } from '../components/Modal'
 import { useToast } from '../components/Toast'
-import { recordDelete } from '../utils/sync'
+import { recordDelete, markLocalDirty } from '../utils/sync'
 import { mapAccount } from '../utils/accounts'
 
 const STORAGE_KEY = 'daily_plan_v1'
@@ -22,6 +22,8 @@ function loadData() {
 
 function saveData(d) {
   localStorage.setItem(STORAGE_KEY, JSON.stringify(d))
+  // 独立 key 不在 store 的 data 里，这里手动标脏，否则同步会以为「本机没改」而跳过推送
+  markLocalDirty()
 }
 
 function loadPublish() {

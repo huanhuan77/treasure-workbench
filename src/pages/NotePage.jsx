@@ -2,6 +2,7 @@ import { useState, useEffect } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
 import { useToast } from '../components/Toast'
 import { inputStyle, btnPrimary, btnGhost } from '../components/Modal'
+import { markLocalDirty } from '../utils/sync'
 
 const STORAGE_KEY = 'reading_growth_v1'
 
@@ -11,6 +12,7 @@ function loadData() {
 }
 function saveData(data) {
   localStorage.setItem(STORAGE_KEY, JSON.stringify(data))
+  markLocalDirty()
 }
 
 export function NotePage() {
