@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import { useStore } from '../../store'
-import { ACCOUNTS, ACCOUNT_COLOR, accountWithPlatform, isVideoAccount, cleanAccountOption } from '../../utils/accounts'
+import { ACCOUNTS, ACCOUNT_COLOR, accountWithPlatform, accountLabel, platformOf, isVideoAccount, cleanAccountOption } from '../../utils/accounts'
 import {
   SAMPLE_STATUS_LIST, computeStatusStats, sampleMatchesFilter,
   getAccounts, getCounts, getTopStatus, isArchivedSample,
@@ -57,6 +57,10 @@ export function PcSamples() {
   const [keyword, setKeyword] = useState('')
   const [filter, setFilter] = useState('all')
   const [accountFilter, setAccountFilter] = useState('all')
+  // 平台筛选（用户要求）：all=全部平台 / 抖音 / 视频号。
+  // 账号列不再显示平台后缀后，靠这颗胶囊区分渠道；
+  // 口径是「样品归属账号里有一个属于该平台」即保留（多平台样品两边都能查到）。
+  const [platformFilter, setPlatformFilter] = useState('all')
   const [publishGt5, setPublishGt5] = useState(false)
   // 「出单数量」默认只显示总数，点数字弹出明细弹窗（用户要求）
   const [qtyOpen, setQtyOpen] = useState(null)
@@ -225,6 +229,10 @@ export function PcSamples() {
   const accountFiltered = useMemo(() => {
     let list = samples
     if (accountFilter !== 'all') list = list.filter((s) => getAccounts(s).includes(accountFilter))
+    // 平台筛选：样品归属账号里只要有一个属于该平台就保留（多平台样品在两边都能查到）
+    if (platformFilter !== 'all') {
+      list = list.filter((s) => getAccounts(s).some((a) => platformOf(a) === platformFilter))
+    }
     if (publishGt5) list = list.filter((s) => {
       const total = getAccounts(s).reduce((n, a) => n + (getCounts(s, a).publishCount || 0), 0)
       return total >= 5
@@ -241,7 +249,7 @@ export function PcSamples() {
     const kw = keyword.trim().toLowerCase()
     if (kw) list = list.filter((s) => `${s.name || ''} ${s.category || ''}`.toLowerCase().includes(kw))
     return list
-  }, [samples, accountFilter, filter, orderFilter, categoryFilter, orderCountBySample, keyword, publishGt5])
+  }, [samples, accountFilter, filter, orderFilter, categoryFilter, orderCountBySample, keyword, publishGt5, platformFilter])
 
   // 已过期（未发布/未放弃 + 截止日已过，与「剩 N 天」红字同一口径）的样品排最前面。
   // 默认视图（sortKey=custom）下生效；用户点了表头排序时就按他自己的排序来，不插队。
@@ -290,7 +298,14 @@ export function PcSamples() {
     return m
   }, [samples])
 
-  const statusStats = useMemo(() => computeStatusStats(samples, accountFilter), [samples, accountFilter])
+  // 状态卡的计数也要跟着平台走，否则「已发布 62」但列表只有 30 行会对不上
+  const platformSamples = useMemo(
+    () => (platformFilter === 'all'
+      ? samples
+      : samples.filter((s) => getAccounts(s).some((a) => platformOf(a) === platformFilter))),
+    [samples, platformFilter],
+  )
+  const statusStats = useMemo(() => computeStatusStats(platformSamples, accountFilter), [platformSamples, accountFilter])
   // 与手机版一致：总数扣掉已放弃（「全部」卡用这个活跃数）
   const totalCount = useMemo(
     () => Object.values(statusStats).reduce((a, b) => a + b, 0) - (statusStats.abandoned || 0),
@@ -321,12 +336,13 @@ export function PcSamples() {
 
   // 重置筛选：状态卡 / 账号 / 搜索关键词 / 排序 一次清回默认。
   // hasFilter 只用来控制按钮的可用态与深浅，不影响筛选逻辑。
-  const hasFilter = filter !== 'all' || accountFilter !== 'all' || orderFilter !== 'all' || categoryFilter !== 'all' || keyword !== '' || sortKey !== 'custom'
+  const hasFilter = filter !== 'all' || accountFilter !== 'all' || orderFilter !== 'all' || categoryFilter !== 'all' || keyword !== '' || sortKey !== 'custom' || platformFilter !== 'all'
   const resetFilters = () => {
     setFilter('all')
     setAccountFilter('all')
     setOrderFilter('all')
     setCategoryFilter('all')
+    setPlatformFilter('all')
     setKeyword('')
     setSortKey('custom')
     setSortDir('desc')
@@ -394,6 +410,32 @@ export function PcSamples() {
               </button>
             )
           })}
+
+          {/* 平台筛选（用户要求「这里加一个平台筛选条件」）：贴状态卡行右侧。
+              账号列不再显示「· 抖音 / · 视频号」后缀，改由这颗胶囊区分渠道。
+              状态卡这一行可横向滚动，所以用 sticky 钉在右边，滚到头也不会留白。 */}
+          <span
+            className="pcv-accountbar"
+            style={{
+              marginLeft: 'auto', padding: 0, borderBottom: 'none', gap: 6,
+              flexWrap: 'nowrap', flexShrink: 0, alignItems: 'center',
+              position: 'sticky', right: 0, paddingLeft: 10, background: '#f1f2f4',
+            }}
+          >
+            {[
+              { k: 'all', t: '全部平台' },
+              { k: '抖音', t: '抖音' },
+              { k: '视频号', t: '视频号' },
+            ].map((o) => (
+              <button
+                key={o.k}
+                className={platformFilter === o.k ? 'on' : ''}
+                style={CHIP_TIGHT}
+                title={o.k === 'all' ? '不按平台筛选' : `只看归属「${o.k}」的样品`}
+                onClick={() => setPlatformFilter(o.k)}
+              >{o.t}</button>
+            ))}
+          </span>
         </div>
 
         {filter === 'abandoned' && restorableOrders.length > 0 && (
@@ -510,11 +552,16 @@ export function PcSamples() {
               ) : displayed.map((s) => {
                 const top = getTopStatus(s)
                 const st = SAMPLE_STATUS_LIST.find((x) => x.key === top) || {}
-                const accounts = visAcc(getAccounts(s))
+                const allAccounts = visAcc(getAccounts(s))
+                // 选了平台筛选时，账号列只列该平台的账号（不然筛了「视频号」还看到「富婆」，像没筛干净）。
+                // 发布条数 / 提醒天数仍按样品全部账号算，避免数字跟着筛选跳。
+                const accounts = platformFilter === 'all'
+                  ? allAccounts
+                  : allAccounts.filter((a) => platformOf(a) === platformFilter)
                 const dl = deadlineDesc(s.deadline)
                 // 「发布」列取样品合计（各账号 publishCount 相加），与「发布不足 5 条」提醒同一口径；
                 // 各账号的明细留在 title 里，不占版面（多账号样品原来挤在一格里会溢出到隔壁列）。
-                const publishTotal = accounts.reduce((n, a) => n + (getCounts(s, a).publishCount || 0), 0)
+                const publishTotal = allAccounts.reduce((n, a) => n + (getCounts(s, a).publishCount || 0), 0)
                 // 已过期：整行淡红底 + 首格左侧 3px 红竖条（用户要求「加个明显的背景色」）。
                 // 判定与「已过期 N 天」红字同一口径（isExpired），不会出现底色和文案打架。
                 const overdue = isExpired(s)
@@ -561,7 +608,7 @@ export function PcSamples() {
                            nowrap + overflow:hidden，放不下的账号被裁掉，完整名单在 title 里悬停可看。 */
                         <span
                           style={{ display: 'flex', alignItems: 'center', gap: 5, overflow: 'hidden', whiteSpace: 'nowrap', maxWidth: '100%', minWidth: 0 }}
-                          title={accounts.join(' / ')}
+                          title={allAccounts.map((a) => `${a} · ${platformOf(a)}`).join(' / ')}
                         >
                           {accounts.map((a) => (
                             <span key={a} style={{ display: 'inline-flex', alignItems: 'center', gap: 3, flexShrink: 0 }}>
@@ -569,8 +616,9 @@ export function PcSamples() {
                                 width: 5, height: 5, borderRadius: '50%', flexShrink: 0,
                                 background: (ACCOUNT_COLOR[a] || {}).c || '#c9cdd4',
                               }} />
-                              {/* 账号名不加粗（用户要求）：原来 600 字重在一片正文里太跳，靠圆点区分归属即可 */}
-                              <span style={{ color: '#333a45' }}>{accountWithPlatform(a, hiddenAccounts)}</span>
+                              {/* 账号名不加粗（用户要求），也**不带平台后缀**（用户要求）：
+                                  渠道用状态卡行右边的「平台筛选」区分，这里只留账号名，列更省地方 */}
+                              <span style={{ color: '#333a45' }}>{accountLabel(a, hiddenAccounts)}</span>
                             </span>
                           ))}
                         </span>
