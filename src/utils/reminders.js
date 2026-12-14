@@ -2,12 +2,12 @@
 //
 // 总览页的 Tab 计数与三个列表页的列表内容都从这里取，
 // 避免同一个口径散落在多处、改一处漏一处导致「卡片数字 ≠ 点进去的条数」。
-import { needPublishReminder, isHotAccount, pendingAccounts } from './publish'
+import { needPublishReminder, isHotAccount, pendingAccounts, reminderAccounts, LOW_PUBLISH_LIMIT } from './publish'
 import { getAccounts, isArchivedSample, isShotSample, getTopStatus } from './sampleStatus'
 import { isVideoAccount, cleanAccountOption } from './accounts'
 
-// 发布不足的阈值：某产品发布数低于它即视为「发布不足」
-export const LOW_PUBLISH_LIMIT = 10
+// 阈值与账号分配共用一份，避免「发布不足10」和「发布提醒」的边界漂移
+export { LOW_PUBLISH_LIMIT } from './publish'
 
 // 旧「即将到期」天数窗口常量（保留导出兼容，页面口径已改为全部已拍未发）
 export const EXPIRING_DAYS = 7
@@ -52,26 +52,16 @@ function inPublishReminder(s, orderedSampleIds) {
   // 注意：这里**不**排除「只有视频号」的样品（用户指定「发布提醒（待发）不要跳过」）——
   // 视频号专属品该发视频时也要在这栏提醒；只有高频出单 / 发布不足10 / 已拍未发三栏会跳过它。
   if (!needPublishReminder(s)) return false
-  const due = pendingAccounts(s)
+  // 按账号互斥分配：只有「从未发过」或「发够10条但断更」的账号才归本栏；
+  // 发过 1~9 条的账号归「发布不足10」，不在这里重复（reminderAccounts 内已滤掉高频账号）。
+  const due = reminderAccounts(s)
   if (!due.length) return false
-  // 与「高频出单」按账号粒度互斥：高频到期账号归高频 tab；
-  // 只要还有非高频到期账号，样品就留在发布提醒，卡片只挂这些非高频账号。
-  // 不能按整品判定：一个账号设了高频，不能把另一个普通到期账号的提醒一起吞掉。
-  const nonHotDue = due.filter((a) => !isHotAccount(s, a))
-  if (!nonHotDue.length) return false
   // 没拍过视频的不进发布提醒（已拍未发 tab 统一按状态盯）
   if (!isShotSample(s)) return false
   // 与「已拍未发」整品互斥：全部账号都还没发布过的样品归已拍未发 tab，
   // 不在发布提醒里重复提醒；只要有任一账号发过视频（代表态为已发布），仍按下面的账号粒度分流。
   if (getTopStatus(s) === 'shot') return false
-
-  // 互斥口径：出过单的 → 进发布提醒；没出单的 → 归发布不足10
-  if (orderedSampleIds.has(s.id)) return true
-
-  // 没出单：只要还有账号从没发过（publishCount=0），这个样品就进发布提醒，
-  // 卡片只挂这些待发账号（reminderAccounts）。
-  const accs = getAccounts(s)
-  return accs.some((a) => (Number(s?.countsByAccount?.[a]?.publishCount) || 0) === 0)
+  return true
 }
 
 export function selectPublishReminders(samples, orders = []) {

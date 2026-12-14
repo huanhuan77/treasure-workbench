@@ -8,6 +8,9 @@ export const N_PUBLISH_DAYS = 7
 // 「出过单就要发满 N 条」的目标条数（needPublishReminder 最后一条「催更」用它，
 // 提醒卡片上给用户看的文案也用同一个常量，避免两处数字漂移）。
 export const REMIND_PUBLISH_TARGET = 10
+// 「发布不足10」阈值，同时用于发布提醒的账号互斥分配：
+// 0 条归发布提醒、1~9 条归发布不足10、≥10 条断更仍归发布提醒。
+export const LOW_PUBLISH_LIMIT = 10
 // 「这个账号今天发了够不够」：发布计划卡片上用来自动打勾。
 // 口径 = 只看当天（publishDate 就是当天）的发布记录，按记录的 qty 累加（未填按 1 条）。
 export const DAILY_PUBLISH_TARGET = 5
@@ -183,23 +186,24 @@ export function hotReminderDays(sample) {
 
 // 「发布提醒」这一行该显示哪些账号（以及按谁算未发布天数）。
 //
-// 口径：
-//   ① **从未发过**这个品的账号 → 一定要列（真正需要动手的就是它们）；
-//   ② **已到该发天数**（超 N 天没发）的账号 → 也要列。
-//      原来是「只要有没有发过的账号就只列它」，会把同样到天数的其他账号漏掉，
-//      用户反馈「另外的账号怎么没提醒呢」——所以改成两者的并集。
-//      （副作用：某个账号刚在 N 天内发过就不在其中，不会出现「发过还要再发」。）
-//   ③ 都不满足 → 退回全部账号，避免账号列空着。
+// 按**账号互斥分配**（2026-12-14 用户口径），同一账号不同时占用两个 Tab：
+//   ① publishCount = 0（从未发过）→ 归「发布提醒」，催首条；
+//   ② 0 < publishCount < 10（发过但不足）→ 归「发布不足10」，不在这里重复；
+//   ③ publishCount ≥ 10 但已到该账号提醒天数（断更）→ 仍归「发布提醒」，催复更。
+//   都不满足 → 返回空（不再退回全部账号，否则又会和「发布不足10」重复）。
+// 高频（≤5 天）到期账号归「高频出单」tab，不在发布提醒卡片里并列。
 export function reminderAccounts(sample) {
   const accs = getAccounts(sample)
   if (!accs.length) return []
   const counts = (sample && sample.countsByAccount) || {}
-  // 同上：不再按 execByAccount='abandoned' 过滤（那个老字段界面上看不到也改不了）
-  const never = accs.filter((a) => (Number(counts[a]?.publishCount) || 0) === 0)
-  const stale = pendingAccounts(sample)
-  const due = accs.filter((a) => never.includes(a) || stale.includes(a))
-  if (!due.length) return accs
-  // 高频（≤5 天）到期账号归「高频出单」tab，不在发布提醒卡片里并列
+  // 不再按 execByAccount='abandoned' 过滤（那个老字段界面上看不到也改不了）
+  const due = accs.filter((a) => {
+    const n = Number(counts[a]?.publishCount) || 0
+    if (n === 0) return true
+    if (n < LOW_PUBLISH_LIMIT) return false
+    return accountDue(sample, a)
+  })
+  if (!due.length) return []
   return due.filter((a) => !isHotAccount(sample, a))
 }
 
