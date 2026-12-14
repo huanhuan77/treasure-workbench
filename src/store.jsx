@@ -3977,6 +3977,25 @@ function aggregatePublish(samples, records) {
   })
 }
 
+// 比较两版「按账号发布统计」是否等价（忽略对象键顺序），用于判断是否需要 bump updatedAt。
+function sameAccountCounts(a, b) {
+  const A = a || {}, B = b || {}
+  const keys = Object.keys(A)
+  if (keys.length !== Object.keys(B).length) return false
+  const num = (v) => Number(v) || 0
+  const str = (v) => String(v || '')
+  for (const k of keys) {
+    if (!Object.prototype.hasOwnProperty.call(B, k)) return false
+    const x = A[k] || {}, y = B[k] || {}
+    if (num(x.publishCount) !== num(y.publishCount)) return false
+    if (num(x.orderCount) !== num(y.orderCount)) return false
+    if (str(x.lastPublishAt) !== str(y.lastPublishAt)) return false
+    if (str(x.lastOrderAt) !== str(y.lastOrderAt)) return false
+    if (num(x.publishesSinceLastOrder) !== num(y.publishesSinceLastOrder)) return false
+  }
+  return true
+}
+
 // 由发布记录重算样品按账号统计（发布历史/最近发布/发布条数），保留各账号出单数。
 // 纯函数，模块级导出以便回归脚本直连；组件内通过同名闭包引用。
 export function recomputeSamplePublishPure(samples, records) {
@@ -4053,18 +4072,32 @@ export function recomputeSamplePublishPure(samples, records) {
     // 否则「已发布」会被 isShot:false 压回「未拍」（用户反馈）。
     const needShot = agg.publishCount > 0 && sm.isShot !== true
     if (!changed && !needShot) return sm
+    const publishHistory = list && list.length
+      ? list.map((r) => ({ recordId: r.id, publishDate: r.publishDate, accounts: r.accounts || [], qty: recordQty(r.qty) }))
+      : []
     const next = {
       ...sm,
       countsByAccount,
-      publishHistory: list && list.length
-        ? list.map((r) => ({ recordId: r.id, publishDate: r.publishDate, accounts: r.accounts || [], qty: recordQty(r.qty) }))
-        : [],
+      publishHistory,
       ...(needShot ? { isShot: true } : {}),
     }
     next.publishCount = agg.publishCount
     next.orderCount = agg.orderCount
     next.lastPublishAt = agg.lastPublishAt
     next.status = recomputeTopStatus(next)
+    // 统计真变了才 bump updatedAt：Gist 同步按 updatedAt 做 LWW（同时间戳云端胜出，
+    // 见 sync.js mergeArrayById）。此前回写了 countsByAccount 却不动时间戳，
+    // 刚记的发布数会在同步时被云端旧快照盖回 0（发布记录 4 条但样品统计 0）。
+    // 只在真变化时才 bump，避免每次打开页面都无谓触发一轮同步。
+    const statsChanged =
+      (Number(next.publishCount) || 0) !== (Number(sm.publishCount) || 0) ||
+      (Number(next.orderCount) || 0) !== (Number(sm.orderCount) || 0) ||
+      String(next.lastPublishAt || '') !== String(sm.lastPublishAt || '') ||
+      String(next.status || '') !== String(sm.status || '') ||
+      next.isShot !== sm.isShot ||
+      JSON.stringify(publishHistory) !== JSON.stringify(sm.publishHistory || []) ||
+      !sameAccountCounts(countsByAccount, sm.countsByAccount)
+    if (statsChanged) next.updatedAt = Math.max(Number(sm.updatedAt) || 0, Date.now())
     return next
   })
 }
