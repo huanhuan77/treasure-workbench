@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { useStore } from '../../store'
 import { useToast } from '../../components/Toast'
-import { ACCOUNTS, ACCOUNT_COLOR, getAccounts, accountWithPlatform, cleanAccountOption } from '../../utils/accounts'
+import { ACCOUNTS, ACCOUNT_COLOR, getAccounts, accountWithPlatform, accountLabel, cleanAccountOption } from '../../utils/accounts'
 import { getCounts, hasPublished, isArchivedSample } from '../../utils/sampleStatus'
 import { recordQty } from '../../utils/helpers'
 
@@ -306,14 +306,16 @@ export function AdQueueCard() {
                       overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap',
                     }}
                   >{a.name}</span>
-                  {/* 账号：直接用账号主题色给文字上色，不再加圆点（与「发布计划」一致） */}
+                  {/* 账号：直接用账号主题色给文字上色，不再加圆点（与「发布计划」一致）。
+                      这里**不带平台后缀**（用户要求）：卡片窄，「晚梨 · 抖音」这种占太多宽度，
+                      省下来的位置全给产品名；平台在「打开样品 / 发布记录」里都能看到。 */}
                   <span
-                    title={a.account}
+                    title={accountWithPlatform(a.account, hiddenAccounts)}
                     style={{
-                      flexShrink: 0, maxWidth: 76, fontSize: 11, fontWeight: 600, color: col.c,
+                      flexShrink: 0, maxWidth: 58, fontSize: 11, fontWeight: 600, color: col.c,
                       overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap',
                     }}
-                  >{accountWithPlatform(a.account, hiddenAccounts)}</span>
+                  >{accountLabel(a.account, hiddenAccounts)}</span>
                   <span style={{ flexShrink: 0, fontSize: 11, color: '#b0b6bf', fontVariantNumeric: 'tabular-nums' }}>
                     {(a.publishDate || '').slice(5) || '—'}
                   </span>
