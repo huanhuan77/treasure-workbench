@@ -411,15 +411,15 @@ export function PcSamples() {
             )
           })}
 
-          {/* 平台筛选（用户要求「这里加一个平台筛选条件」）：贴状态卡行右侧。
-              账号列不再显示「· 抖音 / · 视频号」后缀，改由这颗胶囊区分渠道。
-              状态卡这一行可横向滚动，所以用 sticky 钉在右边，滚到头也不会留白。 */}
+          {/* 平台筛选：**紧跟状态卡**，不再用 marginLeft:auto 顶到行末
+              （用户反馈：中间空出一大片，看着像两块不相干的东西）。
+              账号列不再显示「· 抖音 / · 视频号」后缀，改由这颗胶囊区分渠道。 */}
+          <span style={{ width: 1, height: 20, background: 'rgba(15,23,42,0.10)', flexShrink: 0, margin: '0 2px' }} />
           <span
             className="pcv-accountbar"
             style={{
-              marginLeft: 'auto', padding: 0, borderBottom: 'none', gap: 6,
+              padding: 0, borderBottom: 'none', gap: 6,
               flexWrap: 'nowrap', flexShrink: 0, alignItems: 'center',
-              position: 'sticky', right: 0, paddingLeft: 10, background: '#f1f2f4',
             }}
           >
             {[
