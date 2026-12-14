@@ -50,7 +50,7 @@ const SORT_DEFAULT_DIR = { receiveDate: 'desc', deadline: 'asc' }
 // 这里只把「卡片 + 一堆彩色标签」重排成「筛选条 + 紧凑表格」。
 export function PcSamples() {
   const navigate = useNavigate()
-  const { samples, orders, hiddenAccounts, addPublishRecord, restoreSample, restoreOrderSamples } = useStore()
+  const { samples, orders, hiddenAccounts, addPublishRecord, restoreSample, restoreOrderSamples, updateSample } = useStore()
   const { show } = useToast()
   // 「隐藏账号」= 名字打星号，不筛选（用户明确「是账号显示星号，不是筛选」）
   const visAcc = useCallback((arr) => (arr || []).map(cleanAccountOption).filter(Boolean), [])
@@ -498,8 +498,8 @@ export function PcSamples() {
                 <th style={{ width: 120 }}>链接</th>
                 {/* 备注：弹窗里能填但列表一直没展示（用户反馈「怎么没显示备注」） */}
                 <th style={{ width: 100 }}>备注</th>
-                {/* 操作列：用户要求调小（只放「新建计划 / 编辑」两个按钮，约需 128px 内容宽） */}
-                <th style={{ width: 160 }}>操作</th>
+                {/* 操作列：待拍样品多一个「标记已拍」，所以 160 → 228（总宽不变原则让给横向滚动） */}
+                <th style={{ width: 228 }}>操作</th>
               </tr>
             </thead>
             <tbody>
@@ -726,6 +726,13 @@ export function PcSamples() {
                           onClick={() => { restoreSample(s.id); show('已恢复到在跟列表', 'success') }}
                           title="取消归档，移回在跟样品列表"
                         >恢复</button>
+                      )}
+                      {top === 'arrived' && (
+                        <button
+                          className="pcv-btn pcv-btn-ghost pcv-btn-ghost--pink"
+                          onClick={() => { updateSample(s.id, { isShot: true }); show('已标记为已拍', 'success') }}
+                          title="拍过了：状态从「待拍」变成「已拍未发」，发布后自动转「已发布」"
+                        >标记已拍</button>
                       )}
                       {top === 'shot' && isWechatOnly(s) && (
                         <button
