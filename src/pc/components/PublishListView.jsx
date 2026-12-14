@@ -29,7 +29,9 @@ export function PublishListView({ keyword = '', account = '' }) {
   const { publishRecords, samples, deletePublishRecord, updatePublishRecord, hiddenAccounts } = useStore()
 
   const [dateRange, setDateRange] = useState('today')   // 默认「今天」（用户要求：进页面先看今日发布）
-  const [sortKey, setSortKey] = useState('countDesc')
+  // 默认按「最近发布」倒序（用户要求「按时间排序」）：进来先看新发的，
+  // 想按总量看再点「发布条数」表头切过去。
+  const [sortKey, setSortKey] = useState('dateDesc')
   const [detailKey, setDetailKey] = useState('')
   const [delTarget, setDelTarget] = useState(null)
   const [dateEdit, setDateEdit] = useState(null)
@@ -88,6 +90,9 @@ export function PublishListView({ keyword = '', account = '' }) {
         return { ...g, dates, qty }
       })
       .sort((a, b) => {
+        // 时间优先：最近发布倒序（默认）/ 正序
+        if (sortKey === 'dateAsc') return byDate(a, b, 'asc') || (b.qty - a.qty)
+        if (sortKey === 'dateDesc') return byDate(a, b, 'desc') || (b.qty - a.qty)
         if (sortKey === 'countAsc') return (a.qty - b.qty) || byDate(a, b, 'desc')
         return (b.qty - a.qty) || byDate(a, b, 'desc')
       })
@@ -189,7 +194,15 @@ export function PublishListView({ keyword = '', account = '' }) {
         <table className="pcv-table">
           <thead>
             <tr>
-              <th style={{ width: 220 }}>最近发布</th>
+              {/* 「最近发布」可点：在「最新在前 / 最早在前」之间切（默认最新在前） */}
+              <th
+                style={{ width: 220 }}
+                className="pcv-th-sort"
+                title="点一下切换「最新在前 / 最早在前」"
+                onClick={() => setSortKey((k) => (k === 'dateDesc' ? 'dateAsc' : 'dateDesc'))}
+              >
+                最近发布{sortKey === 'dateAsc' ? ' ↑' : sortKey === 'dateDesc' ? ' ↓' : ''}
+              </th>
               <th style={{ width: 340 }}>产品</th>
               <th style={{ width: 160 }}>账号</th>
               <th
@@ -197,7 +210,7 @@ export function PublishListView({ keyword = '', account = '' }) {
                 className="pcv-th-sort"
                 onClick={() => setSortKey((k) => (k === 'countDesc' ? 'countAsc' : 'countDesc'))}
               >
-                发布条数{sortKey === 'countAsc' ? ' ↑' : ' ↓'}
+                发布条数{sortKey === 'countAsc' ? ' ↑' : sortKey === 'countDesc' ? ' ↓' : ''}
               </th>
               <th style={{ width: 100 }}>天数</th>
               <th style={{ width: 130 }}>操作</th>
