@@ -70,11 +70,15 @@ export function CloudActions({ vertical = false }) {
       return
     }
     syncingRef.current = true
-    // 静默自动同步不接管按钮文案：以前一打开页面按钮就变「同步中…」，
-    // 每次都要挂 4~5 秒，看着像卡住了。自动同步在后台跑，按钮保持原样可用。
+    // 同步状态照样要能看见，但不能一打开就挂着「同步中…」好几秒：
+    // 手动点同步立刻显示；自动同步等 1.2 秒才显示 —— 正常几百毫秒就完成时不闪，
+    // 真拖慢了（网络差/数据大）仍会亮「同步中…」，让人知道它还在跑。
+    let autoIndicatorTimer = null
     if (!silent) {
       setSyncing(true)
       setManualSyncing(true)
+    } else {
+      autoIndicatorTimer = setTimeout(() => setSyncing(true), 1200)
     }
     try {
       const gistId = localStorage.getItem('backup_gist_id')
@@ -107,6 +111,7 @@ export function CloudActions({ vertical = false }) {
     } catch (e) {
       if (!silent) show('同步失败：' + e.message, 'error')
     } finally {
+      if (autoIndicatorTimer) clearTimeout(autoIndicatorTimer)
       syncingRef.current = false
       setSyncing(false)
       if (pendingManualRef.current) {
