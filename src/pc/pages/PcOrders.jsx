@@ -149,7 +149,16 @@ export function PcOrders() {
           title="按产品名搜索（包含匹配）"
         />
         {productFilter && <button className="pcv-btn-text" onClick={() => setProductFilter('')} title="清空搜索">×</button>}
-        <button className="pcv-btn" onClick={() => { setPrefill(accountFilter ? { account: accountFilter } : {}); setOrderOpen(true) }}>记出单</button>
+        <button
+          className="pcv-btn"
+          title="记一笔出单：日期默认用月历上选中的那一天"
+          onClick={() => {
+            // 日期跟月历上选中的格子走：点了 12 号就记 12 号，
+            // 没特意选时 selDate 仍是「昨天」（出单基本是事后补记，原来的默认口径不变）
+            setPrefill({ ...(accountFilter ? { account: accountFilter } : {}), date: selDate })
+            setOrderOpen(true)
+          }}
+        >记出单</button>
       </div>
 
       <div className="pcv-body pcv-body--fill">
