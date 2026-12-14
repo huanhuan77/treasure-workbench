@@ -1,6 +1,8 @@
 import { useMemo, useState } from 'react'
 import { useToast } from '../../components/Toast'
+import { useStore } from '../../store'
 import { recordDelete } from '../../utils/sync'
+import { syncTodoOnDone } from '../../utils/dailyPlanLink'
 
 // PC 版「每日计划」—— 只做历史的整月日历，版式照「年备忘录」那张月历。
 // 顶部原来那条「今日 / 明日 / 历史」切换已被用户要求整条去掉：这一页固定就是历史日历。
@@ -41,6 +43,7 @@ function dateLabel(dateStr, today) {
 
 export function PcDaily() {
   const { show } = useToast()
+  const { updateTodo } = useStore()
   const today = todayStr()
 
   const [data, setData] = useState(load)
@@ -62,7 +65,11 @@ export function PcDaily() {
 
   const toggleDay = (date, id) => {
     const list = data[date]?.tasks || []
-    sync(list.map((t) => (t.id === id ? { ...t, done: !t.done, updatedAt: Date.now() } : t)), date)
+    const target = list.find((t) => t.id === id)
+    const nextDone = target ? !target.done : false
+    sync(list.map((t) => (t.id === id ? { ...t, done: nextDone, updatedAt: Date.now() } : t)), date)
+    // 勾完成且这条来自待办 → 对应待办也勾完成（取消勾选不动待办）
+    syncTodoOnDone({ ...target, done: nextDone }, updateTodo)
   }
   const removeDay = (date, id) => {
     const list = data[date]?.tasks || []

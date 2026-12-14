@@ -13,6 +13,7 @@ import { SampleDialog } from '../components/SampleDialog'
 import { AdQueueCard } from '../components/AdQueueCard'
 import { PublishPlanCard } from '../components/PublishPlanCard'
 import { TodayPlanCard } from '../components/TodayPlanCard'
+import { TodoToPlanButton } from '../../components/TodoToPlanButton'
 import QtyDetailModal from '../components/QtyDetailModal'
 import PlanBadge from '../../components/PlanBadge'
 
@@ -639,6 +640,8 @@ export function PcDashboard() {
                         overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap',
                       }}>{t.title}</span>
                       <DueTag due={t.due} />
+                      {/* 待办 → 今日计划：一键加进今天的计划（再点移除） */}
+                      <TodoToPlanButton todo={t} compact />
                       <div style={{ flex: 1 }} />
                     </div>
                   ))}

@@ -12,6 +12,7 @@ import { SAMPLE_STATUS, getAutoAbandonedAccounts, hasPublished, getCounts, isArc
 import { DueTag } from '../components/DueTag'
 import PlanBadge from '../components/PlanBadge'
 import { TodayPlanCard } from '../components/TodayPlanCard'
+import { TodoToPlanButton } from '../components/TodoToPlanButton'
 import { SampleForm } from '../components/SampleForm'
 import { useIsDesktop } from '../utils/useIsDesktop'
 import { syncAll } from '../utils/sync'
@@ -1059,6 +1060,8 @@ export function DashboardPage() {
                   <span style={{ flex: 1, minWidth: 0, fontSize: '12.5px', color: t.done ? '#94a3b8' : '#111', textDecoration: t.done ? 'line-through' : 'none', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{t.title}</span>
                   {/* 已完成的待办不再显示截止/过期时间 */}
                   {!t.done && <DueTag due={t.due} />}
+                  {/* 待办 → 今日计划：一键加进今天的计划（再点移除） */}
+                  <TodoToPlanButton todo={t} compact />
                 </div>
               ))}
             </div>

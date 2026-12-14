@@ -5,7 +5,9 @@ import { SortableContext, useSortable, verticalListSortingStrategy, arrayMove } 
 import { CSS } from '@dnd-kit/utilities'
 import { Modal, glassStyle } from '../components/Modal'
 import { useToast } from '../components/Toast'
+import { useStore } from '../store'
 import { recordDelete, markLocalDirty } from '../utils/sync'
+import { syncTodoOnDone } from '../utils/dailyPlanLink'
 import { mapAccount } from '../utils/accounts'
 
 const STORAGE_KEY = 'daily_plan_v1'
@@ -118,6 +120,7 @@ function SortableTaskRow({ task, onToggle, onDelete }) {
 export function DailyPlanPage() {
   const navigate = useNavigate()
   const { show } = useToast()
+  const { updateTodo } = useStore()
   const [data, setData] = useState(loadData)
   const today = getToday()
   const tomorrow = addDays(today, 1)
@@ -252,9 +255,13 @@ const ACCOUNT_CARD_COLOR = {
 
   const toggleTask = (id) => {
     const cur = freshTasks()
-    const newTasks = cur.map(t => t.id === id ? { ...t, done: !t.done, updatedAt: Date.now() } : t)
+    const target = cur.find(t => t.id === id)
+    const nextDone = target ? !target.done : false
+    const newTasks = cur.map(t => t.id === id ? { ...t, done: nextDone, updatedAt: Date.now() } : t)
     setTasks(newTasks)
     sync(newTasks)
+    // 勾完成且这条来自待办 → 对应待办也勾完成（取消勾选不动待办）
+    syncTodoOnDone({ ...target, done: nextDone }, updateTodo)
   }
 
   const deleteTask = (id) => {
@@ -269,10 +276,14 @@ const ACCOUNT_CARD_COLOR = {
   const historyPlan = historyDate ? (data[historyDate] || { tasks: [] }) : null
   const toggleHistoryTask = (id) => {
     if (!historyDate) return
-    const newTasks = (historyPlan.tasks || []).map(t => t.id === id ? { ...t, done: !t.done, updatedAt: Date.now() } : t)
+    const cur = historyPlan.tasks || []
+    const target = cur.find(t => t.id === id)
+    const nextDone = target ? !target.done : false
+    const newTasks = cur.map(t => t.id === id ? { ...t, done: nextDone, updatedAt: Date.now() } : t)
     const nd = { ...data, [historyDate]: { ...historyPlan, tasks: newTasks } }
     setData(nd)
     saveData(nd)
+    syncTodoOnDone({ ...target, done: nextDone }, updateTodo)
   }
 
   const handleDragEnd = (event) => {

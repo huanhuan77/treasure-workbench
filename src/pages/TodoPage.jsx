@@ -4,6 +4,7 @@ import { useStore } from '../store'
 import { useToast } from '../components/Toast'
 import { ConfirmModal, Modal, Field, inputStyle, glassStyle } from '../components/Modal'
 import { DueTag } from '../components/DueTag'
+import { TodoToPlanButton } from '../components/TodoToPlanButton'
 import { DraggableFab } from '../components/DraggableFab'
 
 // 待办事项：独立于「每日计划」的待办池，截止日期可有可无
@@ -173,6 +174,8 @@ export function TodoPage() {
                   {/* 已完成的待办不再显示截止/过期时间 */}
                   {!t.done && <DueTag due={t.due} />}
                 </div>
+                {/* 待办 → 今日计划：一键加进今天的计划（再点移除） */}
+                <TodoToPlanButton todo={t} />
                 <button onClick={() => openEdit(t)} style={{
                   flexShrink: 0, border: 'none', background: 'rgba(236,72,153,0.10)', color: '#db2777',
                   width: '26px', height: '26px', borderRadius: '50%', fontSize: '13px', lineHeight: 1, cursor: 'pointer',

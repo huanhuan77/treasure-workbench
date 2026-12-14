@@ -1,7 +1,9 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useToast } from '../../components/Toast'
+import { useStore } from '../../store'
 import { markLocalDirty } from '../../utils/sync'
+import { syncTodoOnDone } from '../../utils/dailyPlanLink'
 
 // 总览上的「今日计划」小卡：数据源和「每日计划」页完全同一份（localStorage 的 daily_plan_v1），
 // 这里只做当天任务的勾选 + 进度，改动立刻写回同一个 key 并广播 dailyPlanUpdated，
@@ -35,6 +37,7 @@ const loadTasks = (date) => {
 export function TodayPlanCard() {
   const navigate = useNavigate()
   const { show } = useToast()
+  const { updateTodo } = useStore()
   // 'today' | 'tomorrow'：只影响这张卡读写哪天的计划
   const [day, setDay] = useState('today')
   const planDate = dateOf(day)
@@ -87,7 +90,11 @@ export function TodayPlanCard() {
   const toggle = (id) => {
     const fresh = loadTasks(planDate)
     const base = fresh.length ? fresh : tasks
-    commit(base.map((t) => (t.id === id ? { ...t, done: !t.done, updatedAt: Date.now() } : t)))
+    const target = base.find((t) => t.id === id)
+    const nextDone = target ? !target.done : false
+    commit(base.map((t) => (t.id === id ? { ...t, done: nextDone, updatedAt: Date.now() } : t)))
+    // 勾完成且这条来自待办 → 把对应待办也勾完成（取消勾选不动待办）
+    syncTodoOnDone({ ...target, done: nextDone }, updateTodo)
   }
 
   const addBatch = () => {

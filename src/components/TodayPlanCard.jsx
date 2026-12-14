@@ -1,5 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
+import { useStore } from '../store'
 import { markLocalDirty } from '../utils/sync'
+import { syncTodoOnDone } from '../utils/dailyPlanLink'
 
 // 手机版总览的「今日计划」卡：和「每日计划」页同一份数据（localStorage 的 daily_plan_v1），
 // 可直接勾选；改动立刻写回并广播 dailyPlanUpdated，两边永远一致。
@@ -31,6 +33,7 @@ const loadTasks = (date) => {
 }
 
 export function TodayPlanCard({ onManage, onToast }) {
+  const { updateTodo } = useStore()
   // 'today' | 'tomorrow'：只影响这张卡读写哪天的计划
   const [day, setDay] = useState('today')
   const planDate = dateOf(day)
@@ -82,7 +85,11 @@ export function TodayPlanCard({ onManage, onToast }) {
   const toggle = (id) => {
     const fresh = loadTasks(planDate)
     const base = fresh.length ? fresh : tasks
-    commit(base.map((t) => (t.id === id ? { ...t, done: !t.done, updatedAt: Date.now() } : t)))
+    const target = base.find((t) => t.id === id)
+    const nextDone = target ? !target.done : false
+    commit(base.map((t) => (t.id === id ? { ...t, done: nextDone, updatedAt: Date.now() } : t)))
+    // 勾完成且这条来自待办 → 把对应待办也勾完成（取消勾选不动待办）
+    syncTodoOnDone({ ...target, done: nextDone }, updateTodo)
   }
 
   const addBatch = () => {

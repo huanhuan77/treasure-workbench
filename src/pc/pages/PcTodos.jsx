@@ -4,6 +4,7 @@ import { useStore } from '../../store'
 import { useToast } from '../../components/Toast'
 import { ConfirmModal } from '../../components/Modal'
 import { DueTag } from '../../components/DueTag'
+import { TodoToPlanButton } from '../../components/TodoToPlanButton'
 
 // PC 版待办清单。
 // 数据与语义照抄手机版 TodoPage：store 的 todos / addTodo / updateTodo / deleteTodo，
@@ -174,6 +175,8 @@ export function PcTodos() {
                   overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap',
                 }}>{typeof t.title === 'string' || typeof t.title === 'number' ? t.title : ''}</span>
                 {!t.done && <DueTag due={t.due} />}
+                {/* 待办 → 今日计划：一键加进今天的计划（再点移除） */}
+                <TodoToPlanButton todo={t} />
                 {/* 「编辑 / 删除」紧跟日期靠左（用户反馈：原来被 spacer 顶到整行最右端，
                     一屏宽下要横跨半屏去点）。剩余空白留在按钮后面。
                     再右移 30px（用户要求）：和日期之间留出一点呼吸，不再紧贴着 */}
