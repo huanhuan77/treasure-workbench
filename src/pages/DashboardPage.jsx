@@ -578,7 +578,7 @@ export function DashboardPage() {
   // ── 待投流：从「已发布」样品里挑（样品 × 账号），带出该账号最新发布时间
   const AD_STATUSES = ['未投流', '已投流', '暂停']
   const AD_STATUS_COLOR = {
-    '未投流': { c: '#b45309', bg: '#fef3c7' },
+    '未投流': { c: '#be185d', bg: '#fce7f3' },
     '已投流': { c: '#059669', bg: '#d1fae5' },
     '暂停': { c: '#6b7280', bg: '#f3f4f6' },
   }
@@ -1381,7 +1381,7 @@ export function DashboardPage() {
             <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
               <span style={{ fontSize: '13px', fontWeight: 700, color: '#111' }}>待投流</span>
               {adList.length > 0 && (
-                <span style={{ fontSize: '11px', fontWeight: 700, color: '#b45309', padding: '1px 7px', borderRadius: '8px', background: '#fef3c7' }}>
+                <span style={{ fontSize: '11px', fontWeight: 700, color: '#be185d', padding: '1px 7px', borderRadius: '8px', background: '#fce7f3' }}>
                   {adList.filter((a) => a.status === '未投流').length} 待投
                 </span>
               )}

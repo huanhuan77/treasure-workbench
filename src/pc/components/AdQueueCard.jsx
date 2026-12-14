@@ -11,7 +11,7 @@ import { recordQty } from '../../utils/helpers'
 //   · 状态：未投流 / 已投流 / 暂停，行内下拉即改
 const AD_STATUSES = ['未投流', '已投流', '暂停']
 const AD_STATUS_COLOR = {
-  '未投流': { c: '#b45309', bg: '#fef3c7' },
+  '未投流': { c: '#be185d', bg: '#fce7f3' },
   '已投流': { c: '#059669', bg: '#d1fae5' },
   '暂停': { c: '#6b7280', bg: '#f3f4f6' },
 }
@@ -184,7 +184,7 @@ export function AdQueueCard() {
         <div className="pcv-card-h" style={{ flexWrap: 'wrap', rowGap: 8 }}>
           <span style={{ whiteSpace: 'nowrap' }}>待投流</span>
           {list.length > 0 && (
-            <span className="pcv-chip" style={{ background: '#fef3c7', color: '#b45309' }}>{pendingCount} 待投</span>
+            <span className="pcv-chip" style={{ background: '#fce7f3', color: '#be185d' }}>{pendingCount} 待投</span>
           )}
           {/* 条数只算列表里看得到的（已投流的不算，否则「共 3 条」但只显示 2 行） */}
           <span style={{ fontSize: 12, fontWeight: 400, color: '#94a3b8', whiteSpace: 'nowrap' }}>共 {accFiltered.length} 条</span>
