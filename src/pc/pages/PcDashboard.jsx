@@ -640,9 +640,10 @@ export function PcDashboard() {
                         overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap',
                       }}>{t.title}</span>
                       <DueTag due={t.due} />
+                      {/* 撑开的空白放按钮前面 → 「+ 今日」顶到整行最右（用户要求） */}
+                      <div style={{ flex: 1 }} />
                       {/* 待办 → 今日计划：一键加进今天的计划（再点移除） */}
                       <TodoToPlanButton todo={t} compact />
-                      <div style={{ flex: 1 }} />
                     </div>
                   ))}
                 </div>
