@@ -70,8 +70,12 @@ export function CloudActions({ vertical = false }) {
       return
     }
     syncingRef.current = true
-    setSyncing(true)
-    if (!silent) setManualSyncing(true)
+    // 静默自动同步不接管按钮文案：以前一打开页面按钮就变「同步中…」，
+    // 每次都要挂 4~5 秒，看着像卡住了。自动同步在后台跑，按钮保持原样可用。
+    if (!silent) {
+      setSyncing(true)
+      setManualSyncing(true)
+    }
     try {
       const gistId = localStorage.getItem('backup_gist_id')
       const before = {
@@ -84,7 +88,8 @@ export function CloudActions({ vertical = false }) {
       const result = await syncAll(tk, gistId)
       if (result.gistId) localStorage.setItem('backup_gist_id', result.gistId)
       const merged = result.merged?.['blogger_workbench_data_v1'] || {}
-      applySyncResult(merged)
+      // skipped：云端与本机都无变化，syncAll 已直接返回本机数据，不必整组替换
+      if (!result.skipped) applySyncResult(merged)
       const now = Date.now()
       localStorage.setItem(LAST_AUTO_KEY, String(now))
       setLastSyncAt(new Date(now))
@@ -108,7 +113,8 @@ export function CloudActions({ vertical = false }) {
         pendingManualRef.current = false
         // 在途的静默同步结束了，补上用户刚才手动点的那次（遮罩保持到这次跑完）
         runSync({ silent: false })
-      } else {
+      } else if (!silent) {
+        // 只有手动那次负责收掉遮罩，静默同步不能顺手关掉用户看到的遮罩
         setManualSyncing(false)
       }
     }

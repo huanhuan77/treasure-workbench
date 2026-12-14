@@ -2,7 +2,7 @@ import { createContext, useContext, useEffect, useState, useCallback, useRef } f
 import { DEFAULT_SENSITIVE_WORDS, generateTopics } from './utils/copyGenerator'
 import { todayStr, addDays, recordQty } from './utils/helpers'
 import { isHotAccount, sampleDays, accountDue } from './utils/publish'
-import { recordDelete, clearDelete, setWordTime, syncAll, GIST_ID_KEY, LAST_SYNC_KEY } from './utils/sync'
+import { recordDelete, clearDelete, setWordTime, syncAll, GIST_ID_KEY, LAST_SYNC_KEY, markLocalDirty } from './utils/sync'
 import { getStoredToken } from './utils/cloudBackup'
 import { dedupeCopies, dedupeProducts } from './utils/dedupe'
 import { ACCOUNT_MAP, mapAccount, isLegacyAccount } from './utils/accounts'
@@ -3353,24 +3353,32 @@ function loadData() {
       }
     } catch(e) { console.warn('[v27] 同步湿轻饮失败:', e) }
     // v28：湿轻浴文案格式修正（替换为逐条短钩子）
+    // 加版本门：以前没有门，每次打开都重跑一遍，把整个产品的文案替换掉，
+    // 还会给每条重新生成随机 id —— 数据每次都在变，于是每次打开都要重新同步/上传，
+    // 云端还会不断累积重复记录。迁移只该在从旧版本升级时跑一次。
     try {
-      for (const prod of productsFinal) {
-        if (prod.id !== 'p_shiqinyu') continue
-        const preset = defaultData.products.find((p) => p.id === 'p_shiqinyu')
-        if (preset && Array.isArray(preset.copies)) {
-          prod.copies = preset.copies.map((c) => ({ ...c, id: undefined }))
-          console.log('[v28] 替换湿轻浴文案', prod.copies.length, '条')
+      if (Number(savedVersion() || 0) < 28) {
+        for (const prod of productsFinal) {
+          if (prod.id !== 'p_shiqinyu') continue
+          const preset = defaultData.products.find((p) => p.id === 'p_shiqinyu')
+          if (preset && Array.isArray(preset.copies)) {
+            // 保留 preset 里稳定的 id，别再改成 undefined（下游会重新随机生成）
+            prod.copies = preset.copies.map((c) => ({ ...c, id: c.id || uid() }))
+            console.log('[v28] 替换湿轻浴文案', prod.copies.length, '条')
+          }
         }
       }
     } catch(e) { console.warn('[v28] 替换湿轻浴失败:', e) }
-    // v29：写入湿轻浴直播素材文案
+    // v29：写入湿轻浴直播素材文案（同样加版本门，只跑一次）
     try {
-      for (const prod of productsFinal) {
-        if (prod.id !== 'p_shiqinyu') continue
-        const preset = defaultData.products.find((p) => p.id === 'p_shiqinyu')
-        if (preset && Array.isArray(preset.copies)) {
-          prod.copies = preset.copies.map((c) => ({ ...c }))
-          console.log('[v29] 写入湿轻浴文案', prod.copies.length, '条')
+      if (Number(savedVersion() || 0) < 29) {
+        for (const prod of productsFinal) {
+          if (prod.id !== 'p_shiqinyu') continue
+          const preset = defaultData.products.find((p) => p.id === 'p_shiqinyu')
+          if (preset && Array.isArray(preset.copies)) {
+            prod.copies = preset.copies.map((c) => ({ ...c }))
+            console.log('[v29] 写入湿轻浴文案', prod.copies.length, '条')
+          }
         }
       }
     } catch(e) { console.warn('[v29] 写入湿轻浴失败:', e) }
@@ -4159,7 +4167,12 @@ export function StoreProvider({ children }) {
   }, [])
 
   useEffect(() => {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(data))
+    const str = JSON.stringify(data)
+    // 只有内容真的变了才写盘+标脏：加载时的数据自愈/迁移会重复落盘，
+    // 无条件标脏的话「本机没改」永远判不出来，打开页面又要白跑一趟同步。
+    if (str === localStorage.getItem(STORAGE_KEY)) return
+    localStorage.setItem(STORAGE_KEY, str)
+    markLocalDirty()
   }, [data])
 
   // 自动生成发布计划：**已按用户要求关闭**（2026-10-21「不生成发布计划了，我自己手动建吧」）。
@@ -4401,6 +4414,7 @@ export function StoreProvider({ children }) {
       // 即时写入 localStorage（不依赖 useEffect 的延迟写入）
       try {
         localStorage.setItem(STORAGE_KEY, JSON.stringify(next))
+        markLocalDirty()
       } catch(e) { console.warn('[setSavings] save error:', e) }
       return next
     })
@@ -5259,6 +5273,8 @@ export function StoreProvider({ children }) {
       try {
         next.samples = recomputeSamplePublish(next.samples, next.publishRecords)
       } catch (e) { console.warn('[applySyncResult] 重算样品发布统计失败:', e) }
+      // applySyncResult 写的是「刚从云端合并回来的结果」，不是用户改动，
+      // 不能标脏（否则每次同步完都留一个脏标记，下次打开又要重跑）
       try { localStorage.setItem(STORAGE_KEY, JSON.stringify(next)) } catch (e) {}
       return next
     })
@@ -5306,7 +5322,8 @@ export function StoreProvider({ children }) {
         if (result.gistId) localStorage.setItem(GIST_ID_KEY, result.gistId)
         try { localStorage.removeItem('auto_sync_error') } catch (_) {}
         const merged = result.merged && result.merged['blogger_workbench_data_v1']
-        if (merged) {
+        // skipped：云端和本机都没变化，syncAll 直接返回了本机数据，不用再整组替换 products
+        if (merged && !result.skipped) {
           autoSyncMuteRef.current = true
           applySyncResult(merged)
         }

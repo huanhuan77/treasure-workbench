@@ -16,6 +16,10 @@ import { readGistText, buildFilesPayload, hasBackupFiles, LEGACY_FILENAME } from
 
 export const GIST_ID_KEY = 'backup_gist_id'
 export const LAST_SYNC_KEY = 'backup_last_sync_at'
+// 上次成功同步后记住的云端版本号，加上「本机有没有没传上去的改动」标记：
+// 两者都满足「云端没变 + 本机没改」时，打开页面就不用再下载分片、不用再上传。
+const SYNC_STATE_KEY = 'backup_sync_state'
+const LOCAL_DIRTY_KEY = 'backup_local_dirty'
 const TOMBSTONE_KEY = 'blogger_sync_meta_v1'
 const WORD_TIME_KEY = 'blogger_sync_word_times_v1'
 const GIST_FILENAME = 'treasure-workbench-backup.json'
@@ -47,8 +51,53 @@ export function getLocalMeta() {
   return {}
 }
 
+// 深度比较（忽略键顺序）：判断合并结果和云端是否真的不同，
+// 决定要不要再把整包传回云端。用 JSON.stringify 直接比会因键序不同误判。
+function deepEqual(a, b) {
+  if (a === b) return true
+  if (a === null || b === null || typeof a !== 'object' || typeof b !== 'object') {
+    // 数字/字符串等原始值走到这里就是不等（NaN 也按不等处理，够用）
+    return false
+  }
+  if (Array.isArray(a) !== Array.isArray(b)) return false
+  const ka = Object.keys(a)
+  const kb = Object.keys(b)
+  if (ka.length !== kb.length) return false
+  for (const k of ka) {
+    if (!Object.prototype.hasOwnProperty.call(b, k)) return false
+    if (!deepEqual(a[k], b[k])) return false
+  }
+  return true
+}
+
+function readSyncState() {
+  try {
+    const raw = localStorage.getItem(SYNC_STATE_KEY)
+    return raw ? JSON.parse(raw) : null
+  } catch (e) { return null }
+}
+
+function writeSyncState(state) {
+  try { localStorage.setItem(SYNC_STATE_KEY, JSON.stringify(state)) } catch (e) {}
+}
+
+// 本机有「还没传上云端」的改动
+export function isLocalDirty() {
+  try { return localStorage.getItem(LOCAL_DIRTY_KEY) === '1' } catch (e) { return true }
+}
+
+// 用户改了数据就打脏标记；同步成功（或确认云端已一致）后清掉
+export function markLocalDirty() {
+  try { localStorage.setItem(LOCAL_DIRTY_KEY, '1') } catch (e) {}
+}
+
+export function clearLocalDirty() {
+  try { localStorage.removeItem(LOCAL_DIRTY_KEY) } catch (e) {}
+}
+
 // 删除时记录 tombstone（由 store 的删除操作调用）
 export function recordDelete(moduleKey, id) {
+  markLocalDirty()
   if (!moduleKey || !id) return
   const meta = getLocalMeta()
   meta[moduleKey] = meta[moduleKey] || {}
@@ -155,7 +204,7 @@ async function saveGist(token, gistId, payload, existingFiles) {
   }
   if (!res.ok) throw new Error(`HTTP ${res.status}`)
   const result = await res.json()
-  return result.id
+  return { id: result.id, updatedAt: result.updated_at || '' }
 }
 
 // ── 合并核心 ──────────────────────────────────────────────
@@ -287,7 +336,10 @@ function mergeSavings(local, remote, tombstones = {}) {
     monthlyGoal: base.monthlyGoal != null ? base.monthlyGoal : (l.monthlyGoal ?? 6000),
     records: mergeObject(l.records || {}, r.records || {}, tombstones),
     investments: mergeArrayById(l.investments || [], r.investments || [], tombstones),
-    updatedAt: Math.max(getTime(l), getTime(r), Date.now()),
+    // 只取两端里较新的那个时间戳，**不要兜底 Date.now()**：
+    // 那样每合并一次就盖一个新时间戳，合并结果永远「比云端新」，
+    // 打开页面就会无谓地上传一遍（也正是「每次打开都在同步」的来源之一）。
+    updatedAt: Math.max(getTime(l), getTime(r)),
   }
 }
 
@@ -487,6 +539,7 @@ export async function syncAll(token, gistId, { forcePush = false } = {}) {
   let remoteMeta = null
   let resolvedGistId = gistId || null
   let remoteFiles = null   // 云端现有文件清单，写回时要据此删掉多余分段
+  let remoteUpdatedAt = '' // 云端版本标识，用来判断「有没有新内容」
   // 无本地 gistId 时（第二台手机首次使用）：按 token 查找云端已有备份
   if (!resolvedGistId) {
     const existing = await findBackupGist(token)
@@ -510,7 +563,23 @@ export async function syncAll(token, gistId, { forcePush = false } = {}) {
         gist = await fetchGist(token, resolvedGistId)
       }
     }
+    // 快速跳过：云端自上次同步后没动过（updated_at 未变），本机也没有待上传的改动。
+    // 没有 dirty 标记就说明本机数据自上次成功同步后没被改过，此时无需下载分片、无需上传。
+    if (gist && gist.updated_at) {
+      const saved = readSyncState()
+      if (saved && saved.remote === gist.updated_at && !isLocalDirty()) {
+        return {
+          merged: getAllLocal(),
+          meta: getLocalMeta(),
+          gistId: resolvedGistId,
+          hasChanges: false,
+          pushed: false,
+          skipped: true,
+        }
+      }
+    }
     if (gist) remoteFiles = gist.files || null
+    if (gist) remoteUpdatedAt = gist.updated_at || ''
     const remoteText = gist ? await gistFileText(token, gist) : null
     if (gist) {
       // 云端明明有这份备份却读不出来时**必须报错**，绝不能当成「云端没有数据」往下走：
@@ -578,15 +647,33 @@ export async function syncAll(token, gistId, { forcePush = false } = {}) {
 
   // 3. 写本地（主数据由 store 的 applySyncResult 负责，这里只写其他键 + meta）
   writeLocalOthers(merged, mergedMeta)
-  // 4. 推送云端
+  // 4. 推送云端：只在合并结果和云端内容真的不一样时才传。
+  // 以前是每次都整包上传（压完还有一两百 KB），打开页面干等好几秒，其实什么都没改。
+  const needPush = forcePush || !remoteData || !deepEqual(merged, remoteData)
+  if (!needPush) {
+    localStorage.setItem(LAST_SYNC_KEY, new Date().toISOString())
+    writeSyncState({ remote: remoteUpdatedAt || '', at: Date.now() })
+    // 合并结果和云端一致 → 本机也没有需要上传的东西
+    clearLocalDirty()
+    return {
+      merged, meta: mergedMeta, gistId: resolvedGistId,
+      hasChanges, pushed: false,
+      skipped: !hasChanges,
+    }
+  }
+
   const payload = { data: merged, meta: mergedMeta, syncedAt: new Date().toISOString() }
-  const savedId = await saveGist(token, resolvedGistId, payload, remoteFiles)
+  const saved = await saveGist(token, resolvedGistId, payload, remoteFiles)
+  const savedId = saved && saved.id
   if (savedId) {
     localStorage.setItem(GIST_ID_KEY, savedId)
     localStorage.setItem(LAST_SYNC_KEY, new Date().toISOString())
+    // 记下这次上传对应的云端版本号：下次打开如果云端还停在这版、本机也没改，就可以直接跳过
+    writeSyncState({ remote: (saved && saved.updatedAt) || '', at: Date.now() })
+    clearLocalDirty()
   }
 
-  return { merged, meta: mergedMeta, gistId: savedId, hasChanges }
+  return { merged, meta: mergedMeta, gistId: savedId || resolvedGistId, hasChanges, pushed: !!savedId }
 }
 
 // 写非主数据键（主数据由 store state 管理）
