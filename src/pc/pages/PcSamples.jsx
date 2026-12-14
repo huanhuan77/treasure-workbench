@@ -498,8 +498,8 @@ export function PcSamples() {
                 <th style={{ width: 120 }}>链接</th>
                 {/* 备注：弹窗里能填但列表一直没展示（用户反馈「怎么没显示备注」） */}
                 <th style={{ width: 100 }}>备注</th>
-                {/* 操作列：待拍样品多一个「标记已拍」，所以 160 → 228（总宽不变原则让给横向滚动） */}
-                <th style={{ width: 228 }}>操作</th>
+                {/* 操作列：待拍样品多一个「已拍」，文案两字更短，228 → 196 够放三个按钮 */}
+                <th style={{ width: 196 }}>操作</th>
               </tr>
             </thead>
             <tbody>
@@ -732,7 +732,7 @@ export function PcSamples() {
                           className="pcv-btn pcv-btn-ghost pcv-btn-ghost--pink"
                           onClick={() => { updateSample(s.id, { isShot: true }); show('已标记为已拍', 'success') }}
                           title="拍过了：状态从「待拍」变成「已拍未发」，发布后自动转「已发布」"
-                        >标记已拍</button>
+                        >已拍</button>
                       )}
                       {top === 'shot' && isWechatOnly(s) && (
                         <button
