@@ -4,7 +4,7 @@ import { useStore } from '../store'
 import { useToast } from '../components/Toast'
 import { CATEGORIES } from '../utils/categories'
 import { getAccounts, ACCOUNT_COLOR } from '../utils/accounts'
-import { SAMPLE_STATUS, getTopStatus } from '../utils/sampleStatus'
+import { SAMPLE_STATUS, getTopStatus, isArchivedSample } from '../utils/sampleStatus'
 import { copyText } from '../utils/helpers'
 
 // 未分类样品：集中列出 + 单个/批量设置分类
@@ -16,7 +16,7 @@ export function UncategorizedSamplesPage() {
   const [checked, setChecked] = useState({})
   const [bulkCat, setBulkCat] = useState('')
 
-  const list = useMemo(() => (samples || []).filter((s) => !(s.category || '').trim()), [samples])
+  const list = useMemo(() => (samples || []).filter((s) => !isArchivedSample(s) && !(s.category || '').trim()), [samples])
   const checkedIds = useMemo(() => Object.keys(checked).filter((k) => checked[k]), [checked])
 
   // 从关联产品（productId 优先，其次同名产品）推断分类

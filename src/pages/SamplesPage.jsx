@@ -50,7 +50,7 @@ export function SamplesPage() {
   const [showAdd, setShowAdd] = useState(false)
   const [editing, setEditing] = useState(null)
   const [swipedId, setSwipedId] = useState(null)
-  const [filter, setFilter] = useState(() => { const f = sessionStorage.getItem('samples_filter') || 'all'; return (f === 'un_arrived' || f === 'arrived') ? 'all' : f })
+  const [filter, setFilter] = useState(() => { const f = sessionStorage.getItem('samples_filter') || 'all'; return (f === 'un_arrived' || f === 'arrived' || f === 'abandoned') ? 'all' : f })
   // 账号选择弹窗
   const [accountModalOpen, setAccountModalOpen] = useState(false)
   const [accountDraft, setAccountDraft] = useState('all')
@@ -117,9 +117,9 @@ export function SamplesPage() {
 
   const sorted = useMemo(() => samples, [samples])
   // 未分类样品数量（无 category 的样品）
-  const uncatCount = useMemo(() => (samples || []).filter((s) => !(s.category || '').trim()).length, [samples])
+  const uncatCount = useMemo(() => (samples || []).filter((s) => !isArchivedSample(s) && !(s.category || '').trim()).length, [samples])
   const filtered = useMemo(() => {
-    if (filter === 'abandoned') return sorted.filter((s) => isArchivedSample(s))
+    // H5 不展示放弃状态的样品（PC 上放弃的品不在 H5 出现）
     const active = sorted.filter((s) => !isArchivedSample(s))
     if (filter === 'all') return active
     return active.filter((s) => sampleMatchesFilter(s, filter))
@@ -301,7 +301,7 @@ export function SamplesPage() {
             </button>
           )
         })()}
-        {SAMPLE_STATUS_LIST.filter((f) => f.key !== 'un_arrived').map((f) => {
+        {SAMPLE_STATUS_LIST.filter((f) => f.key !== 'un_arrived' && f.key !== 'abandoned').map((f) => {
           const cnt = statusStats[f.key] || 0
           const active = filter === f.key
           return (

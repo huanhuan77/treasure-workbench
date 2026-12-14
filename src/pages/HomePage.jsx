@@ -13,7 +13,7 @@ import {
 import { CSS } from '@dnd-kit/utilities'
 
 // 产品分类（供添加时选择）
-const CATEGORIES = ['保健品', '美妆', '护肤', '洗护', '日用', '饮品', '食品', '其他']
+const CATEGORIES = ['保健品', '护肤', '食品', '饮品', '日用', '美妆', '洗护', '其他']
 
 // 分类配色 / 分类图标 / 产品显示名 的实现已抽到 utils/productDisplay.js，
 // 手机版与 PC 版共用同一份（这里保留本页自己的 CATEGORIES 顺序，不动筛选条排列）
