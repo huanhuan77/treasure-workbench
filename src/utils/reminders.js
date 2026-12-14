@@ -45,9 +45,9 @@ export function isHotCadence(sample) {
 }
 
 // 「这个样品会不会进发布提醒」的唯一判据。
-// 抽成函数是为了让「发布不足10」也能调用同一份口径做**整品互斥**（用户要求：
-// 发布提醒里出现过的样品，就不要再在发布不足10 里出现一次）。
 // 返回 true = 进发布提醒；false/undefined = 不进。
+// 注：2026-12-14 起「发布不足10」不再用本函数做整品互斥——用户改为主张按账号各自提醒
+// 同一个产品（发过 1~9 条的催补量，0 条的催首条），允许同一产品在两个 Tab 同时出现。
 function inPublishReminder(s, orderedSampleIds) {
   // 注意：这里**不**排除「只有视频号」的样品（用户指定「发布提醒（待发）不要跳过」）——
   // 视频号专属品该发视频时也要在这栏提醒；只有高频出单 / 发布不足10 / 已拍未发三栏会跳过它。
@@ -85,9 +85,9 @@ export function selectHotCadence(samples) {
 }
 
 // 2) 发布不足10：发布了没有出单，且发布数量 > 0 且 < 10（按账号粒度）。
-//    与「发布提醒」**整品互斥**（用户要求）：只要这个样品会上「发布提醒」，
-//    它整体就不出现在这里 —— 同一产品不该在两个 Tab 各提醒一次，先按更紧急的发布提醒处理。
-//    与「发布提醒」的另一半互斥：整个样品出过单的也不在这里。
+//    2026-12-14 起取消与「发布提醒」的整品互斥：用户要两个 Tab 按账号各自提醒同一产品
+//    （发过 1~9 条的在这里催补量，0 条的在「发布提醒」催首条），允许重复出现。
+//    保留的排除：整个样品出过单的仍不在这里（见下方 orderedSampleIds 判断）。
 export function selectLowPublish(samples, limit = LOW_PUBLISH_LIMIT, orders = []) {
   const out = []
   const orderedSampleIds = new Set((orders || []).map((o) => o.sampleId).filter(Boolean))
@@ -96,8 +96,7 @@ export function selectLowPublish(samples, limit = LOW_PUBLISH_LIMIT, orders = []
     if (isWechatOnlySample(s)) continue
     // 出过单的样品不在这里
     if (orderedSampleIds.has(s.id)) continue
-    // 整品互斥：已经归「发布提醒」的样品不在「发布不足10」重复出现
-    if (inPublishReminder(s, orderedSampleIds)) continue
+    // 不再整品互斥：同一产品可同时出现在「发布提醒」（0 条账号）与这里（1~9 条账号）
 
     // 按账号单独判定：每个账号自己发了 1~9 条；旧代号「视频号」不上提醒标签
     const allAccounts = getAccounts(s)
