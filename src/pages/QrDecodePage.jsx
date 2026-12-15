@@ -1106,18 +1106,19 @@ function ZipParsePanel() {
         ) : (
           <div style={{ overflow: 'auto', flex: 1, minHeight: 0 }}>
             {/* 表头（滚动时贴顶）。
-                「复制」整列已去掉（用户要求）：复制码的按钮就在码后面，最右再挂三个图标是重复；
-                省下的 78px + 间距让给「码」列，长码更不容易被截断。 */}
+                列序（用户要求「二维码放第一列 60×60」）：二维码 → 码 → 链接 → 行号。
+                二维码提到最左当视觉锚点，扫一眼就能对上码；行号退到最右做淡色标记。
+                「复制」整列早已去掉：复制码的按钮就在码后面。 */}
             <div style={{
-              display: 'grid', gridTemplateColumns: '34px 272px minmax(0,1fr) 60px', gap: 12,
+              display: 'grid', gridTemplateColumns: '64px 250px minmax(0,1fr) 26px', gap: 12,
               alignItems: 'center', padding: '6px 14px', position: 'sticky', top: 0, zIndex: 2,
               background: '#f4f7f0', borderBottom: `1px solid ${C.line}`,
               fontSize: 10.5, fontWeight: 700, color: '#93a08c', letterSpacing: 0.4,
             }}>
-              <div>#</div>
+              <div style={{ textAlign: 'center' }}>二维码</div>
               <div>码</div>
               <div>链接</div>
-              <div style={{ textAlign: 'center' }}>二维码</div>
+              <div style={{ textAlign: 'right' }}>#</div>
             </div>
 
             {shown.map((r) => (
@@ -1126,13 +1127,35 @@ function ZipParsePanel() {
                 onMouseEnter={() => setHoverId(r.id)}
                 onMouseLeave={() => setHoverId(0)}
                 style={{
-                  display: 'grid', gridTemplateColumns: '34px 272px minmax(0,1fr) 60px', gap: 12,
-                  alignItems: 'center', padding: '5px 14px',
+                  display: 'grid', gridTemplateColumns: '64px 250px minmax(0,1fr) 26px', gap: 12,
+                  alignItems: 'center', padding: '4px 14px',
                   borderBottom: '1px solid #f4f6f1',
                   background: hoverId === r.id ? '#f7faf3' : 'transparent',
                 }}
               >
-                <div style={{ fontSize: 11, color: '#bcc5b5', fontVariantNumeric: 'tabular-nums' }}>{r.id}</div>
+                {shas[r.id]?.dataUrl ? (
+                  <button
+                    type="button"
+                    onClick={() => downloadQr(r)}
+                    title="下载 600px 二维码"
+                    style={{
+                      padding: 0, border: `1px solid ${C.line}`, borderRadius: 6, background: '#fff',
+                      cursor: 'pointer', lineHeight: 0, justifySelf: 'center',
+                    }}
+                  >
+                    <img
+                      src={shas[r.id].dataUrl}
+                      alt=""
+                      style={{ width: 60, height: 60, display: 'block', borderRadius: 5 }}
+                    />
+                  </button>
+                ) : (
+                  <div style={{
+                    width: 60, height: 60, justifySelf: 'center', borderRadius: 5,
+                    border: `1px dashed ${C.line}`, display: 'flex', alignItems: 'center',
+                    justifyContent: 'center', fontSize: 10, color: '#b3bcab',
+                  }}>出码</div>
+                )}
 
                 <div
                   title={r.code || ''}
@@ -1174,32 +1197,9 @@ function ZipParsePanel() {
                   }}
                 >{r.url}</a>
 
-                {shas[r.id]?.dataUrl ? (
-                  <button
-                    type="button"
-                    onClick={() => downloadQr(r)}
-                    title="下载 600px 二维码"
-                    style={{
-                      padding: 0, border: `1px solid ${C.line}`, borderRadius: 6, background: '#fff',
-                      cursor: 'pointer', lineHeight: 0, justifySelf: 'center',
-                    }}
-                  >
-                    <img
-                      src={shas[r.id].dataUrl}
-                      alt=""
-                      style={{ width: 58, height: 58, display: 'block', borderRadius: 5 }}
-                    />
-                  </button>
-                ) : (
-                  <div style={{
-                    width: 58, height: 58, justifySelf: 'center', borderRadius: 5,
-                    border: `1px dashed ${C.line}`, display: 'flex', alignItems: 'center',
-                    justifyContent: 'center', fontSize: 10, color: '#b3bcab',
-                  }}>出码</div>
-                )}
-
-                {/* 最右那三个复制图标已去掉（用户要求）：复制码的按钮就在「码」后面，
-                    复制链接在链接上点开即可，整行复制用途极少。 */}
+                <div style={{
+                  fontSize: 11, color: '#bcc5b5', fontVariantNumeric: 'tabular-nums', textAlign: 'right',
+                }}>{r.id}</div>
               </div>
             ))}
 
