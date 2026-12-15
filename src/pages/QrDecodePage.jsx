@@ -1025,11 +1025,30 @@ function ZipParsePanel() {
                 <div
                   title={r.code || ''}
                   style={{
+                    display: 'flex', alignItems: 'center', gap: 6, minWidth: 0,
                     fontFamily: 'ui-monospace, SFMono-Regular, Menlo, monospace',
                     fontSize: 12, fontWeight: 600, color: '#25311f', letterSpacing: 0.2,
-                    overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap',
                   }}
-                >{r.code || <span style={{ color: '#cfd6ca', fontWeight: 400 }}>—</span>}</div>
+                >
+                  <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', minWidth: 0 }}>
+                    {r.code || <span style={{ color: '#cfd6ca', fontWeight: 400 }}>—</span>}
+                  </span>
+                  {/* 码后面就地放一个「复制这个码」（用户要求）：不用再跑到最右那一列去找；
+                      常驻淡显，鼠标移到这一行时变实，不挡码的阅读 */}
+                  {r.code ? (
+                    <span
+                      style={{
+                        flexShrink: 0, display: 'inline-flex', lineHeight: 0,
+                        opacity: hoverId === r.id ? 1 : 0.55, transition: 'opacity .12s',
+                      }}
+                    >
+                      <IconMini title="复制这个码" onClick={() => copyText(r.code, '已复制码')}>
+                        <rect x="9" y="9" width="11" height="11" rx="2" />
+                        <path d="M5 15V6a2 2 0 0 1 2-2h7" />
+                      </IconMini>
+                    </span>
+                  ) : null}
+                </div>
 
                 <a
                   href={r.url}
