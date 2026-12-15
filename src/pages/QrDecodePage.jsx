@@ -726,6 +726,7 @@ function ZipParsePanel() {
   // 上次那个包的名字：file 已经被浏览器释放了，但名字还能显示，方便知道这份结果来自哪个包
   const [lastZipName, setLastZipName] = useState(() => restored?.fileName || '')
   const [shas, setShas] = useState({})             // id -> 二维码 dataURL
+  const [texts, setTexts] = useState(() => (restored?.text ? { [restored.active]: restored.text } : {}))
   const [needPwd, setNeedPwd] = useState(false)
   const [dragOn, setDragOn] = useState(false)
   const [q, setQ] = useState('')                  // 搜索：码或链接
@@ -736,6 +737,7 @@ function ZipParsePanel() {
   const reset = () => {
     setFile(null); setEntries([]); setActive(''); setRecords([]); setNotes([])
     setShas({}); setNeedPwd(false); setErr(''); setMsg('')
+    setTexts({})
     setLastZipName('')
     clearZipResult()   // 「清空重来」要把本机存的那份也清掉，不然下次进来又冒出来
   }
@@ -743,11 +745,14 @@ function ZipParsePanel() {
   // 解析结果一变就存一份到本机：刷新、切走再回来、关掉浏览器都不会丢
   useEffect(() => {
     if (!records.length && !notes.length) return
+    // 解析结果的文字内容也带着存（限 200KB，足够几千行码表），恢复后仍可下载原 txt
+    const text = texts[active] || ''
     saveZipResult({
       fileName: file?.name || lastZipName,
       entries, active, records, notes, savedAt: Date.now(),
+      text: text.length <= 200000 ? text : '',
     })
-  }, [records, notes, active, entries, file, lastZipName])
+  }, [records, notes, active, entries, file, lastZipName, texts])
 
   // 读出压缩包清单 + 解析文字文件
   const run = async (f, password) => {
@@ -771,6 +776,7 @@ function ZipParsePanel() {
       setNotes(parsed.notes)
       setNeedPwd(false)
       setLastZipName(f.name)
+      setTexts({ [target.filename]: text })
       setMsg(`已解压「${target.filename}」· 识别 ${parsed.records.length} 条数据`)
     } catch (e) {
       const t = String(e?.message || e)
@@ -809,6 +815,7 @@ function ZipParsePanel() {
       setActive(name)
       setRecords(parsed.records)
       setNotes(parsed.notes)
+      setTexts((p) => ({ ...p, [name]: text }))
       setMsg(`已解压「${name}」· 识别 ${parsed.records.length} 条数据`)
     } catch (e) {
       setErr(`解压失败：${e?.message || e}`)
@@ -816,6 +823,46 @@ function ZipParsePanel() {
     } finally {
       setBusy(false)
     }
+  }
+
+  // 下载解压出来的 txt（内容就是本机解出来的原文，没做任何改动）
+  const downloadText = async (name) => {
+    let text = texts[name]
+    if (!text) {
+      if (!file) {
+        show('这份结果是从本机恢复的，想下载请重新上传这个压缩包', 'info')
+        return
+      }
+      if (busy) return
+      setBusy(true); setErr('')
+      try {
+        const zip = await loadZipJs()
+        zip.configure({ useWebWorkers: false })
+        const reader = new zip.ZipReader(new zip.BlobReader(file), { password: pwd || undefined })
+        const list = await reader.getEntries()
+        const target = list.find((e) => e.filename === name)
+        if (!target) throw new Error('这个文件不在压缩包里')
+        const bytes = await target.getData(new zip.Uint8ArrayWriter(), { password: pwd || undefined })
+        text = decodeTextFile(bytes)
+        await reader.close()
+        setTexts((p) => ({ ...p, [name]: text }))
+      } catch (e) {
+        setErr(`解压失败：${e?.message || e}`)
+        setBusy(false)
+        return
+      }
+      setBusy(false)
+    }
+    const blob = new Blob([text], { type: 'text/plain;charset=utf-8' })
+    const url = URL.createObjectURL(blob)
+    const a = document.createElement('a')
+    a.href = url
+    a.download = name
+    document.body.appendChild(a)
+    a.click()
+    a.remove()
+    setTimeout(() => URL.revokeObjectURL(url), 3000)
+    show(`已下载「${name}」`, 'success')
   }
 
   const pick = (f) => {
@@ -964,6 +1011,18 @@ function ZipParsePanel() {
                     title="点这个文件换成解析它"
                   >{e.name}</button>
                   <span style={{ flexShrink: 0, color: '#a9b3a3', fontSize: 11.5 }}>{e.size ? `${(e.size / 1024).toFixed(0)}KB` : ''}</span>
+                  {isTextName(e.name) && (
+                    <button
+                      type="button"
+                      onClick={() => downloadText(e.name)}
+                      title="下载解压好的 txt 文件"
+                      style={{
+                        flexShrink: 0, border: '1px solid #dfe7d8', background: '#fbfdf9', color: '#5f7355',
+                        borderRadius: 7, padding: '3px 8px', fontSize: 11.5, cursor: 'pointer',
+                        fontFamily: 'inherit', fontWeight: 600, lineHeight: 1.5,
+                      }}
+                    >下载</button>
+                  )}
                 </div>
               ))}
               {entries.length > 8 && <div style={{ fontSize: 11.5, color: '#a9b3a3' }}>还有 {entries.length - 8} 个…</div>}
