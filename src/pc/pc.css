@@ -1095,6 +1095,94 @@ select.pcv-input {
   color: #b8517f;
 }
 
+/* 细分筛选区展开/收起按钮：挂在状态卡行（横向滚动容器）末尾，
+   用 sticky 固定在右侧，滚动状态卡时不会跟着跑掉；白底遮罩避免卡片透出。 */
+.pcv-filter-toggle {
+  position: sticky;
+  right: 0;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  flex: 0 0 auto;
+  margin-left: auto;
+  padding: 7px 11px;
+  border: 0.5px solid rgba(15, 23, 42, 0.12);
+  border-radius: 9px;
+  background: #fff;
+  color: #64748b;
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+  white-space: nowrap;
+  box-shadow: -10px 0 10px -10px rgba(15, 23, 42, 0.12);
+  z-index: 1;
+}
+.pcv-filter-toggle:hover {
+  border-color: #f2cbdd;
+  color: #b8517f;
+}
+.pcv-filter-toggle.on {
+  border-color: #f2cbdd;
+  background: #fdf1f6;
+  color: #b8517f;
+}
+
+/* ── 样品记录 · 分组筛选条 ───────────────────────────────────
+   替代原来「所有胶囊挤成一行」的 .pcv-accountbar：把 分类/账号/发布/出单
+   拆成四个带灰色小标签的组，选中态统一主题粉，分组之间用细竖线分隔。
+   分类不再用彩色文字（颜色只在表格分类列的 6px 圆点上区分），看着更清爽。 */
+.pcv-filters {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px 10px;
+  padding: 0 0 10px;
+  border-bottom: 0.5px solid rgba(15, 23, 42, 0.06);
+}
+.pcv-filterset {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  flex-wrap: wrap;
+}
+.pcv-filterset-label {
+  font-size: 11px;
+  font-weight: 700;
+  color: #9aa0a9;
+  letter-spacing: 0.5px;
+  margin-right: 2px;
+  flex-shrink: 0;
+  white-space: nowrap;
+}
+.pcv-filter-divider {
+  width: 1px;
+  height: 15px;
+  background: rgba(15, 23, 42, 0.10);
+  flex-shrink: 0;
+  margin: 0 2px;
+}
+/* 按 .pcv-filterset 命中（不按 .pcv-filters 容器），这样状态卡行里的「平台」组
+   也能吃到同一套胶囊样式 —— 它挂在 .pcv-statbar 下，不在 .pcv-filters 里。 */
+.pcv-filterset button {
+  padding: 4px 10px;
+  border-radius: 999px;
+  border: 0.5px solid rgba(15, 23, 42, 0.12);
+  background: #fff;
+  color: #475569;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.pcv-filterset button:hover {
+  border-color: rgba(15, 23, 42, 0.24);
+}
+.pcv-filterset button.on {
+  border-color: #f2cbdd;
+  background: #fdf1f6;
+  color: #b8517f;
+}
+
 /* 排序按钮组：紧跟在账号筛选右边（用户要求「往左边靠」）。
    原来这组是拿 .pcv-spacer 顶到筛选条最右端的，中间空一大片还要横着找。
    给一个左间距把两组拉开一点，免得读成一长串同类按钮。 */

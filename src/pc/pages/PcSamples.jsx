@@ -68,6 +68,7 @@ export function PcSamples() {
   const [orderFilter, setOrderFilter] = useState('all')
   // 分类筛选（用户要求「可以按分类筛选」）：all=全部分类，其余按样品的 category 精确匹配
   const [categoryFilter, setCategoryFilter] = useState('all')
+  const [filterExpanded, setFilterExpanded] = useState(true) // 细分筛选区默认展开，可收起给表格让高度
   const [hideAccount, setHideAccount] = useState(() => isAccountsHidden())
   const [sortKey, setSortKey] = useState('receiveDate')   // 默认按收货日期（新的在前）
   const [sortDir, setSortDir] = useState('desc')
@@ -336,13 +337,14 @@ export function PcSamples() {
 
   // 重置筛选：状态卡 / 账号 / 搜索关键词 / 排序 一次清回默认。
   // hasFilter 只用来控制按钮的可用态与深浅，不影响筛选逻辑。
-  const hasFilter = filter !== 'all' || accountFilter !== 'all' || orderFilter !== 'all' || categoryFilter !== 'all' || keyword !== '' || sortKey !== 'custom' || platformFilter !== 'all'
+  const hasFilter = filter !== 'all' || accountFilter !== 'all' || orderFilter !== 'all' || categoryFilter !== 'all' || keyword !== '' || sortKey !== 'custom' || platformFilter !== 'all' || publishGt5
   const resetFilters = () => {
     setFilter('all')
     setAccountFilter('all')
     setOrderFilter('all')
     setCategoryFilter('all')
     setPlatformFilter('all')
+    setPublishGt5(false)
     setKeyword('')
     setSortKey('custom')
     setSortDir('desc')
@@ -380,6 +382,7 @@ export function PcSamples() {
             选中用该状态色描边 + 轻阴影。原来 PC 是「彩色文字胶囊」，ssName机同步。
             颜色取 `SAMPLE_STATUS[key].color`（手机同一套），用量只有 6px 点和 1.5px 边框，不会花。 */}
         <div className="pcv-statbar">
+          <span className="pcv-filterset-label" style={{ marginRight: 0, alignSelf: 'center' }}>状态</span>
           <button
             className="pcv-statcard"
             style={filter === 'all' ? { border: '1.5px solid #64748b', boxShadow: '0 4px 12px rgba(100,116,139,0.18)' } : undefined}
@@ -411,17 +414,74 @@ export function PcSamples() {
             )
           })}
 
-          {/* 平台筛选：**紧跟状态卡**，不再用 marginLeft:auto 顶到行末
-              （用户反馈：中间空出一大片，看着像两块不相干的东西）。
-              账号列不再显示「· 抖音 / · 视频号」后缀，改由这颗胶囊区分渠道。 */}
-          <span style={{ width: 1, height: 20, background: 'rgba(15,23,42,0.10)', flexShrink: 0, margin: '0 2px' }} />
-          <span
-            className="pcv-accountbar"
-            style={{
-              padding: 0, borderBottom: 'none', gap: 6,
-              flexWrap: 'nowrap', flexShrink: 0, alignItems: 'center',
-            }}
+          {/* 展开/收起细分筛选区：默认展开；收起后给下方表格让出高度。
+              用 marginLeft:auto 顶到状态卡行最右，不跟着状态卡一起滚（flex-shrink:0）。 */}
+          <button
+            className={`pcv-filter-toggle ${filterExpanded ? 'on' : ''}`}
+            onClick={() => setFilterExpanded((v) => !v)}
+            title={filterExpanded ? '收起筛选条件' : '展开筛选条件'}
           >
+            <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"
+              style={{ transform: filterExpanded ? 'rotate(180deg)' : 'none', transition: 'transform 0.18s ease' }}>
+              <path d="M6 9l6 6 6-6" />
+            </svg>
+            筛选
+          </button>
+        </div>
+
+        {filter === 'abandoned' && restorableOrders.length > 0 && (
+          <div className="pcv-accountbar" style={{ padding: '0 0 10px', borderBottom: 'none' }}>
+            <span style={{ fontSize: 13, color: '#b45309' }}>
+              有 {restorableOrders.length} 个出过单的样品被归入已放弃，可一键恢复回在跟列表。
+            </span>
+            <span style={{ flex: 1 }} />
+            <button className="pcv-btn" onClick={() => setBatchOpen(true)}>批量恢复出过单的样品</button>
+          </div>
+        )}
+
+        {/* 细分筛选：分类 / 账号 / 发布 / 出单 四个维度分块，每块带灰色小标签。
+            —— 原来所有胶囊挤成一长串、分类还是彩色字，看着很乱；现在按维度成组，
+            选中态统一走主题粉，分类去掉彩色字（颜色只在表格分类列用 6px 圆点区分）。 */}
+        {filterExpanded && (
+        <div className="pcv-filters">
+          <div className="pcv-filterset">
+            <span className="pcv-filterset-label">分类</span>
+            <button
+              className={categoryFilter === 'all' ? 'on' : ''}
+              style={CHIP_TIGHT}
+              onClick={() => setCategoryFilter('all')}
+            >全部</button>
+            {CATEGORIES.map((c) => (
+              <button
+                key={c}
+                className={categoryFilter === c ? 'on' : ''}
+                title={`${c}：${categoryCount[c] || 0} 个样品`}
+                style={CHIP_TIGHT}
+                onClick={() => setCategoryFilter(categoryFilter === c ? 'all' : c)}
+              >{c}</button>
+            ))}
+          </div>
+
+          <span className="pcv-filter-divider" />
+
+          <div className="pcv-filterset">
+            <span className="pcv-filterset-label">账号</span>
+            <button className={accountFilter === 'all' ? 'on' : ''} style={CHIP_TIGHT} onClick={() => setAccountFilter('all')}>全部账号</button>
+            {ACCOUNTS.map((a) => (
+              <button
+                key={a}
+                className={accountFilter === a ? 'on' : ''}
+                style={CHIP_TIGHT}
+                title={accountWithPlatform(a, hiddenAccounts)}
+                onClick={() => setAccountFilter(a)}
+              >{accountLabel(a, hiddenAccounts)}</button>
+            ))}
+          </div>
+
+          <span className="pcv-filter-divider" />
+
+          <div className="pcv-filterset">
+            <span className="pcv-filterset-label">平台</span>
             {[
               { k: 'all', t: '全部平台' },
               { k: '抖音', t: '抖音' },
@@ -435,70 +495,35 @@ export function PcSamples() {
                 onClick={() => setPlatformFilter(o.k)}
               >{o.t}</button>
             ))}
-          </span>
-        </div>
-
-        {filter === 'abandoned' && restorableOrders.length > 0 && (
-          <div className="pcv-accountbar" style={{ padding: '0 0 10px', borderBottom: 'none' }}>
-            <span style={{ fontSize: 13, color: '#b45309' }}>
-              有 {restorableOrders.length} 个出过单的样品被归入已放弃，可一键恢复回在跟列表。
-            </span>
-            <span style={{ flex: 1 }} />
-            <button className="pcv-btn" onClick={() => setBatchOpen(true)}>批量恢复出过单的样品</button>
           </div>
-        )}
 
-        {/* 分类 + 账号 + 是否出单 全部挤在同一行（用户要求「并成一行，少一层高度」）：
-            分类打头，后面用竖线分隔三组；窗口窄时这一行会自动换行，不会把表格挤窄 */}
-        <div
-          className="pcv-accountbar"
-          style={{ padding: '0 0 10px', borderBottom: 'none', gap: 4, flexWrap: 'wrap', rowGap: 6 }}
-        >
-          {/* 一行装下 分类 + 账号 + 出单 三组：胶囊统一收紧（padding 3×8、字号 11.5），
-              不然 18 颗胶囊在 1500px 下必然折行 */}
-          <button
-            className={categoryFilter === 'all' ? 'on' : ''}
-            style={CHIP_TIGHT}
-            onClick={() => setCategoryFilter('all')}
-          >全部</button>
-          {CATEGORIES.map((c) => (
-            <button
-              key={c}
-              className={categoryFilter === c ? 'on' : ''}
-              title={`${c}：${categoryCount[c] || 0} 个样品`}
-              style={categoryFilter === c ? CHIP_TIGHT : { ...CHIP_TIGHT, color: (CATEGORY_STYLE[c] || {}).color || undefined }}
-              onClick={() => setCategoryFilter(categoryFilter === c ? 'all' : c)}
-            >{c}</button>
-          ))}
-          <span style={{ width: 1, height: 16, background: 'rgba(15,23,42,0.10)', margin: '0 3px' }} />
-          <button className={accountFilter === 'all' ? 'on' : ''} style={CHIP_TIGHT} onClick={() => setAccountFilter('all')}>全部账号</button>
-          {ACCOUNTS.map((a) => (
-            <button
-              key={a}
-              className={accountFilter === a ? 'on' : ''}
-              style={CHIP_TIGHT}
-              onClick={() => setAccountFilter(a)}
-            >{accountWithPlatform(a, hiddenAccounts)}</button>
-          ))}
-          <button className={publishGt5 ? 'on' : ''} style={CHIP_TIGHT} onClick={() => setPublishGt5((v) => !v)}>发布≥5条</button>
-          {/* 竖线把两组筛选分开，避免读成一长串同类按钮 */}
-          <span style={{ width: 1, height: 16, background: 'rgba(15,23,42,0.10)', margin: '0 4px' }} />
-          {/* 是否出单：三档胶囊，默认档直接叫「全部」（与账号组的「全部账号」同义） */}
-          {[
-            { key: 'all', label: '全部' },
-            { key: 'yes', label: '已出单' },
-            { key: 'no', label: '未出单' },
-          ].map((o) => (
-            <button
-              key={o.key}
-              className={orderFilter === o.key ? 'on' : ''}
-              style={CHIP_TIGHT}
-              onClick={() => setOrderFilter(o.key)}
-            >{o.label}</button>
-          ))}
+          <span className="pcv-filter-divider" />
+
+          <div className="pcv-filterset">
+            <span className="pcv-filterset-label">发布</span>
+            <button className={publishGt5 ? 'on' : ''} style={CHIP_TIGHT} onClick={() => setPublishGt5((v) => !v)}>≥5 条</button>
+          </div>
+
+          <div className="pcv-filterset">
+            <span className="pcv-filterset-label">出单</span>
+            {[
+              { key: 'all', label: '全部' },
+              { key: 'yes', label: '已出单' },
+              { key: 'no', label: '未出单' },
+            ].map((o) => (
+              <button
+                key={o.key}
+                className={orderFilter === o.key ? 'on' : ''}
+                style={CHIP_TIGHT}
+                onClick={() => setOrderFilter(o.key)}
+              >{o.label}</button>
+            ))}
+          </div>
+
           {/* 重置放最右：无筛选时置灰不可点，有筛选时可一键清空 */}
           <ResetButton active={hasFilter} onClick={resetFilters} />
         </div>
+        )}
 
         <div className="pcv-card pcv-card--scroll" style={{ flex: 1, minHeight: 0 }}>
           {/* tableLayout: fixed —— 列宽按表头写死的值分配，不再被长账号/长备注顶着走。
