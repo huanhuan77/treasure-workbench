@@ -994,9 +994,11 @@ function ZipParsePanel() {
           </div>
         ) : (
           <div style={{ overflow: 'auto', flex: 1, minHeight: 0 }}>
-            {/* 表头（滚动时贴顶） */}
+            {/* 表头（滚动时贴顶）。
+                「复制」整列已去掉（用户要求）：复制码的按钮就在码后面，最右再挂三个图标是重复；
+                省下的 78px + 间距让给「码」列，长码更不容易被截断。 */}
             <div style={{
-              display: 'grid', gridTemplateColumns: '34px 206px minmax(0,1fr) 60px 78px', gap: 12,
+              display: 'grid', gridTemplateColumns: '34px 272px minmax(0,1fr) 60px', gap: 12,
               alignItems: 'center', padding: '6px 14px', position: 'sticky', top: 0, zIndex: 2,
               background: '#f4f7f0', borderBottom: `1px solid ${C.line}`,
               fontSize: 10.5, fontWeight: 700, color: '#93a08c', letterSpacing: 0.4,
@@ -1005,7 +1007,6 @@ function ZipParsePanel() {
               <div>码</div>
               <div>链接</div>
               <div style={{ textAlign: 'center' }}>二维码</div>
-              <div style={{ textAlign: 'right' }}>复制</div>
             </div>
 
             {shown.map((r) => (
@@ -1014,7 +1015,7 @@ function ZipParsePanel() {
                 onMouseEnter={() => setHoverId(r.id)}
                 onMouseLeave={() => setHoverId(0)}
                 style={{
-                  display: 'grid', gridTemplateColumns: '34px 206px minmax(0,1fr) 60px 78px', gap: 12,
+                  display: 'grid', gridTemplateColumns: '34px 272px minmax(0,1fr) 60px', gap: 12,
                   alignItems: 'center', padding: '5px 14px',
                   borderBottom: '1px solid #f4f6f1',
                   background: hoverId === r.id ? '#f7faf3' : 'transparent',
@@ -1085,21 +1086,8 @@ function ZipParsePanel() {
                   }}>出码</div>
                 )}
 
-                <div style={{ display: 'flex', gap: 5, justifyContent: 'flex-end' }}>
-                  <IconMini title="复制这一行" onClick={() => copyText(r.raw, '已复制这一行')}>
-                    <rect x="9" y="9" width="11" height="11" rx="2" />
-                    <path d="M5 15V6a2 2 0 0 1 2-2h7" />
-                  </IconMini>
-                  {r.code ? (
-                    <IconMini title="只复制码" onClick={() => copyText(r.code, '已复制码')}>
-                      <path d="M6 9h12M6 15h12M10.5 4 8.5 20M15.5 4l-2 16" />
-                    </IconMini>
-                  ) : null}
-                  <IconMini title="只复制链接" onClick={() => copyText(r.url, '已复制链接')}>
-                    <path d="M10.5 13.5a4.5 4.5 0 0 0 6.4 0l2-2a4.5 4.5 0 0 0-6.4-6.4l-1 1" />
-                    <path d="M13.5 10.5a4.5 4.5 0 0 0-6.4 0l-2 2a4.5 4.5 0 0 0 6.4 6.4l1-1" />
-                  </IconMini>
-                </div>
+                {/* 最右那三个复制图标已去掉（用户要求）：复制码的按钮就在「码」后面，
+                    复制链接在链接上点开即可，整行复制用途极少。 */}
               </div>
             ))}
 
