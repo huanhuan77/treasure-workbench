@@ -65,6 +65,33 @@ const saveHistory = (arr) => {
   }
 }
 
+// 「压缩包解析」的结果要**留在本机**（用户反馈：刷新一下解析结果就没了）。
+// 存的是码/链接这类文本，300 条也就几十 KB；二维码小图不存，进页面重新生成。
+const ZIP_KEY = 'qr_zip_result_v1'
+
+const loadZipResult = () => {
+  try {
+    const o = JSON.parse(localStorage.getItem(ZIP_KEY) || 'null')
+    if (!o || !Array.isArray(o.records)) return null
+    return o
+  } catch { return null }
+}
+
+const saveZipResult = (payload) => {
+  try {
+    localStorage.setItem(ZIP_KEY, JSON.stringify(payload))
+  } catch {
+    // 存不下（极少见）就只留前 500 条，内容优先保住
+    try {
+      localStorage.setItem(ZIP_KEY, JSON.stringify({ ...payload, records: payload.records.slice(0, 500) }))
+    } catch { /* 彻底存不下就算了，不影响当前使用 */ }
+  }
+}
+
+const clearZipResult = () => {
+  try { localStorage.removeItem(ZIP_KEY) } catch { /* ignore */ }
+}
+
 const pad2 = (n) => String(n).padStart(2, '0')
 const fmtClock = (ts) => {
   const d = new Date(ts)
@@ -683,15 +710,21 @@ function IconMini({ title, onClick, size = 24, children }) {
 function ZipParsePanel() {
   const { show } = useToast()
   const fileRef = useRef(null)
+  // 上次解析的结果（刷新/关页面后再打开直接还原，不用重新传包）
+  const restored = useRef(loadZipResult()).current
   const [file, setFile] = useState(null)
   const [pwd, setPwd] = useState('')
   const [busy, setBusy] = useState(false)
-  const [msg, setMsg] = useState('')
+  const [msg, setMsg] = useState(() => (restored
+    ? `上次解析：${restored.active || '—'} · ${restored.records.length} 条（已从本机恢复）`
+    : ''))
   const [err, setErr] = useState('')
-  const [entries, setEntries] = useState([])       // 压缩包里的文件清单
-  const [active, setActive] = useState('')         // 当前解析的文件名
-  const [records, setRecords] = useState([])
-  const [notes, setNotes] = useState([])
+  const [entries, setEntries] = useState(() => restored?.entries || [])   // 压缩包里的文件清单
+  const [active, setActive] = useState(() => restored?.active || '')      // 当前解析的文件名
+  const [records, setRecords] = useState(() => restored?.records || [])
+  const [notes, setNotes] = useState(() => restored?.notes || [])
+  // 上次那个包的名字：file 已经被浏览器释放了，但名字还能显示，方便知道这份结果来自哪个包
+  const [lastZipName, setLastZipName] = useState(() => restored?.fileName || '')
   const [shas, setShas] = useState({})             // id -> 二维码 dataURL
   const [needPwd, setNeedPwd] = useState(false)
   const [dragOn, setDragOn] = useState(false)
@@ -703,7 +736,18 @@ function ZipParsePanel() {
   const reset = () => {
     setFile(null); setEntries([]); setActive(''); setRecords([]); setNotes([])
     setShas({}); setNeedPwd(false); setErr(''); setMsg('')
+    setLastZipName('')
+    clearZipResult()   // 「清空重来」要把本机存的那份也清掉，不然下次进来又冒出来
   }
+
+  // 解析结果一变就存一份到本机：刷新、切走再回来、关掉浏览器都不会丢
+  useEffect(() => {
+    if (!records.length && !notes.length) return
+    saveZipResult({
+      fileName: file?.name || lastZipName,
+      entries, active, records, notes, savedAt: Date.now(),
+    })
+  }, [records, notes, active, entries, file, lastZipName])
 
   // 读出压缩包清单 + 解析文字文件
   const run = async (f, password) => {
@@ -726,6 +770,7 @@ function ZipParsePanel() {
       setRecords(parsed.records)
       setNotes(parsed.notes)
       setNeedPwd(false)
+      setLastZipName(f.name)
       setMsg(`已解压「${target.filename}」· 识别 ${parsed.records.length} 条数据`)
     } catch (e) {
       const t = String(e?.message || e)
@@ -743,7 +788,12 @@ function ZipParsePanel() {
 
   // 换解析另一个文件（重新开 reader，单独抽这一个条目）
   const openEntry = async (name) => {
-    if (!file || busy) return
+    // 结果是从本机恢复的：压缩包文件本身没有被保存（浏览器不允许），换文件要重新传一次
+    if (!file) {
+      show('这份结果是从本机恢复的，想换文件请重新上传这个压缩包', 'info')
+      return
+    }
+    if (busy) return
     setBusy(true); setErr(''); setMsg('')
     try {
       const zip = await loadZipJs()
@@ -864,10 +914,10 @@ function ZipParsePanel() {
             <path d="M12 16V4" /><path d="M8 8l4-4 4 4" /><path d="M4 16v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2" />
           </svg>
           <div style={{ fontSize: 13, fontWeight: 700, color: C.text, marginBottom: 3 }}>
-            {file ? file.name : '点这里选 zip，或拖进来'}
+            {file ? file.name : (lastZipName ? `${lastZipName}（上次解析的）` : '点这里选 zip，或拖进来')}
           </div>
           <div style={{ fontSize: 11.5, color: C.muted }}>
-            {file ? `${(file.size / 1024).toFixed(0)} KB` : 'rar / 7z 请先转成 zip'}
+            {file ? `${(file.size / 1024).toFixed(0)} KB` : (lastZipName ? '结果已从本机恢复，点这里可换包' : 'rar / 7z 请先转成 zip')}
           </div>
         </div>
 
