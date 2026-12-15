@@ -99,79 +99,62 @@ export function TodoPage() {
   return (
     <div className="app-container">
       <header style={{
-        padding: 'calc(18px + var(--safe-top)) 18px 14px',
-        display: 'flex', alignItems: 'center', gap: '14px',
+        padding: 'calc(12px + var(--safe-top)) 14px 8px',
+        display: 'flex', alignItems: 'center', gap: '10px',
       }}>
         <button onClick={() => navigate(-1)} aria-label="返回" style={{
           border: 'none', background: 'var(--primary-light)', color: 'var(--primary-dark)',
-          width: '42px', height: '42px', borderRadius: '14px', fontSize: '20px',
+          width: '34px', height: '34px', borderRadius: '11px', fontSize: '18px', lineHeight: 1,
           cursor: 'pointer', flexShrink: 0, display: 'flex', alignItems: 'center', justifyContent: 'center',
         }}>‹</button>
-        <div style={{ flex: 1, minWidth: 0 }}>
-          <h1 style={{ margin: 0, fontSize: '20px', fontWeight: 800, letterSpacing: '-0.3px', color: 'var(--text-main)' }}>
-            待办清单
-          </h1>
-          <p style={{ margin: '3px 0 0', fontSize: '12.5px', color: 'var(--text-sub)' }}>
-            把要做的事，一件件搞定 ✨
-          </p>
-        </div>
+        <h1 style={{ margin: 0, fontSize: '17px', fontWeight: 800, letterSpacing: '-0.2px', color: 'var(--text-main)' }}>
+          待办清单
+        </h1>
+        <div style={{ flex: 1 }} />
+        <span style={{ fontSize: '11.5px', fontWeight: 600, color: 'var(--text-sub)' }}>
+          还剩 {undoneCount} 条
+        </span>
       </header>
 
-      <div style={{ padding: '0 14px calc(96px + var(--safe-bottom, 0px))' }}>
-        {/* 完成进度概览卡 */}
+      <div style={{ padding: '0 12px calc(96px + var(--safe-bottom, 0px))' }}>
+        {/* 完成进度：压成一条细进度条，不再占半屏 */}
         <div style={{
-          background: 'linear-gradient(135deg, #fbcfe8 0%, #f9a8d4 55%, #f472b6 100%)',
-          borderRadius: '18px', padding: '16px 18px', marginBottom: '16px',
-          boxShadow: '0 8px 22px rgba(244,114,182,0.22)',
-          display: 'flex', alignItems: 'center', gap: '14px',
+          background: 'var(--primary-light)', border: '1px solid rgba(244,114,182,0.22)',
+          borderRadius: '11px', padding: '7px 11px', marginBottom: '9px',
+          display: 'flex', alignItems: 'center', gap: '9px',
         }}>
-          <div style={{ flex: 1, minWidth: 0 }}>
-            <div style={{ fontSize: '12px', fontWeight: 600, color: 'rgba(112,26,72,0.75)', letterSpacing: '0.5px' }}>
-              完成进度
-            </div>
-            <div style={{ fontSize: '30px', fontWeight: 800, color: '#701a48', lineHeight: 1.15, marginTop: '2px' }}>
-              {doneCount}<span style={{ fontSize: '16px', fontWeight: 600, opacity: 0.65 }}> / {list.length}</span>
-            </div>
-            <div style={{ marginTop: '8px', height: '6px', background: 'rgba(255,255,255,0.55)', borderRadius: '99px', overflow: 'hidden' }}>
-              <div style={{
-                height: '100%', width: `${progress}%`, borderRadius: '99px',
-                background: 'linear-gradient(90deg,#fff,#fdf2f8)',
-                boxShadow: '0 0 8px rgba(255,255,255,0.8)',
-                transition: 'width 0.3s ease',
-              }} />
-            </div>
+          <span style={{ fontSize: '12.5px', fontWeight: 800, color: 'var(--primary-dark)', flexShrink: 0 }}>
+            {doneCount}<span style={{ fontSize: '11px', fontWeight: 600, opacity: 0.6 }}>/{list.length}</span>
+          </span>
+          <div style={{ flex: 1, height: '5px', background: 'rgba(244,114,182,0.18)', borderRadius: '99px', overflow: 'hidden' }}>
+            <div style={{
+              height: '100%', width: `${progress}%`, borderRadius: '99px',
+              background: 'linear-gradient(90deg,#f9a8d4,#ec4899)', transition: 'width 0.3s ease',
+            }} />
           </div>
-          <div style={{
-            flexShrink: 0, width: '60px', height: '60px', borderRadius: '50%',
-            background: 'rgba(255,255,255,0.28)', border: '2px solid rgba(255,255,255,0.75)',
-            display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center',
-            color: '#701a48',
-          }}>
-            <span style={{ fontSize: '18px', fontWeight: 800, lineHeight: 1 }}>{progress}</span>
-            <span style={{ fontSize: '10px', fontWeight: 600, opacity: 0.8 }}>%</span>
-          </div>
+          <span style={{ fontSize: '11px', fontWeight: 700, color: 'var(--primary-dark)', flexShrink: 0 }}>{progress}%</span>
         </div>
 
-        {/* 分段筛选器 */}
+        {/* 分段筛选器（收紧一档） */}
         <div style={{
-          display: 'flex', gap: '4px', padding: '4px', marginBottom: '14px',
-          background: 'var(--gray-50)', border: '1px solid var(--border-hair)', borderRadius: '14px',
+          display: 'flex', gap: '3px', padding: '3px', marginBottom: '9px',
+          background: 'var(--gray-50)', border: '1px solid var(--border-hair)', borderRadius: '11px',
         }}>
           {FILTERS.map((f) => {
             const active = filter === f.key
             return (
               <button key={f.key} onClick={() => setFilter(f.key)} style={{
-                flex: 1, padding: '9px 4px', borderRadius: '11px', border: 'none', cursor: 'pointer',
-                fontSize: '13px', fontWeight: active ? 700 : 500,
+                flex: 1, padding: '6px 4px', borderRadius: '9px', border: 'none', cursor: 'pointer',
+                fontSize: '12.5px', fontWeight: active ? 700 : 500,
                 color: active ? '#fff' : 'var(--text-sub)',
                 background: active ? 'linear-gradient(135deg,#f472b6,#ec4899)' : 'transparent',
-                boxShadow: active ? '0 3px 10px rgba(236,72,153,0.25)' : 'none',
-                display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '5px',
+                boxShadow: active ? '0 2px 8px rgba(236,72,153,0.22)' : 'none',
+                display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '4px',
                 transition: 'all 0.18s',
               }}>
                 {f.label}
                 <span style={{
-                  fontSize: '11px', fontWeight: 700, padding: '1px 6px', borderRadius: '99px',
+                  fontSize: '10.5px', fontWeight: 700, padding: '0 5px', borderRadius: '99px', lineHeight: 1.6,
                   background: active ? 'rgba(255,255,255,0.25)' : 'rgba(236,72,153,0.10)',
                   color: active ? '#fff' : 'var(--primary-dark)',
                 }}>{f.count}</span>
@@ -207,58 +190,58 @@ export function TodoPage() {
             )}
           </div>
         ) : (
-          <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
             {shown.map((t) => (
               <div key={t.id} style={{
-                background: '#fff', borderRadius: '16px', padding: '14px 14px 12px',
-                border: '1px solid var(--border-hair)', boxShadow: 'var(--level-1)',
-                display: 'flex', flexDirection: 'column', gap: '11px',
-                opacity: t.done ? 0.72 : 1,
+                background: '#fff', borderRadius: '11px', padding: '7px 9px',
+                border: '1px solid var(--border-hair)',
+                display: 'flex', alignItems: 'center', gap: '8px',
+                opacity: t.done ? 0.6 : 1,
                 transition: 'opacity 0.2s',
               }}>
-                {/* 主行：勾选 + 标题 + 截止 */}
-                <div style={{ display: 'flex', alignItems: 'flex-start', gap: '11px' }}>
-                  <button
-                    onClick={() => handleToggle(t)}
-                    aria-label={t.done ? '标记未完成' : '标记完成'}
-                    style={{
-                      flexShrink: 0, width: '24px', height: '24px', borderRadius: '8px', cursor: 'pointer',
-                      border: t.done ? 'none' : '2px solid var(--gray-300)',
-                      background: t.done ? 'linear-gradient(135deg,#34d399,#10b981)' : '#fff',
-                      display: 'flex', alignItems: 'center', justifyContent: 'center',
-                      color: '#fff', fontSize: '14px', fontWeight: 800, lineHeight: 1,
-                      boxShadow: t.done ? '0 2px 6px rgba(16,185,129,0.3)' : 'none',
-                      transition: 'all 0.18s', marginTop: '1px',
-                    }}
-                  >{t.done ? '✓' : ''}</button>
-                  <div style={{ flex: 1, minWidth: 0, paddingTop: '2px' }}>
-                    <div style={{
-                      fontSize: '14.5px', fontWeight: 600, lineHeight: 1.5,
-                      color: t.done ? 'var(--text-sub)' : 'var(--text-main)',
-                      textDecoration: t.done ? 'line-through' : 'none',
-                      wordBreak: 'break-word',
-                    }}>{typeof t.title === 'string' || typeof t.title === 'number' ? t.title : ''}</div>
-                  </div>
-                  {/* 已完成的待办不再显示截止/过期时间 */}
-                  {!t.done && <DueTag due={t.due} />}
-                </div>
-                {/* 操作行：加入今日计划 + 编辑 + 删除 */}
+                {/* 勾选 */}
+                <button
+                  onClick={() => handleToggle(t)}
+                  aria-label={t.done ? '标记未完成' : '标记完成'}
+                  style={{
+                    flexShrink: 0, width: '21px', height: '21px', borderRadius: '7px', cursor: 'pointer',
+                    border: t.done ? 'none' : '2px solid var(--gray-300)',
+                    background: t.done ? 'linear-gradient(135deg,#34d399,#10b981)' : '#fff',
+                    display: 'flex', alignItems: 'center', justifyContent: 'center',
+                    color: '#fff', fontSize: '12px', fontWeight: 800, lineHeight: 1, padding: 0,
+                    transition: 'all 0.18s',
+                  }}
+                >{t.done ? '✓' : ''}</button>
+
+                {/* 标题（一行放下，不折行撑高） */}
                 <div style={{
-                  display: 'flex', alignItems: 'center', justifyContent: 'flex-end', gap: '8px',
-                  paddingTop: '10px', borderTop: '1px solid var(--border-hair)',
+                  flex: 1, minWidth: 0,
+                  fontSize: '13.5px', fontWeight: 600, lineHeight: 1.4,
+                  color: t.done ? 'var(--text-sub)' : 'var(--text-main)',
+                  textDecoration: t.done ? 'line-through' : 'none',
+                  wordBreak: 'break-word',
+                }}>{typeof t.title === 'string' || typeof t.title === 'number' ? t.title : ''}</div>
+
+                {/* 已完成的待办不再显示截止/过期时间，也不再挂「今日计划」 */}
+                {!t.done && <DueTag due={t.due} />}
+                {!t.done && <TodoToPlanButton todo={t} compact />}
+
+                <button onClick={() => openEdit(t)} aria-label="编辑" title="编辑" style={{
+                  flexShrink: 0, border: 'none', background: 'transparent', color: '#c2aebb',
+                  width: '24px', height: '24px', borderRadius: '8px', padding: 0, cursor: 'pointer',
+                  display: 'flex', alignItems: 'center', justifyContent: 'center',
                 }}>
-                  <TodoToPlanButton todo={t} />
-                  <button onClick={() => openEdit(t)} aria-label="编辑" style={{
-                    border: '1px solid var(--border-hair)', background: '#fff', color: 'var(--primary-dark)',
-                    width: '32px', height: '32px', borderRadius: '10px', fontSize: '14px',
-                    display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer',
-                  }}>✎</button>
-                  <button onClick={() => setDelId(t.id)} aria-label="删除" style={{
-                    border: '1px solid rgba(251,113,133,0.25)', background: 'var(--danger-light)', color: '#e11d48',
-                    width: '32px', height: '32px', borderRadius: '10px', fontSize: '17px', fontWeight: 600,
-                    display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer',
-                  }}>×</button>
-                </div>
+                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"
+                    strokeLinecap="round" strokeLinejoin="round">
+                    <path d="M4 20h4L20 8l-4-4L4 16v4z" />
+                  </svg>
+                </button>
+                <button onClick={() => setDelId(t.id)} aria-label="删除" title="删除" style={{
+                  flexShrink: 0, border: 'none', background: 'transparent', color: '#e59aae',
+                  width: '24px', height: '24px', borderRadius: '8px', padding: 0, cursor: 'pointer',
+                  fontSize: '16px', fontWeight: 500, lineHeight: 1,
+                  display: 'flex', alignItems: 'center', justifyContent: 'center',
+                }}>×</button>
               </div>
             ))}
           </div>
