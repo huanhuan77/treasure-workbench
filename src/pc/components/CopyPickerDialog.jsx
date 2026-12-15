@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { useStore } from '../../store'
 import { useToast } from '../../components/Toast'
 import { copyText as writeClipboard } from '../../utils/clipboard'
+import { openDoubao } from '../utils/openDoubao'
 import { allTopicTags } from './TopicDialog'
 import { displayTitle } from '../../utils/productDisplay'
 import { todayStr } from '../../utils/helpers'
@@ -108,8 +109,11 @@ export function CopyPickerDialog({ product, onClose }) {
 
   const copyOne = (c) => {
     writeClipboard(c.content).then((ok) => {
-      show(ok ? '文案已复制' : '复制失败', ok ? 'success' : 'error')
-      if (ok) updateCopy(product.id, c.id, { used: true, usedDate: todayStr() })
+      if (!ok) { show('复制失败', 'error'); return }
+      updateCopy(product.id, c.id, { used: true, usedDate: todayStr() })
+      // PC 端：复制成功后自动新开豆包，直接粘贴即可（手机版不走这里）
+      const opened = openDoubao()
+      show(opened ? '文案已复制，已打开豆包' : '文案已复制（新标签被浏览器拦截，请手动打开豆包）', opened ? 'success' : 'error')
     })
   }
 

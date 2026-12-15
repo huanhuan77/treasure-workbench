@@ -5,6 +5,7 @@ import { ConfirmModal } from '../../components/Modal'
 import { CATEGORIES } from '../../utils/categories'
 import { CATEGORY_STYLE, displayTitle, getIconInfo } from '../../utils/productDisplay'
 import { copyText as writeClipboard } from '../../utils/clipboard'
+import { openDoubao } from '../utils/openDoubao'
 import { ProductDialog } from '../components/ProductDialog'
 import { CopyDialog } from '../components/CopyDialog'
 import { CopyImportDialog } from '../components/CopyImportDialog'
@@ -298,10 +299,13 @@ export function PcProducts() {
   }
 
   // 复制：与手机版一致 —— 复制成功即视为「用过」，顺带写 usedDate
+  // PC 端复制成功后自动新开豆包标签页（手机版不走这里）
   const copyOne = (c) => {
     writeClipboard(c.content).then((ok) => {
-      show(ok ? '文案已复制' : '复制失败', ok ? 'success' : 'error')
-      if (ok && active) updateCopy(active.id, c.id, { used: true, usedDate: todayStr() })
+      if (!ok) { show('复制失败', 'error'); return }
+      if (active) updateCopy(active.id, c.id, { used: true, usedDate: todayStr() })
+      const opened = openDoubao()
+      show(opened ? '文案已复制，已打开豆包' : '文案已复制（新标签被浏览器拦截，请手动打开豆包）', opened ? 'success' : 'error')
     })
   }
 
