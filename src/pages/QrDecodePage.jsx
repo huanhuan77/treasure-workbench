@@ -1186,16 +1186,35 @@ function ZipParsePanel() {
                   ) : null}
                 </div>
 
-                <a
-                  href={r.url}
-                  target="_blank"
-                  rel="noreferrer"
-                  title={r.url}
-                  style={{
-                    display: 'block', fontSize: 11.5, color: '#44703a', textDecoration: 'none',
-                    overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap',
-                  }}
-                >{r.url}</a>
+                <div style={{ display: 'flex', alignItems: 'center', gap: 6, minWidth: 0 }}>
+                  <a
+                    href={r.url}
+                    target="_blank"
+                    rel="noreferrer"
+                    title={r.url}
+                    style={{
+                      display: 'block', minWidth: 0, fontSize: 11.5, color: '#44703a', textDecoration: 'none',
+                      overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap',
+                    }}
+                  >{r.url}</a>
+                  {/* 复制单行（用户要求）：一整行「码,链接」一次拿走，格式跟原 txt 一致，
+                      粘回文本或表格都能直接用；放在链接后面，不用回头找 */}
+                  <span
+                    style={{
+                      flexShrink: 0, display: 'inline-flex', lineHeight: 0,
+                      opacity: hoverId === r.id ? 1 : 0.72, transition: 'opacity .12s',
+                    }}
+                  >
+                    <IconMini
+                      title="复制这一行（码,链接）"
+                      size={30}
+                      onClick={() => copyText(r.raw || [r.code, r.url].filter(Boolean).join(','), '已复制这一行')}
+                    >
+                      <rect x="5" y="7" width="14" height="10" rx="2" />
+                      <path d="M8 11h8M8 14h5" />
+                    </IconMini>
+                  </span>
+                </div>
 
                 <div style={{
                   fontSize: 11, color: '#bcc5b5', fontVariantNumeric: 'tabular-nums', textAlign: 'right',
