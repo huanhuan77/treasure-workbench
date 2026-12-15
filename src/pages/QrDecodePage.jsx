@@ -733,6 +733,8 @@ function ZipParsePanel() {
   const [hoverId, setHoverId] = useState(0)       // 行悬停高亮
   const listRef = useRef(null)                    // 结果列表的滚动容器
   const [scrolled, setScrolled] = useState(false) // 滚过一屏才显示「回到顶部」
+  const [previewIdx, setPreviewIdx] = useState(-1) // 预览第几条（-1 = 关闭）
+  const [bigShas, setBigShas] = useState({})       // url -> 480px 大图（按需生成后缓存）
 
   // 记录多了以后列表既可能整页滚（卡片被内容撑高），也可能在卡片内滚，两边都盯着
   useEffect(() => {
@@ -919,6 +921,38 @@ function ZipParsePanel() {
     if (!records.length) return
     copyText(records.map((r) => r.url).join('\n'), `已复制 ${records.length} 条链接`)
   }
+  const previewRec = previewIdx >= 0 ? shown[previewIdx] : null
+  const goPrev = () => setPreviewIdx((i) => (i <= 0 ? shown.length - 1 : i - 1))
+  const goNext = () => setPreviewIdx((i) => (i >= shown.length - 1 ? 0 : i + 1))
+
+  // 预览用的大图按需生成（480px），生成过就缓存，来回切换不重复算
+  useEffect(() => {
+    if (!previewRec) return undefined
+    const key = previewRec.url
+    if (bigShas[key]) return undefined
+    let dead = false
+    ;(async () => {
+      try {
+        await loadQrGen()
+        const g = qrPng(key, 480)
+        if (!dead) setBigShas((p) => ({ ...p, [key]: g.dataUrl }))
+      } catch { /* 出码失败就留空，弹窗里显示提示 */ }
+    })()
+    return () => { dead = true }
+  }, [previewRec, bigShas])
+
+  // 预览时键盘也能翻：← → 切换，Esc 关掉
+  useEffect(() => {
+    if (previewIdx < 0) return undefined
+    const onKey = (e) => {
+      if (e.key === 'Escape') setPreviewIdx(-1)
+      else if (e.key === 'ArrowLeft') { e.preventDefault(); goPrev() }
+      else if (e.key === 'ArrowRight') { e.preventDefault(); goNext() }
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [previewIdx, shown.length])
+
   const downloadQr = async (r) => {
     try {
       await loadQrGen()
@@ -934,6 +968,12 @@ function ZipParsePanel() {
   }
 
   const labelStyle = { fontSize: 12, fontWeight: 700, color: C.muted, marginBottom: 6, display: 'block' }
+  // 预览弹窗左右切换箭头的样式
+  const navBtn = {
+    flexShrink: 0, width: 40, height: 40, borderRadius: 20, border: `1px solid ${C.line}`,
+    background: '#fff', color: '#4c6b3c', cursor: 'pointer', display: 'flex',
+    alignItems: 'center', justifyContent: 'center', padding: 0,
+  }
   const fieldStyle = {
     width: '100%', boxSizing: 'border-box', border: `1px solid ${C.line}`, borderRadius: 10,
     padding: '9px 11px', fontSize: 13, color: C.text, background: '#fff', fontFamily: 'inherit',
@@ -1150,11 +1190,11 @@ function ZipParsePanel() {
                 {shas[r.id]?.dataUrl ? (
                   <button
                     type="button"
-                    onClick={() => downloadQr(r)}
-                    title="下载 600px 二维码"
+                    onClick={() => setPreviewIdx(shown.findIndex((x) => x.id === r.id))}
+                    title="点开看大图（可左右切换）"
                     style={{
                       padding: 0, border: `1px solid ${C.line}`, borderRadius: 6, background: '#fff',
-                      cursor: 'pointer', lineHeight: 0, justifySelf: 'center',
+                      cursor: 'zoom-in', lineHeight: 0, justifySelf: 'center',
                     }}
                   >
                     <img
@@ -1278,6 +1318,115 @@ function ZipParsePanel() {
           </button>
         )}
       </div>
+
+      {/* 二维码大图预览（用户要求「点击二维码可以预览，切换上一个下一个」）：
+          点遮罩或 × 关闭，← → 也能翻；下载 600px 从行内挪到这里，看清楚了再决定下不下 */}
+      {previewRec && (
+        <div
+          onClick={() => setPreviewIdx(-1)}
+          style={{
+            position: 'fixed', inset: 0, background: 'rgba(24, 32, 20, .55)', zIndex: 90,
+            display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 24,
+          }}
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            style={{
+              width: 520, maxWidth: '100%', background: '#fff', borderRadius: 18,
+              padding: '15px 18px 18px', boxShadow: '0 26px 70px rgba(20, 30, 16, .32)',
+            }}
+          >
+            <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 12 }}>
+              <span style={{ fontSize: 13.5, fontWeight: 800, color: C.text }}>二维码预览</span>
+              <span style={{
+                fontSize: 11, fontWeight: 700, color: '#4a7238', background: '#eef5e8',
+                borderRadius: 20, padding: '1.5px 9px',
+              }}>{previewIdx + 1} / {shown.length}</span>
+              <div style={{ flex: 1 }} />
+              <button
+                type="button"
+                onClick={() => setPreviewIdx(-1)}
+                title="关闭（Esc）"
+                style={{
+                  border: 'none', background: '#f2f4ee', color: '#7c8a76', width: 26, height: 26,
+                  borderRadius: 13, cursor: 'pointer', fontSize: 15, lineHeight: 1, padding: 0,
+                }}
+              >×</button>
+            </div>
+
+            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8 }}>
+              <button
+                type="button"
+                onClick={goPrev}
+                title="上一个（←）"
+                aria-label="上一个"
+                style={navBtn}
+              >
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4"
+                  strokeLinecap="round" strokeLinejoin="round"><path d="M15 5l-7 7 7 7" /></svg>
+              </button>
+
+              <div style={{
+                width: 380, height: 380, border: `1px solid ${C.line}`, borderRadius: 12,
+                display: 'flex', alignItems: 'center', justifyContent: 'center', background: '#fff',
+              }}>
+                {bigShas[previewRec.url] ? (
+                  <img src={bigShas[previewRec.url]} alt="" style={{ width: 360, height: 360, display: 'block' }} />
+                ) : (
+                  <span style={{ fontSize: 12.5, color: '#b3bcab' }}>出码中…</span>
+                )}
+              </div>
+
+              <button
+                type="button"
+                onClick={goNext}
+                title="下一个（→）"
+                aria-label="下一个"
+                style={navBtn}
+              >
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4"
+                  strokeLinecap="round" strokeLinejoin="round"><path d="M9 5l7 7-7 7" /></svg>
+              </button>
+            </div>
+
+            <div style={{ marginTop: 12, display: 'flex', flexDirection: 'column', gap: 5 }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: 8, minWidth: 0 }}>
+                <span style={{
+                  fontFamily: 'ui-monospace, SFMono-Regular, Menlo, monospace', fontSize: 14,
+                  fontWeight: 700, color: '#25311f', letterSpacing: 0.3,
+                }}>{previewRec.code}</span>
+                <IconMini title="复制这个码" size={26} onClick={() => copyText(previewRec.code, '已复制码')}>
+                  <rect x="9" y="9" width="11" height="11" rx="2" />
+                  <path d="M5 15V6a2 2 0 0 1 2-2h7" />
+                </IconMini>
+              </div>
+              <a
+                href={previewRec.url}
+                target="_blank"
+                rel="noreferrer"
+                title={previewRec.url}
+                style={{
+                  fontSize: 11.5, color: '#44703a', textDecoration: 'none',
+                  overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap',
+                }}
+              >{previewRec.url}</a>
+            </div>
+
+            <div style={{ display: 'flex', gap: 8, marginTop: 13 }}>
+              <button
+                type="button"
+                onClick={() => copyText(previewRec.raw || [previewRec.code, previewRec.url].filter(Boolean).join(','), '已复制这一行')}
+                style={{ ...ghostBtn, flex: 1, padding: '8px 12px', fontSize: 12.5 }}
+              >复制这一行</button>
+              <button
+                type="button"
+                onClick={() => downloadQr(previewRec)}
+                style={{ ...ghostBtn, flex: 1, padding: '8px 12px', fontSize: 12.5 }}
+              >下载 600px PNG</button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   )
 }
