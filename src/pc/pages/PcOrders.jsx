@@ -1,10 +1,10 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { useStore } from '../../store'
 import { useToast } from '../../components/Toast'
 import { OrderDialog } from '../components/OrderDialog'
 import { OrdersListView } from '../components/OrdersListView'
-import { todayStr, addDays } from '../../utils/helpers'
+import { todayStr } from '../../utils/helpers'
 import {
   ACCOUNTS, ACCOUNT_COLOR, accountWithPlatform, accountLabel,
   mapAccount, isVideoAccount,
@@ -67,16 +67,14 @@ export function PcOrders() {
 
   const dates = useMemo(() => [...byDay.keys()].sort(), [byDay])
 
-  // 顶部统计（当前筛选全量，不分月份）
+  // 顶部次级标题用：当前筛选全量件数（不分月份）
   const totalQty = filtered.reduce((s, o) => s + qtyOf(o), 0)
-  const totalCount = filtered.length
-  const dyQty = filtered.filter((o) => !isVideoAccount(o.account)).reduce((s, o) => s + qtyOf(o), 0)
-  const videoQty = filtered.filter((o) => isVideoAccount(o.account)).reduce((s, o) => s + qtyOf(o), 0)
 
-  // 默认落在「昨天」：出单基本都是事后补记，跟最新记录所在月容易错位
-  const yesterday = addDays(todayStr(), -1)
-  const [viewYM, setViewYM] = useState(ymOf(yesterday))
-  const [selDate, setSelDate] = useState(yesterday)
+  // 默认落在「今天」（用户要求打开即定位当天），并在挂载后把今天格子滚到可视区
+  const today = todayStr()
+  const [viewYM, setViewYM] = useState(ymOf(today))
+  const [selDate, setSelDate] = useState(today)
+  const todayCellRef = useRef(null)
 
   const [vy, vm] = viewYM.split('-').map(Number)
   const firstWeek = new Date(vy, vm - 1, 1).getDay()
@@ -100,7 +98,34 @@ export function PcOrders() {
   }
 
   const selEntries = byDay.get(selDate) || []
-  const today = todayStr()
+
+  // 顶部统计（前三张卡）跟随选中的日期筛选为当天数据；「本月」卡仍为整月统计
+  const selQty = selEntries.reduce((s, o) => s + qtyOf(o), 0)
+  const selDyQty = selEntries.filter((o) => !isVideoAccount(o.account)).reduce((s, o) => s + qtyOf(o), 0)
+  const selVideoQty = selEntries.filter((o) => isVideoAccount(o.account)).reduce((s, o) => s + qtyOf(o), 0)
+  const selLabel = selDate ? `${Number(selDate.slice(5, 7))}月${Number(selDate.slice(8))}日` : '当天'
+
+  // 把「今天」格子滚到可视区中部；rAF 等 DOM 排完再量，避免量到旧位置。
+  // 日历视图走**整页滚动**（用户要求「页面可视区要滚动」），滚动容器是外层 .pcv-body。
+  const scrollToToday = () => {
+    const cell = todayCellRef.current
+    if (!cell) return
+    const scroller = cell.closest('.pcv-body') || document.querySelector('.pcv-main')
+    if (!scroller) return
+    const sBox = scroller.getBoundingClientRect()
+    const cellBox = cell.getBoundingClientRect()
+    // 让今天格子中心对齐滚动视口中部
+    const delta = (cellBox.top - sBox.top) - (scroller.clientHeight - cellBox.height) / 2
+    scroller.scrollTop += delta
+  }
+
+  // 打开（或切回日历视图、翻到今天所在月）后自动定位到今天。
+  // 依赖 view / viewYM：切视图或换月时重算。
+  useEffect(() => {
+    if (view !== 'cal') return
+    const id = requestAnimationFrame(scrollToToday)
+    return () => cancelAnimationFrame(id)
+  }, [view, viewYM])
 
   // 当月统计
   const monthQty = dates.filter((d) => ymOf(d) === viewYM).reduce((s, d) => s + byDay.get(d).reduce((x, o) => x + qtyOf(o), 0), 0)
@@ -153,15 +178,14 @@ export function PcOrders() {
           className="pcv-btn"
           title="记一笔出单：日期默认用月历上选中的那一天"
           onClick={() => {
-            // 日期跟月历上选中的格子走：点了 12 号就记 12 号，
-            // 没特意选时 selDate 仍是「昨天」（出单基本是事后补记，原来的默认口径不变）
+            // 日期跟月历上选中的格子走：点了 12 号就记 12 号，默认是「今天」
             setPrefill({ ...(accountFilter ? { account: accountFilter } : {}), date: selDate })
             setOrderOpen(true)
           }}
         >记出单</button>
       </div>
 
-      <div className="pcv-body pcv-body--fill">
+      <div className={view === 'list' ? 'pcv-body pcv-body--fill' : 'pcv-body'}>
         {/* 账号筛选 */}
         <div className="pcv-accountbar" style={{ padding: '0 0 10px', borderBottom: 'none', flexWrap: 'wrap' }}>
           <button className={accountFilter === '' ? 'on' : ''} onClick={() => setAccountFilter('')}>全部账号</button>
@@ -170,12 +194,13 @@ export function PcOrders() {
           ))}
         </div>
 
-        {/* 顶部统计卡（列表模式有自己的时间区间合计，避免两套数字打架） */}
+        {/* 顶部统计卡：前三张跟随选中日期筛选为当天数据（点击月历格子即更新），
+            「本月」卡保留整月统计。列表模式有自己的时间区间合计，避免两套数字打架。 */}
         {view !== 'list' && (
         <div className="ordcal-stats">
-          <div className="ordcal-stat"><span className="ordcal-stat-label">总出单</span><div className="ordcal-stat-main"><b>{totalQty}</b><span className="ordcal-stat-sub">{totalCount} 笔</span></div></div>
-          <div className="ordcal-stat"><span className="ordcal-stat-label">抖音</span><div className="ordcal-stat-main"><b>{dyQty}</b><span className="ordcal-stat-sub">件</span></div></div>
-          <div className="ordcal-stat"><span className="ordcal-stat-label">视频号</span><div className="ordcal-stat-main"><b>{videoQty}</b><span className="ordcal-stat-sub">件</span></div></div>
+          <div className="ordcal-stat"><span className="ordcal-stat-label">{selLabel} 出单</span><div className="ordcal-stat-main"><b>{selQty}</b><span className="ordcal-stat-sub">{selEntries.length} 笔</span></div></div>
+          <div className="ordcal-stat"><span className="ordcal-stat-label">抖音 · {selLabel}</span><div className="ordcal-stat-main"><b>{selDyQty}</b><span className="ordcal-stat-sub">件</span></div></div>
+          <div className="ordcal-stat"><span className="ordcal-stat-label">视频号 · {selLabel}</span><div className="ordcal-stat-main"><b>{selVideoQty}</b><span className="ordcal-stat-sub">件</span></div></div>
           <div className="ordcal-stat"><span className="ordcal-stat-label">本月</span><div className="ordcal-stat-main"><b>{monthQty}</b><span className="ordcal-stat-sub">{monthDays} 天有出单</span></div></div>
         </div>
         )}
@@ -189,7 +214,7 @@ export function PcOrders() {
             <div className="ordcal-nav">
               <span className="ordcal-ym">{vy} 年 {vm} 月</span>
               <div className="pcv-spacer" />
-              <button className="ordcal-today" onClick={() => { setViewYM(ymOf(today)); setSelDate(today) }}>今天</button>
+              <button className="ordcal-today" onClick={() => { setViewYM(ymOf(today)); setSelDate(today); requestAnimationFrame(scrollToToday) }}>今天</button>
               <button
                 className="ordcal-today ordcal-today--danger"
                 disabled={selEntries.length === 0}
@@ -213,6 +238,7 @@ export function PcOrders() {
                 return (
                   <div
                     key={d}
+                    ref={isToday ? todayCellRef : null}
                     className={`ordcal-cell ${isSel ? 'ordcal-cell--sel' : ''} ${!inMonth ? 'ordcal-cell--off' : ''} ${isToday ? 'ordcal-cell--today' : ''}`}
                     onClick={() => setSelDate(d)}
                   >

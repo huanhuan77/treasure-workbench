@@ -68,7 +68,6 @@ export function PcSamples() {
   const [orderFilter, setOrderFilter] = useState('all')
   // 分类筛选（用户要求「可以按分类筛选」）：all=全部分类，其余按样品的 category 精确匹配
   const [categoryFilter, setCategoryFilter] = useState('all')
-  const [filterExpanded, setFilterExpanded] = useState(true) // 细分筛选区默认展开，可收起给表格让高度
   const [hideAccount, setHideAccount] = useState(() => isAccountsHidden())
   const [sortKey, setSortKey] = useState('receiveDate')   // 默认按收货日期（新的在前）
   const [sortDir, setSortDir] = useState('desc')
@@ -413,20 +412,6 @@ export function PcSamples() {
               </button>
             )
           })}
-
-          {/* 展开/收起细分筛选区：默认展开；收起后给下方表格让出高度。
-              用 marginLeft:auto 顶到状态卡行最右，不跟着状态卡一起滚（flex-shrink:0）。 */}
-          <button
-            className={`pcv-filter-toggle ${filterExpanded ? 'on' : ''}`}
-            onClick={() => setFilterExpanded((v) => !v)}
-            title={filterExpanded ? '收起筛选条件' : '展开筛选条件'}
-          >
-            <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"
-              style={{ transform: filterExpanded ? 'rotate(180deg)' : 'none', transition: 'transform 0.18s ease' }}>
-              <path d="M6 9l6 6 6-6" />
-            </svg>
-            筛选
-          </button>
         </div>
 
         {filter === 'abandoned' && restorableOrders.length > 0 && (
@@ -442,7 +427,6 @@ export function PcSamples() {
         {/* 细分筛选：分类 / 账号 / 发布 / 出单 四个维度分块，每块带灰色小标签。
             —— 原来所有胶囊挤成一长串、分类还是彩色字，看着很乱；现在按维度成组，
             选中态统一走主题粉，分类去掉彩色字（颜色只在表格分类列用 6px 圆点区分）。 */}
-        {filterExpanded && (
         <div className="pcv-filters">
           <div className="pcv-filterset">
             <span className="pcv-filterset-label">分类</span>
@@ -523,7 +507,6 @@ export function PcSamples() {
           {/* 重置放最右：无筛选时置灰不可点，有筛选时可一键清空 */}
           <ResetButton active={hasFilter} onClick={resetFilters} />
         </div>
-        )}
 
         <div className="pcv-card pcv-card--scroll" style={{ flex: 1, minHeight: 0 }}>
           {/* tableLayout: fixed —— 列宽按表头写死的值分配，不再被长账号/长备注顶着走。

@@ -1095,38 +1095,6 @@ select.pcv-input {
   color: #b8517f;
 }
 
-/* 细分筛选区展开/收起按钮：挂在状态卡行（横向滚动容器）末尾，
-   用 sticky 固定在右侧，滚动状态卡时不会跟着跑掉；白底遮罩避免卡片透出。 */
-.pcv-filter-toggle {
-  position: sticky;
-  right: 0;
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  flex: 0 0 auto;
-  margin-left: auto;
-  padding: 7px 11px;
-  border: 0.5px solid rgba(15, 23, 42, 0.12);
-  border-radius: 9px;
-  background: #fff;
-  color: #64748b;
-  font-size: 12px;
-  font-weight: 700;
-  cursor: pointer;
-  white-space: nowrap;
-  box-shadow: -10px 0 10px -10px rgba(15, 23, 42, 0.12);
-  z-index: 1;
-}
-.pcv-filter-toggle:hover {
-  border-color: #f2cbdd;
-  color: #b8517f;
-}
-.pcv-filter-toggle.on {
-  border-color: #f2cbdd;
-  background: #fdf1f6;
-  color: #b8517f;
-}
-
 /* ── 样品记录 · 分组筛选条 ───────────────────────────────────
    替代原来「所有胶囊挤成一行」的 .pcv-accountbar：把 分类/账号/发布/出单
    拆成四个带灰色小标签的组，选中态统一主题粉，分组之间用细竖线分隔。
@@ -2518,6 +2486,14 @@ tr:hover .pcv-x--soft {
   flex: 1 1 0%; min-height: 0; display: flex; gap: 16px;
 }
 .pcv-body--fill > .ordcal-main { flex: 1 1 0%; min-height: 0; }
+/* 日历视图走整页滚动（用户要求「页面可视区要滚动」）：
+   出单页不再用 .pcv-body--fill，而是普通 .pcv-body 自己滚；月历不再被锁在
+   一屏高的固定区域里内部滚动，网格按内容自然展开，整页往下滚能看到当月
+   全部日子（下方翻到底就是 31 号那几行）。列表视图仍走 --fill 内部表格滚动。 */
+.pcv-body:not(.pcv-body--fill) .ordcal-grid {
+  flex: 0 0 auto;
+  overflow-y: visible;
+}
 .ordcal-cal {
   flex: 1 1 0%; min-width: 0; min-height: 0; display: flex; flex-direction: column;
   background: #fff; border: 0.5px solid rgba(238,143,182,0.18); border-radius: 14px; padding: 16px;
