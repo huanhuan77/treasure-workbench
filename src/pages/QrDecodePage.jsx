@@ -662,18 +662,19 @@ function decodeTextFile(u8) {
 }
 
 // 列表行里的方形小图标按钮
-function IconMini({ title, onClick, children }) {
+// size：按钮边长（默认 24）。列表里的「复制码」用 30 —— 用户反馈太小不好点。
+function IconMini({ title, onClick, size = 24, children }) {
   return (
     <button
       type="button"
       onClick={onClick}
       title={title}
       style={{
-        width: 24, height: 24, padding: 0, display: 'flex', alignItems: 'center', justifyContent: 'center',
-        border: `1px solid ${C.line}`, borderRadius: 7, background: '#fff', color: '#7c8a76', cursor: 'pointer',
+        width: size, height: size, padding: 0, display: 'flex', alignItems: 'center', justifyContent: 'center',
+        border: `1px solid ${C.line}`, borderRadius: 8, background: '#fff', color: '#6f7d69', cursor: 'pointer',
       }}
     >
-      <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9"
+      <svg width={Math.round(size * 0.58)} height={Math.round(size * 0.58)} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9"
         strokeLinecap="round" strokeLinejoin="round">{children}</svg>
     </button>
   )
@@ -976,10 +977,11 @@ function ZipParsePanel() {
               >×</button>
             )}
           </div>
+          {/* 顶部两个批量按钮也放大一档（用户要求「操作按钮加大一点」）：原来 5×11、12px 偏小 */}
           <button type="button" onClick={copyAll} disabled={!records.length}
-            style={{ ...ghostBtn, padding: '5px 11px', fontSize: 12, opacity: records.length ? 1 : 0.5 }}>复制全部</button>
+            style={{ ...ghostBtn, padding: '7px 14px', fontSize: 13, opacity: records.length ? 1 : 0.5 }}>复制全部</button>
           <button type="button" onClick={copyAllLinks} disabled={!records.length}
-            style={{ ...ghostBtn, padding: '5px 11px', fontSize: 12, opacity: records.length ? 1 : 0.5 }}>复制全部链接</button>
+            style={{ ...ghostBtn, padding: '7px 14px', fontSize: 13, opacity: records.length ? 1 : 0.5 }}>复制全部链接</button>
         </div>
 
         {!records.length ? (
@@ -1035,15 +1037,16 @@ function ZipParsePanel() {
                     {r.code || <span style={{ color: '#cfd6ca', fontWeight: 400 }}>—</span>}
                   </span>
                   {/* 码后面就地放一个「复制这个码」（用户要求）：不用再跑到最右那一列去找；
-                      常驻淡显，鼠标移到这一行时变实，不挡码的阅读 */}
+                      常驻淡显，鼠标移到这一行时变实，不挡码的阅读。
+                      尺寸 30px（用户反馈「操作按钮加大一点」）：24px 太小，鼠标要瞄半天。 */}
                   {r.code ? (
                     <span
                       style={{
                         flexShrink: 0, display: 'inline-flex', lineHeight: 0,
-                        opacity: hoverId === r.id ? 1 : 0.55, transition: 'opacity .12s',
+                        opacity: hoverId === r.id ? 1 : 0.72, transition: 'opacity .12s',
                       }}
                     >
-                      <IconMini title="复制这个码" onClick={() => copyText(r.code, '已复制码')}>
+                      <IconMini title="复制这个码" size={30} onClick={() => copyText(r.code, '已复制码')}>
                         <rect x="9" y="9" width="11" height="11" rx="2" />
                         <path d="M5 15V6a2 2 0 0 1 2-2h7" />
                       </IconMini>
