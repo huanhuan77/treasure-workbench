@@ -1106,11 +1106,11 @@ function ZipParsePanel() {
         ) : (
           <div style={{ overflow: 'auto', flex: 1, minHeight: 0 }}>
             {/* 表头（滚动时贴顶）。
-                列序（用户要求「二维码放第一列 60×60」）：二维码 → 码 → 链接 → 行号。
+                列序（用户要求「二维码放第一列」并放大到 100×100）：二维码(100×100) → 码 → 链接 → 行号。
                 二维码提到最左当视觉锚点，扫一眼就能对上码；行号退到最右做淡色标记。
                 「复制」整列早已去掉：复制码的按钮就在码后面。 */}
             <div style={{
-              display: 'grid', gridTemplateColumns: '64px 250px minmax(0,1fr) 26px', gap: 12,
+              display: 'grid', gridTemplateColumns: '104px 250px minmax(0,1fr) 26px', gap: 12,
               alignItems: 'center', padding: '6px 14px', position: 'sticky', top: 0, zIndex: 2,
               background: '#f4f7f0', borderBottom: `1px solid ${C.line}`,
               fontSize: 10.5, fontWeight: 700, color: '#93a08c', letterSpacing: 0.4,
@@ -1127,7 +1127,7 @@ function ZipParsePanel() {
                 onMouseEnter={() => setHoverId(r.id)}
                 onMouseLeave={() => setHoverId(0)}
                 style={{
-                  display: 'grid', gridTemplateColumns: '64px 250px minmax(0,1fr) 26px', gap: 12,
+                  display: 'grid', gridTemplateColumns: '104px 250px minmax(0,1fr) 26px', gap: 12,
                   alignItems: 'center', padding: '4px 14px',
                   borderBottom: '1px solid #f4f6f1',
                   background: hoverId === r.id ? '#f7faf3' : 'transparent',
@@ -1146,12 +1146,12 @@ function ZipParsePanel() {
                     <img
                       src={shas[r.id].dataUrl}
                       alt=""
-                      style={{ width: 60, height: 60, display: 'block', borderRadius: 5 }}
+                      style={{ width: 100, height: 100, display: 'block', borderRadius: 6 }}
                     />
                   </button>
                 ) : (
                   <div style={{
-                    width: 60, height: 60, justifySelf: 'center', borderRadius: 5,
+                    width: 100, height: 100, justifySelf: 'center', borderRadius: 6,
                     border: `1px dashed ${C.line}`, display: 'flex', alignItems: 'center',
                     justifyContent: 'center', fontSize: 10, color: '#b3bcab',
                   }}>出码</div>
