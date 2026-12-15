@@ -731,6 +731,19 @@ function ZipParsePanel() {
   const [dragOn, setDragOn] = useState(false)
   const [q, setQ] = useState('')                  // 搜索：码或链接
   const [hoverId, setHoverId] = useState(0)       // 行悬停高亮
+  const listRef = useRef(null)                    // 结果列表的滚动容器
+  const [scrolled, setScrolled] = useState(false) // 滚过一屏才显示「回到顶部」
+
+  // 记录多了以后列表既可能整页滚（卡片被内容撑高），也可能在卡片内滚，两边都盯着
+  useEffect(() => {
+    const sync = () => {
+      const inner = listRef.current ? listRef.current.scrollTop : 0
+      setScrolled(Math.max(window.scrollY || 0, inner) > 320)
+    }
+    window.addEventListener('scroll', sync, { passive: true })
+    sync()
+    return () => window.removeEventListener('scroll', sync)
+  }, [])
   const kw = q.trim().toLowerCase()
   const shown = kw ? records.filter((r) => r.raw.toLowerCase().includes(kw)) : records
 
@@ -1047,6 +1060,7 @@ function ZipParsePanel() {
       <div style={{
         flex: '1 1 620px', minWidth: 0, background: C.card, border: `1px solid ${C.line}`,
         borderRadius: 14, display: 'flex', flexDirection: 'column', overflow: 'hidden', minHeight: 260,
+        position: 'relative',
       }}>
         <div style={{
           display: 'flex', alignItems: 'center', gap: 10, padding: '11px 14px',
@@ -1104,7 +1118,7 @@ function ZipParsePanel() {
             </div>
           </div>
         ) : (
-          <div style={{ overflow: 'auto', flex: 1, minHeight: 0 }}>
+          <div ref={listRef} onScroll={(e) => setScrolled(Math.max(window.scrollY || 0, e.currentTarget.scrollTop) > 320)} style={{ overflow: 'auto', flex: 1, minHeight: 0 }}>
             {/* 表头（滚动时贴顶）。
                 列序（用户要求「二维码放第一列」并放大到 100×100）：二维码(100×100) → 码 → 链接 → 行号。
                 二维码提到最左当视觉锚点，扫一眼就能对上码；行号退到最右做淡色标记。
@@ -1237,6 +1251,31 @@ function ZipParsePanel() {
               </div>
             )}
           </div>
+        )}
+
+        {/* 回到顶部（用户要求）：300 条翻下来回顶太远。滚过一屏才浮出来，
+            用 fixed 钉在视口右下角 —— 这条列表在内容多时是整页滚动，钉卡片内会跟着滚走 */}
+        {scrolled && (
+          <button
+            type="button"
+            onClick={() => {
+              window.scrollTo({ top: 0, behavior: 'smooth' })
+              listRef.current?.scrollTo({ top: 0, behavior: 'smooth' })
+            }}
+            title="回到顶部"
+            aria-label="回到顶部"
+            style={{
+              position: 'fixed', right: 26, bottom: 26, width: 46, height: 46, borderRadius: 23,
+              border: '1px solid #d6e2cd', background: '#ffffff', color: '#4c6b3c', cursor: 'pointer',
+              boxShadow: '0 6px 18px rgba(60, 80, 50, .2)', display: 'flex', alignItems: 'center',
+              justifyContent: 'center', zIndex: 60, padding: 0,
+            }}
+          >
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.3"
+              strokeLinecap="round" strokeLinejoin="round">
+              <path d="M12 19V6" /><path d="M5 12l7-7 7 7" />
+            </svg>
+          </button>
         )}
       </div>
     </div>
