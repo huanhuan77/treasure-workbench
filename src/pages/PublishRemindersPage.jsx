@@ -16,6 +16,7 @@ export function PublishRemindersPage() {
   const navigate = useNavigate()
 
   const base = useMemo(() => selectPublishReminders(samples, orders), [samples, orders])
+  const orderedSampleIds = useMemo(() => new Set((orders || []).map((o) => o?.sampleId).filter(Boolean)), [orders])
 
   const SORTS = useMemo(() => [
     // 最该处理的排前面：逾期优先，其次「多久没发视频」由久到近
@@ -38,7 +39,7 @@ export function PublishRemindersPage() {
         const days = daysSincePublish(s)
         // 只显示还需要发视频的账号（从未发过 / 超阈值没发）；都发过则显示全部
         // 口径与 PC 总览一致：reminderAccounts = 从未发过 ∪ 超期未发
-        const pending = reminderAccounts(s)
+        const pending = reminderAccounts(s, orderedSampleIds)
         const all = pending
         // 用户筛了账号就只显示该账号 —— 否则从「刘亦菲」进来却看到
         // 「富婆」的标签，会以为筛选没生效。

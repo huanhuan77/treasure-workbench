@@ -111,6 +111,8 @@ export function PcDashboard() {
   // 「补记发布」入口已按用户要求去掉（总览不再用 PublishDialog，记录发布走「视频发布记录」页）
 
   const all = useMemo(() => selectAllReminders(samples, orders), [samples, orders])
+  // 「发布提醒」按账号分配时要知道样品是否已出单：已出单的 1~9 条账号断更后才归本栏
+  const orderedSampleIds = useMemo(() => new Set((orders || []).map((o) => o?.sampleId).filter(Boolean)), [orders])
 
   // ── 建议放弃 / 自动放弃（与手机总览同一口径）──────────────────────
   // 点过「保留」后不再弹，直到该账号又发满 5 条；记录在 localStorage
@@ -254,7 +256,7 @@ export function PcDashboard() {
       items: all.reminders,
       // 只列「真正还需要发」的账号：有账号从未发过就只显示它们，
       // 不会把已经发过的账号一起挂在这一行里（用户反馈：晚梨发过了，不该再提醒）
-      accountsOf: (s) => reminderAccounts(s),
+      accountsOf: (s) => reminderAccounts(s, orderedSampleIds),
       header: '提醒天数',
       mid: (s, a, accs) => {
         const overdue = s.status !== 'published' && isOverdue(s)

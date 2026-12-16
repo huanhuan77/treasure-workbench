@@ -3,7 +3,7 @@ import { useNavigate } from 'react-router-dom'
 import { useStore, AUTO_ABANDON_PUBLISH_COUNT } from '../store'
 import { useToast } from '../components/Toast'
 import { checkForUpdate } from '../main'
-import { daysSincePublish, daysSincePublishByAccount, pendingAccounts, reminderAccounts, nonHotPendingAccounts, hotPendingAccounts, isOverdue, OVERDUE_STATES, setPublishDays, hotReminderDays, sampleDays } from '../utils/publish'
+import { daysSincePublish, daysSincePublishByAccount, pendingAccounts, reminderAccounts, hotPendingAccounts, isOverdue, OVERDUE_STATES, setPublishDays, hotReminderDays, sampleDays } from '../utils/publish'
 import { dailyPublishCounts, DAILY_PUBLISH_TARGET } from '../utils/publish'
 import { LOW_PUBLISH_LIMIT, REMINDER_TABS, selectPublishReminders, selectHotCadence, selectLowPublish, selectExpiringSoon } from '../utils/reminders'
 import { getAccounts, ACCOUNTS, PLAN_ACCOUNTS, PUBLISH_ACCOUNTS, ACCOUNT_COLOR, mapAccount, maskAccount, isLegacyAccount } from '../utils/accounts'
@@ -713,6 +713,8 @@ export function DashboardPage() {
 
   // 发布提醒：从未发布过，或（出过单 + 超过阈值没发布）。与 PC 同口径。
   const allReminders = useMemo(() => selectPublishReminders(samples, orders), [samples, orders])
+  // 已出单样品的 1~9 条账号若断更，需要在「发布提醒」兜底（进不了「发布不足10」）
+  const orderedSampleIds = useMemo(() => new Set((orders || []).map((o) => o?.sampleId).filter(Boolean)), [orders])
   // 总览页内直接展示全部，不再跳列表页（保留别名以免大范围改动下方渲染代码）
   const reminders = allReminders
 
@@ -833,15 +835,15 @@ export function DashboardPage() {
         const d = daysSincePublishByAccount(s, remindAccount)
         return d === Infinity ? Number.MAX_SAFE_INTEGER : d
       }
-      const accs = reminderAccounts(s)
+      const accs = reminderAccounts(s, orderedSampleIds)
       const d = accs.length ? Math.max(...accs.map((x) => daysSincePublishByAccount(s, x))) : daysSincePublish(s)
       return d === Infinity ? Number.MAX_SAFE_INTEGER : d
     }
     return days(b) - days(a)
   }
   const fReminders = useMemo(
-    () => reminders.filter((s) => !dismissed.has(s.id) && (remindAccount === 'all' || nonHotPendingAccounts(s).includes(remindAccount))).sort(sortByShownDays),
-    [reminders, remindAccount, dismissed],
+    () => reminders.filter((s) => !dismissed.has(s.id) && (remindAccount === 'all' || reminderAccounts(s, orderedSampleIds).includes(remindAccount))).sort(sortByShownDays),
+    [reminders, remindAccount, dismissed, orderedSampleIds],
   )
   const fLowPublish = useMemo(
     () => lowPublish.filter((item) => {
@@ -874,7 +876,7 @@ export function DashboardPage() {
       if (remindTab === 'hot') {
         c[a] = hotCadence.filter((s) => hotPendingAccounts(s).includes(a)).length
       } else if (remindTab === 'reminders') {
-        c[a] = reminders.filter((s) => nonHotPendingAccounts(s).includes(a)).length
+        c[a] = reminders.filter((s) => reminderAccounts(s, orderedSampleIds).includes(a)).length
       } else if (remindTab === 'low') {
         c[a] = lowPublish.filter((it) => it.accounts.some((x) => x.account === a && x.publishCount < LOW_PUBLISH_LIMIT)).length
       } else {
@@ -882,7 +884,7 @@ export function DashboardPage() {
       }
     }
     return c
-  }, [remindTab, hotCadence, reminders, lowPublish, expiringSoon])
+  }, [remindTab, hotCadence, reminders, lowPublish, expiringSoon, orderedSampleIds])
 
   // 近 7 天发布条数（按 qty 累加）
   const last7Count = useMemo(() => {
@@ -1817,8 +1819,8 @@ export function DashboardPage() {
                   items={fReminders}
                   onlyAccount="" 
                   accountsOf={(s) => {
-                    const list = reminderAccounts(s)
-                    if (remindAccount !== 'all' && nonHotPendingAccounts(s).includes(remindAccount) && !list.includes(remindAccount)) {
+                    const list = reminderAccounts(s, orderedSampleIds)
+                    if (remindAccount !== 'all' && reminderAccounts(s, orderedSampleIds).includes(remindAccount) && !list.includes(remindAccount)) {
                       return [remindAccount, ...list]
                     }
                     return list
@@ -1847,13 +1849,12 @@ export function DashboardPage() {
                 <div className="pc-grid" style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
                   {fReminders.map((s) => {
                     // 只显示**真正还需要发**的账号（与 PC 总览、提醒页同一口径）
-                    let showAccounts = reminderAccounts(s)
+                    let showAccounts = reminderAccounts(s, orderedSampleIds)
                     // 筛了账号时**只显示这个账号**（用户：「筛选哪个账号就显示哪个账号的状态」）。
                     // 原来只是"保证包含它"，其它待发账号还挂在卡片上，看着像筛选没生效。
                     // 卡片本身能出现在这里，说明该账号已确认确实该发，所以直接取单元素即可。
                     if (remindAccount !== 'all') showAccounts = [remindAccount]
-                    // 这里不再需要区分「是不是靠催更进来的」——列表已经和 PC 同口径
-                    // （selectPublishReminders 不传 orders），只剩「超过阈值 / 从未发过」两种。
+                    // 列表已经和 PC 同口径：从未发过 / 超过阈值断更（含已出单品的 1~9 条断更兜底）。
                     const swiped = swipedHotId === s.id
                     return (
                       // 与「高频出单」一致：操作收到左滑里（用户要求「发布提醒也一样」）

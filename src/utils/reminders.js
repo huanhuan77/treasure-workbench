@@ -54,7 +54,7 @@ function inPublishReminder(s, orderedSampleIds) {
   if (!needPublishReminder(s)) return false
   // 按账号互斥分配：只有「从未发过」或「发够10条但断更」的账号才归本栏；
   // 发过 1~9 条的账号归「发布不足10」，不在这里重复（reminderAccounts 内已滤掉高频账号）。
-  const due = reminderAccounts(s)
+  const due = reminderAccounts(s, orderedSampleIds)
   if (!due.length) return false
   // 没拍过视频的不进发布提醒（已拍未发 tab 统一按状态盯）
   if (!isShotSample(s)) return false

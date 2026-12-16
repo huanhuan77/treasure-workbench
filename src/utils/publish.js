@@ -186,22 +186,30 @@ export function hotReminderDays(sample) {
 
 // 「发布提醒」这一行该显示哪些账号（以及按谁算未发布天数）。
 //
-// 按**账号互斥分配**（2026-12-14 用户口径），同一账号不同时占用两个 Tab：
+// 按**账号互斥分配**（2026-12-14 用户口径，2026-12-16 补断更空档），同一账号不同时占用两个 Tab：
 //   ① publishCount = 0（从未发过）→ 归「发布提醒」，催首条；
 //   ② 0 < publishCount < 10（发过但不足）→ 归「发布不足10」，不在这里重复；
+//      **例外**：样品出过单（进不了「发布不足10」）且该账号已断更 → 仍归「发布提醒」兜底，
+//      否则「已出单 + 1~9 条 + 断更」会被两个 Tab 同时排除（用户 12-16 反馈）。
 //   ③ publishCount ≥ 10 但已到该账号提醒天数（断更）→ 仍归「发布提醒」，催复更。
 //   都不满足 → 返回空（不再退回全部账号，否则又会和「发布不足10」重复）。
 // 高频（≤5 天）到期账号归「高频出单」tab，不在发布提醒卡片里并列。
-export function reminderAccounts(sample) {
+export function reminderAccounts(sample, orderedSampleIds) {
   const accs = getAccounts(sample)
   if (!accs.length) return []
   const counts = (sample && sample.countsByAccount) || {}
+  // 已出单样品会被「发布不足10」整品排除；这类样品的 1~9 条账号若也断更，
+  // 必须在发布提醒里兜住，否则就出现「两个 Tab 都不收」的空档（用户反馈）。
+  // 未出单的样品仍由「发布不足10」催补量，避免同账号在两个 Tab 重复挂靠。
+  const hasOrders = orderedSampleIds ? orderedSampleIds.has(sample.id) : false
   // 不再按 execByAccount='abandoned' 过滤（那个老字段界面上看不到也改不了）
   const due = accs.filter((a) => {
     const n = Number(counts[a]?.publishCount) || 0
     if (n === 0) return true
-    if (n < LOW_PUBLISH_LIMIT) return false
-    return accountDue(sample, a)
+    if (!accountDue(sample, a)) return false
+    if (n >= LOW_PUBLISH_LIMIT) return true
+    // 1~9 条 + 已断更：只有已出单样品才归本栏（其它归「发布不足10」）
+    return hasOrders
   })
   if (!due.length) return []
   return due.filter((a) => !isHotAccount(sample, a))
