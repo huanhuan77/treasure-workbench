@@ -179,6 +179,16 @@ export function PcDashboard() {
     return m
   }, [orders])
 
+  // 每个样品的出单**笔数**（数量明细弹窗里「共 N 笔」用；与上面的件数合计分开）
+  const orderCountBySample = useMemo(() => {
+    const m = new Map()
+    for (const o of orders || []) {
+      if (!o || !o.sampleId) continue
+      m.set(o.sampleId, (m.get(o.sampleId) || 0) + 1)
+    }
+    return m
+  }, [orders])
+
   // 每个样品「按账号」的出单数量（用户要求「列出每个账号是多少」）
   const orderQtyBySampleAccount = useMemo(() => {
     const tmp = new Map()   // sampleId -> Map(account -> qty)
