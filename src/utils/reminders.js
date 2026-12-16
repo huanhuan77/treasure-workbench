@@ -2,7 +2,7 @@
 //
 // 总览页的 Tab 计数与三个列表页的列表内容都从这里取，
 // 避免同一个口径散落在多处、改一处漏一处导致「卡片数字 ≠ 点进去的条数」。
-import { needPublishReminder, isHotAccount, pendingAccounts, reminderAccounts, LOW_PUBLISH_LIMIT } from './publish'
+import { needPublishReminder, isHotAccount, pendingAccounts, reminderAccounts, accountDue, LOW_PUBLISH_LIMIT } from './publish'
 import { getAccounts, isArchivedSample, isShotSample, getTopStatus } from './sampleStatus'
 import { isVideoAccount, cleanAccountOption } from './accounts'
 
@@ -97,7 +97,13 @@ export function selectLowPublish(samples, limit = LOW_PUBLISH_LIMIT, orders = []
       const n = Number(c?.publishCount) || 0
       return { account: a, publishCount: n, orderCount: Number(c?.orderCount) || 0, lack: limit - n }
     })
-    const qualifying = allAccounts.filter((x) => x.publishCount > 0 && x.publishCount < limit)
+    // 账号级互斥：高频账号（单独设 ≤5 天）且已到期时，归「高频出单」催更，
+    // 不再在「发布不足10」重复挂同一个账号。其它未设高频的账号仍可在这里催补量。
+    const qualifying = allAccounts.filter((x) => {
+      if (!(x.publishCount > 0 && x.publishCount < limit)) return false
+      if (isHotAccount(s, x.account) && accountDue(s, x.account)) return false
+      return true
+    })
     if (!qualifying.length) continue
 
     out.push({
