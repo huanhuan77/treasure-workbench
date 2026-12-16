@@ -171,9 +171,13 @@ export function HomePage() {
   }
 
 
+  // 手机端文案库不显示 PC 端「已放弃」的产品：archived 只在 PC 上能标、也只能在 PC 上恢复，
+  // 数据本身一个字不动，只是手机列表 / 计数里把它们藏起来（口径跟 PC 默认的「在用」列表一致）
+  const alive = products.filter((p) => !p.archived)
+
   // 搜索过滤：匹配产品名 / 品牌；分类由独立下拉框筛选
   const keyword = search.trim().toLowerCase()
-  const filtered = products.filter((p) => {
+  const filtered = alive.filter((p) => {
     const matchKw = !keyword || [p.name, p.brand].filter(Boolean).some((f) => f.toLowerCase().includes(keyword))
     const matchCat = !categoryFilter || p.category === categoryFilter
     return matchKw && matchCat
@@ -192,7 +196,7 @@ export function HomePage() {
     })
     return [...top, ...mid, ...bottom]
   }
-  const displayedList = pinFirst(active ? filtered : products)
+  const displayedList = pinFirst(active ? filtered : alive)
 
   // 拖拽排序
   const sensors = useSensors(
@@ -275,7 +279,7 @@ export function HomePage() {
       }}>
         <div style={{ flexShrink: 0 }}>
           <h1 style={{ margin: 0, fontSize: '18px', fontWeight: 700, color: 'var(--text-main)', letterSpacing: '-0.3px' }}>宝藏工作台</h1>
-          <p style={{ margin: '4px 0 0', fontSize: '13px', color: 'var(--text-sub)' }}>{products.length}个产品 · {(products || []).reduce((s, p) => s + (p.copies?.length || 0), 0)}条文案</p>
+          <p style={{ margin: '4px 0 0', fontSize: '13px', color: 'var(--text-sub)' }}>{alive.length}个产品 · {(alive || []).reduce((s, p) => s + (p.copies?.length || 0), 0)}条文案</p>
         </div>
         {/* 搜索框：与标题同行，靠右 */}
         <div style={{
@@ -329,7 +333,7 @@ export function HomePage() {
       {/* 列表：独立滚动 */}
       <div className="pc-list" style={{ flex: 1, overflowY: 'auto', padding: '8px 8px calc(88px + var(--safe-bottom, 0px))', WebkitOverflowScrolling: 'touch' }}>
         {!active ? (
-          products.length === 0 ? (
+          alive.length === 0 ? (
             emptyGlass('📭', '还没有产品', '点击下方 + 添加你的第一个产品')
           ) : (
             <DndContext sensors={sensors} collisionDetection={closestCenter} onDragEnd={handleDragEnd}>
