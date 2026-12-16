@@ -1201,11 +1201,10 @@ function ZipParsePanel() {
         ) : (
           <div ref={listRef} onScroll={(e) => setScrolled(Math.max(window.scrollY || 0, e.currentTarget.scrollTop) > 320)} style={{ overflow: 'auto', flex: 1, minHeight: 0 }}>
             {/* 表头（滚动时贴顶）。
-                列序（用户要求「二维码放第一列」并放大到 100×100）：二维码(100×100) → 码 → 链接 → 行号。
-                二维码提到最左当视觉锚点，扫一眼就能对上码；行号退到最右做淡色标记。
-                「复制」整列早已去掉：复制码的按钮就在码后面。 */}
+                列序：二维码(100×100) → 码 → 链接 → 复制（用户要求最右 # 列改成复制按钮，不再显示行号）。
+                二维码放最左当视觉锚点；整行复制按钮独立成列，一眼就能找到。 */}
             <div style={{
-              display: 'grid', gridTemplateColumns: '104px 250px minmax(0,1fr) 26px', gap: 12,
+              display: 'grid', gridTemplateColumns: '104px 250px minmax(0,1fr) 64px', gap: 12,
               alignItems: 'center', padding: '6px 14px', position: 'sticky', top: 0, zIndex: 2,
               background: '#f4f7f0', borderBottom: `1px solid ${C.line}`,
               fontSize: 10.5, fontWeight: 700, color: '#93a08c', letterSpacing: 0.4,
@@ -1213,7 +1212,7 @@ function ZipParsePanel() {
               <div style={{ textAlign: 'center' }}>二维码</div>
               <div>码</div>
               <div>链接</div>
-              <div style={{ textAlign: 'right' }}>#</div>
+              <div style={{ textAlign: 'center' }}>复制</div>
             </div>
 
             {shown.map((r) => (
@@ -1222,7 +1221,7 @@ function ZipParsePanel() {
                 onMouseEnter={() => setHoverId(r.id)}
                 onMouseLeave={() => setHoverId(0)}
                 style={{
-                  display: 'grid', gridTemplateColumns: '104px 250px minmax(0,1fr) 26px', gap: 12,
+                  display: 'grid', gridTemplateColumns: '104px 250px minmax(0,1fr) 64px', gap: 12,
                   alignItems: 'center', padding: '4px 14px',
                   borderBottom: '1px solid #f4f6f1',
                   background: hoverId === r.id ? '#f7faf3' : 'transparent',
@@ -1292,28 +1291,16 @@ function ZipParsePanel() {
                       overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap',
                     }}
                   >{r.url}</a>
-                  {/* 复制单行（用户要求）：一整行「码,链接」一次拿走，格式跟原 txt 一致，
-                      粘回文本或表格都能直接用；放在链接后面，不用回头找 */}
-                  <span
-                    style={{
-                      flexShrink: 0, display: 'inline-flex', lineHeight: 0,
-                      opacity: hoverId === r.id ? 1 : 0.72, transition: 'opacity .12s',
-                    }}
-                  >
-                    <IconMini
-                      title="复制这一行（码,链接）"
-                      size={30}
-                      onClick={() => copyText(r.raw || [r.code, r.url].filter(Boolean).join(','), '已复制这一行')}
-                    >
-                      <rect x="5" y="7" width="14" height="10" rx="2" />
-                      <path d="M8 11h8M8 14h5" />
-                    </IconMini>
-                  </span>
                 </div>
 
-                <div style={{
-                  fontSize: 11, color: '#bcc5b5', fontVariantNumeric: 'tabular-nums', textAlign: 'right',
-                }}>{r.id}</div>
+                {/* 整行复制按钮（用户要求最右 # 列改成复制按钮）：一次拿走「码,链接」，
+                    格式与原 txt 一致，粘回文本/表格都能直接用 */}
+                <button
+                  type="button"
+                  title="复制这一行（码,链接）"
+                  onClick={() => copyText(r.raw || [r.code, r.url].filter(Boolean).join(','), '已复制这一行')}
+                  style={{ ...ghostBtn, padding: '5px 9px', fontSize: 12, whiteSpace: 'nowrap', justifySelf: 'center' }}
+                >复制</button>
               </div>
             ))}
 
