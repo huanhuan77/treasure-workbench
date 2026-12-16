@@ -71,8 +71,15 @@ def main():
     print(f"改动文件({len(changed)})：{changed}")
 
     # 3) 为每个改动文件创建 blob（用 LF 内容，避免 CRLF 差异）
+    #    已删除的文件不进 blob，在 tree 里用 sha=None 标记删除
     blobs = {}
+    deleted = set()
     for f in changed:
+        if subprocess.call(["git", "cat-file", "-e", f"{commit}:{f}"], cwd=REPO_DIR,
+                           stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL) != 0:
+            deleted.add(f)
+            print(f"  delete ✓ {f}")
+            continue
         content = git("show", f"{commit}:{f}").encode("utf-8")  # git show 输出 LF
         b64 = base64.b64encode(content).decode("ascii")
         if len(b64) > 100 * 1024 * 1024:
@@ -89,8 +96,13 @@ def main():
         sys.exit(f"✗ 读取 base commit 失败：{st} {base_commit.get('message')}")
     base_tree = base_commit["tree"]["sha"]
 
-    # 5) 新 tree（base_tree 合并改动）
-    entries = [{"path": f, "mode": "100644", "type": "blob", "sha": blobs[f]} for f in changed]
+    # 5) 新 tree（base_tree 合并改动；删除项 sha=None）
+    entries = []
+    for f in changed:
+        if f in deleted:
+            entries.append({"path": f, "mode": "100644", "type": "blob", "sha": None})
+        else:
+            entries.append({"path": f, "mode": "100644", "type": "blob", "sha": blobs[f]})
     st, tree = api("POST", f"/repos/{REPO}/git/trees", {"base_tree": base_tree, "tree": entries})
     if st != 201:
         sys.exit(f"✗ 创建 tree 失败：{st} {tree.get('message')}")

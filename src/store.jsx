@@ -3502,6 +3502,31 @@ function uid() {
   return Date.now().toString(36) + Math.random().toString(36).slice(2, 8)
 }
 
+// ── 话题正文改写（模块级，纯函数）────────────────────────────
+// 背景：话题管理器是「话题的唯一权威」，但文案正文里往往还带着 #话题 标记
+// （用户直接复制文案发抖音）。以前只在「话题管理器」里改名，正文里的旧话题
+// 纹丝不动 → 用户反馈「修改话题保存了没生效」（复制出来还是旧话题）。
+// 这里提供：把正文里的某个话题标记改名 / 删除。
+const escapeRe = (s) => String(s).replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+
+// 话题标记 = # + 名字，后面不能再跟文字（否则 #维特健灵 会误伤 #维特健灵官方）
+const topicTokenRe = (bare) =>
+  new RegExp(`#${escapeRe(bare)}(?![0-9A-Za-z\\u4e00-\\u9fa5])`, 'g')
+
+// 正文改名：#话题A → #话题B（#话题A# 形式会变成 #话题B#）
+// 正文删除：#话题A 抹掉；若整行只剩它，删完不留下空行
+export function rewriteTopicInText(text, oldBare, newBare) {
+  if (!text || !oldBare) return text
+  const out = String(text).replace(topicTokenRe(oldBare), newBare ? '#' + newBare : '')
+  if (out === text) return text
+  if (!newBare) {
+    const lines = out.split('\n')
+    while (lines.length && lines[lines.length - 1].trim() === '') lines.pop()
+    return lines.join('\n')
+  }
+  return out
+}
+
 // ɰƷ published/orderCount/promoted/adCostǨƵ°棨status
 // 已发布状态拆为「published_paid 出单 / published_free 未出单」后，旧 published 全部视为未出单
 function migrateSample(s) {
@@ -4616,12 +4641,16 @@ export function StoreProvider({ children }) {
           if (p.id !== productId) return p
           const now = Date.now()
           const target = (p.copies || []).find((c) => c.id === copyId)
-          // 正文里被删掉的话题
+          // 正文里被删掉 / 被改掉的话题
+          //   removed = 旧正文有、新正文没有（话题被删）
+          //   added   = 新正文有、旧正文没有（话题被改成新的 ← 以前漏了，导致「改话题没生效」）
           let removed = []
+          let added = []
           if (editingContent && target) {
             const before = topicsIn(target.content)
             const after = topicsIn(patch.content)
             removed = [...before].filter((t) => !after.has(t))
+            added = [...after].filter((t) => !before.has(t))
           }
           const nextCopies = p.copies.map((c) => {
             if (c.id !== copyId) return c
@@ -4629,15 +4658,28 @@ export function StoreProvider({ children }) {
             if (removed.length && Array.isArray(c.topics)) {
               next.topics = c.topics.filter((t) => !removed.includes(String(t).trim()))
             }
+            if (added.length) {
+              // 正文新增的话题要补进这条文案的话题表，否则顶部话题行看不到新话题
+              // （注意用 next.topics：上面刚把删掉的话题摘掉，别又加回来）
+              const cur = Array.isArray(next.topics) ? next.topics : (Array.isArray(c.topics) ? c.topics : [])
+              const has = new Set(cur.map((t) => String(t).trim()))
+              next.topics = [...cur, ...added.filter((t) => !has.has(t))]
+            }
             return next
           })
           // 仅当正文被修改时才去重，避免仅改 topics/style/used 等引发误合并
           const deduped = editingContent ? dedupeCopies(nextCopies) : nextCopies
           // 话题池：被删的话题若已没有任何文案带着，就从池里去掉（别处还在用的保留）
           let topics = p.topics
-          if (removed.length && Array.isArray(p.topics)) {
-            const still = new Set(deduped.flatMap((c) => (c.topics || []).map((t) => String(t).trim())))
-            topics = p.topics.filter((t) => !(removed.includes(String(t).trim()) && !still.has(String(t).trim())))
+          if (Array.isArray(p.topics)) {
+            if (removed.length) {
+              const still = new Set(deduped.flatMap((c) => (c.topics || []).map((t) => String(t).trim())))
+              topics = p.topics.filter((t) => !(removed.includes(String(t).trim()) && !still.has(String(t).trim())))
+            }
+            if (added.length) {
+              const has = new Set(topics.map((t) => String(t).trim()))
+              topics = [...topics, ...added.filter((t) => !has.has(t))]
+            }
           }
           return { ...p, updatedAt: now, copies: deduped, ...(topics !== p.topics ? { topics } : {}) }
         }),
@@ -4645,6 +4687,39 @@ export function StoreProvider({ children }) {
     })
     if (editingContent) pushAfterEdit()
   }, [pushAfterEdit])
+
+  // 话题管理器改名 / 删除：把文案正文里的 #话题 标记一起改掉。
+  // 之前只在话题数组里换名，正文里的旧标记还在 → 复制文案发出去仍是旧话题，
+  // 用户反馈「修改话题保存了没生效」。
+  // newTag 为空 = 删除该话题（正文里的标记也一并抹掉）。
+  const renameProductTopic = useCallback((productId, oldTag, newTag) => {
+    const oldBare = String(oldTag || '').replace(/^#/, '')
+    const newBare = String(newTag || '').replace(/^#/, '')
+    if (!oldBare || oldBare === newBare) return
+    const now = Date.now()
+    setData((d) => ({
+      ...d,
+      products: d.products.map((p) => {
+        if (p.id !== productId) return p
+        // 话题数组里换名/删除（按去掉 # 的名字精确匹配，不误伤 #话题A官方）
+        const swap = (list) => (Array.isArray(list) ? list : [])
+          .map((t) => {
+            const bare = String(t || '').replace(/^#/, '')
+            if (bare !== oldBare) return t
+            return newBare ? '#' + newBare : null
+          })
+          .filter((t) => t !== null)
+        const copies = (p.copies || []).map((c) => {
+          const content = rewriteTopicInText(c.content, oldBare, newBare)
+          const topics = swap(c.topics)
+          if (content === c.content && topics.length === (c.topics || []).length
+            && topics.every((t, i) => t === (c.topics || [])[i])) return c
+          return { ...c, content, topics, updatedAt: now }
+        })
+        return { ...p, updatedAt: now, copies, topics: swap(p.topics) }
+      }),
+    }))
+  }, [])
 
   const addSample = useCallback((sample) => {
     const now = Date.now()
@@ -5428,7 +5503,7 @@ export function StoreProvider({ children }) {
     toggleHiddenAccount,
     setHiddenAccounts,
     addProduct, deleteProduct, updateProduct, reorderProducts, reorderSamples,
-    addCopy, deleteCopy, updateCopy, addCopies, clearCopies,
+    addCopy, deleteCopy, updateCopy, addCopies, clearCopies, renameProductTopic,
     addSample, deleteSample, updateSample, setAccountExec, setSampleLogistics, restoreSample, restoreOrderSamples,
     addOrder, updateOrder, deleteOrder,
     addPublishRecord, deletePublishRecord, updatePublishRecord,

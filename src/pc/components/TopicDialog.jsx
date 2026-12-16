@@ -28,7 +28,7 @@ export function allTopicTags(product) {
 }
 
 export function TopicDialog({ product, onClose }) {
-  const { updateProduct } = useStore()
+  const { updateProduct, renameProductTopic } = useStore()
   const { show } = useToast()
 
   // 打开时就把话题池灌进 draft（话题池 = 产品级 ∪ 文案自带）
@@ -85,14 +85,23 @@ export function TopicDialog({ product, onClose }) {
   const remove = (t) => {
     const next = draft.filter((x) => x !== t)
     setDraft(next); apply(next)
+    // 正文里的 #话题 标记一并删掉：话题管理器是唯一权威，删了就别再留在正文里
+    renameProductTopic(product.id, t, '')
   }
 
   const saveEdit = () => {
     let t = editVal.trim()
     if (!t) { setEditIdx(null); return }
     if (!t.startsWith('#')) t = '#' + t
+    const old = draft[editIdx]
     const next = [...draft]; next[editIdx] = t
     setDraft(next); setEditIdx(null); apply(next)
+    // 改名时把正文里的旧标记一起换掉：只改话题表的话，复制出去的文案还是旧话题
+    // （用户反馈「修改话题保存了没生效」）
+    if (old && old !== t) {
+      renameProductTopic(product.id, old, t)
+      show(`已改名为 ${t}`, 'success')
+    }
   }
 
   const done = () => {
@@ -204,6 +213,7 @@ export function TopicDialog({ product, onClose }) {
           <p style={{ fontSize: 12, color: '#9aa0a9', margin: '10px 0 0', lineHeight: 1.6 }}>
             💡 列表来自所有文案的自带话题；新增 = 全部加上，删除 = 全部移除，改名 = 在原条目上替换。<b>改动即时生效</b>，点「完成」只是关闭。
             话题可以<b>按住拖动排序</b>，顺序就是「复制全部到剪贴板」时的顺序。
+            <br />改名 / 删除会<b>连正文里的 #话题 一起改</b>，复制出来的文案就是新话题（不会出现「改了却还是旧话题」）。
           </p>
         </div>
 

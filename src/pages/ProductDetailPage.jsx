@@ -25,7 +25,7 @@ const STYLE_OPTIONS = [
 export function ProductDetailPage() {
   const { id } = useParams()
   const navigate = useNavigate()
-  const { products, addCopy, addCopies, deleteCopy, updateCopy, updateProduct, sensitiveWords } = useStore()
+  const { products, addCopy, addCopies, deleteCopy, updateCopy, updateProduct, renameProductTopic, sensitiveWords } = useStore()
   const { show } = useToast()
   const txtFileRef = useRef(null)
   const product = products.find((p) => p.id === id)
@@ -103,15 +103,20 @@ export function ProductDetailPage() {
     const next = topicDraft.filter((x) => x !== t)
     setTopicDraft(next)
     applyTopics(next)
+    // 正文里的 #话题 标记一并删掉：话题管理器是唯一权威
+    renameProductTopic(product.id, t, '')
   }
   const startEditTopic = (i) => { setEditTopicIdx(i); setEditTopicVal(topicDraft[i]) }
   const saveEditTopic = () => {
     let t = editTopicVal.trim()
     if (!t) { setEditTopicIdx(null); return }
     if (!t.startsWith('#')) t = '#' + t
+    const old = topicDraft[editTopicIdx]
     const next = [...topicDraft]; next[editTopicIdx] = t
     setTopicDraft(next); setEditTopicIdx(null)
     applyTopics(next)
+    // 改名时把正文里的旧标记一起换掉，否则复制出去的文案还是旧话题
+    if (old && old !== t) renameProductTopic(product.id, old, t)
   }
   // 拖动排序（用户要求「话题可以拖动排序」）：手指按住一条话题，落到另一条上就换到它的位置
   const [dragTopicIdx, setDragTopicIdx] = useState(null)
@@ -587,6 +592,7 @@ export function ProductDetailPage() {
         </div>
         <p style={{ fontSize: '12px', color: 'var(--gray-400)', margin: '10px 0 0' }}>
           💡 列表来自所有文案的自带话题；新增=全部加上，删除=全部移除，改名=在原条目上替换（改动即时生效）
+          <br />改名 / 删除会连<b>正文里的 #话题 一起改</b>，复制出来的文案就是新话题。
         </p>
       </Modal>
 
