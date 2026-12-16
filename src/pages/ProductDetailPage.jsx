@@ -25,7 +25,7 @@ const STYLE_OPTIONS = [
 export function ProductDetailPage() {
   const { id } = useParams()
   const navigate = useNavigate()
-  const { products, addCopy, addCopies, deleteCopy, updateCopy, updateProduct, renameProductTopic, sensitiveWords } = useStore()
+  const { products, addCopy, addCopies, deleteCopy, updateCopy, updateProduct, renameProductTopic, setProductTopics, sensitiveWords } = useStore()
   const { show } = useToast()
   const txtFileRef = useRef(null)
   const product = products.find((p) => p.id === id)
@@ -64,16 +64,11 @@ export function ProductDetailPage() {
   }
   // 话题改动即时写回：产品话题池作为权威，所有文案话题统一对齐到该池
   // （原来是点弹窗底部「保存」才写回，用户加完直接关弹窗就会以为没生效）
+  // 写回交给 store 的 setProductTopics：话题单独打 topicsUpdatedAt 时间戳，
+  // 同步合并时按它裁决，不会被另一台设备「只是改了个标记」的动作连带盖回旧话题。
   const applyTopics = (draft) => {
     const norm = (arr) => [...new Set((arr || []).flatMap((t) => (t || '').split('#').map((x) => x.trim()).filter(Boolean).map((x) => '#' + x)))]
-    const pool = norm(draft)
-    // 话题池整体覆盖到每条文案，每条都刷 updatedAt：未变的文案若不刷时间戳，
-    // 同步合并时会输给云端旧记录，旧话题又被拉回并集。
-    const now = Date.now()
-    const updatedCopies = (product.copies || []).map((c) => ({
-      ...c, topics: [...pool], updatedAt: now,
-    }))
-    updateProduct(product.id, { copies: updatedCopies, topics: pool })
+    setProductTopics(product.id, norm(draft))
   }
   // 新加的话题追在话题行末尾，横滑行默认看不见 → 加完把它滚到眼前
   const scrollTopicsToEnd = () => {

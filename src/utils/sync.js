@@ -265,8 +265,23 @@ function mergeWords(localArr, remoteArr, tombstones = {}, wordTimes = {}, lastSy
   return out
 }
 
+// 话题单独裁决：话题有自己的时间戳 topicsUpdatedAt，不跟产品整体走。
+// 为什么要单独判：产品/文案整体按 updatedAt 取「最后修改胜出」，
+// 于是另一台设备只是改了个别的字段（已出单/用过），也会把话题整个盖回旧值
+// —— 用户反馈「改了话题保存后没变，同步后还是旧话题」。
+// 两边都没有 topicsUpdatedAt 的老数据 → 返回 undefined，维持原来的 LWW 行为。
+function pickTopicSide(a, b) {
+  if (!a || !b) return undefined
+  const at = Number(a.topicsUpdatedAt) || 0
+  const bt = Number(b.topicsUpdatedAt) || 0
+  if (at && bt) return at >= bt ? a : b
+  if (at) return a
+  if (bt) return b
+  return undefined
+}
+
 // 产品数组合并：按 id LWW，同时嵌套合并每项的 copies 数组
-function mergeProducts(localArr, remoteArr, tombstones = {}) {
+export function mergeProducts(localArr, remoteArr, tombstones = {}) {
   const lp = localArr || []
   const rp = remoteArr || []
   const map = new Map()
@@ -296,7 +311,27 @@ function mergeProducts(localArr, remoteArr, tombstones = {}) {
     // 合并按 id 取并集：一端删掉的重复条目仍会被另一端"复活"。
     // 这里在合并结果上按内容去重，使推送到云端的数据也是干净的（清理历史副本）。
     try { copies = dedupeCopies(copies) } catch (e) {}
-    result.push({ ...p, copies })
+    const out = { ...p, copies }
+    // ① 产品级话题池：按 topicsUpdatedAt 裁决，不受产品其它字段的改动影响
+    const pt = pickTopicSide(lv, rv)
+    if (pt) {
+      out.topics = pt.topics
+      if (pt.topicsUpdatedAt) out.topicsUpdatedAt = pt.topicsUpdatedAt
+    }
+    // ② 每条文案的话题：同样按 topicsUpdatedAt 裁决
+    if (lv && rv) {
+      const lvMap = new Map((lv.copies || []).map((c) => [c.id, c]))
+      const rvMap = new Map((rv.copies || []).map((c) => [c.id, c]))
+      out.copies = copies.map((c) => {
+        const l = lvMap.get(c.id)
+        const r = rvMap.get(c.id)
+        const ct = pickTopicSide(l, r)
+        if (!ct || !Array.isArray(ct.topics)) return c
+        if (JSON.stringify(c.topics) === JSON.stringify(ct.topics)) return c
+        return { ...c, topics: ct.topics, topicsUpdatedAt: ct.topicsUpdatedAt || c.topicsUpdatedAt }
+      })
+    }
+    result.push(out)
   }
   return result
 }

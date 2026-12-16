@@ -4570,6 +4570,31 @@ export function StoreProvider({ children }) {
     }, 150)
   }, [])
 
+  // 话题管理器写回：产品话题池 + 每条文案的话题。
+  // 关键点：
+  //   ① 话题单独打 topicsUpdatedAt 时间戳，同步合并时按它裁决，
+  //      不会被另一台设备「只是改了个标记」的动作连带盖回旧话题；
+  //   ② **不刷文案自身的 updatedAt**：刷了等于宣称「这些文案的最新版本是我这份」，
+  //      会把另一台设备刚改的正文/标记当成旧版本盖回去；
+  //   ③ 立刻推一次云端，别等 12s 防抖——那个窗口里另一台设备完全可能先动这个产品。
+  const setProductTopics = useCallback((productId, pool) => {
+    const list = Array.isArray(pool) ? pool : []
+    const now = Date.now()
+    setData((d) => ({
+      ...d,
+      products: d.products.map((p) => {
+        if (p.id !== productId) return p
+        return {
+          ...p,
+          topics: [...list],
+          topicsUpdatedAt: now,
+          copies: (p.copies || []).map((c) => ({ ...c, topics: [...list], topicsUpdatedAt: now })),
+        }
+      }),
+    }))
+    pushAfterEdit()
+  }, [pushAfterEdit])
+
   // 删除文案后自动强制同步到云端，防止云端残留数据把删掉的文案"复活"
   const forceSyncAfterDelete = useCallback(() => {
     const token = localStorage.getItem('backup_github_token')
@@ -4665,6 +4690,9 @@ export function StoreProvider({ children }) {
               const has = new Set(cur.map((t) => String(t).trim()))
               next.topics = [...cur, ...added.filter((t) => !has.has(t))]
             }
+            // 话题变了要单独打 topicsUpdatedAt：同步合并时按它裁决，
+            // 不会被另一台设备「只是改了个标记」的动作连带盖回旧话题
+            if (removed.length || added.length) next.topicsUpdatedAt = now
             return next
           })
           // 仅当正文被修改时才去重，避免仅改 topics/style/used 等引发误合并
@@ -4681,7 +4709,9 @@ export function StoreProvider({ children }) {
               topics = [...topics, ...added.filter((t) => !has.has(t))]
             }
           }
-          return { ...p, updatedAt: now, copies: deduped, ...(topics !== p.topics ? { topics } : {}) }
+          const out = { ...p, updatedAt: now, copies: deduped, ...(topics !== p.topics ? { topics } : {}) }
+          if (removed.length || added.length) out.topicsUpdatedAt = now
+          return out
         }),
       }
     })
@@ -4712,14 +4742,23 @@ export function StoreProvider({ children }) {
         const copies = (p.copies || []).map((c) => {
           const content = rewriteTopicInText(c.content, oldBare, newBare)
           const topics = swap(c.topics)
-          if (content === c.content && topics.length === (c.topics || []).length
-            && topics.every((t, i) => t === (c.topics || [])[i])) return c
-          return { ...c, content, topics, updatedAt: now }
+          const sameTopics = topics.length === (c.topics || []).length
+            && topics.every((t, i) => t === (c.topics || [])[i])
+          if (content === c.content && sameTopics) return c
+          // 正文变了要刷 updatedAt；话题变了要刷 topicsUpdatedAt（同步合并时按它裁决）
+          return {
+            ...c,
+            content,
+            topics,
+            updatedAt: content === c.content ? c.updatedAt : now,
+            topicsUpdatedAt: now,
+          }
         })
-        return { ...p, updatedAt: now, copies, topics: swap(p.topics) }
+        return { ...p, updatedAt: now, topicsUpdatedAt: now, copies, topics: swap(p.topics) }
       }),
     }))
-  }, [])
+    pushAfterEdit()
+  }, [pushAfterEdit])
 
   const addSample = useCallback((sample) => {
     const now = Date.now()
@@ -5503,7 +5542,7 @@ export function StoreProvider({ children }) {
     toggleHiddenAccount,
     setHiddenAccounts,
     addProduct, deleteProduct, updateProduct, reorderProducts, reorderSamples,
-    addCopy, deleteCopy, updateCopy, addCopies, clearCopies, renameProductTopic,
+    addCopy, deleteCopy, updateCopy, addCopies, clearCopies, renameProductTopic, setProductTopics,
     addSample, deleteSample, updateSample, setAccountExec, setSampleLogistics, restoreSample, restoreOrderSamples,
     addOrder, updateOrder, deleteOrder,
     addPublishRecord, deletePublishRecord, updatePublishRecord,

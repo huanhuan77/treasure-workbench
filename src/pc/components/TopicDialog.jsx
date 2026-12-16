@@ -28,7 +28,7 @@ export function allTopicTags(product) {
 }
 
 export function TopicDialog({ product, onClose }) {
-  const { updateProduct, renameProductTopic } = useStore()
+  const { setProductTopics, renameProductTopic } = useStore()
   const { show } = useToast()
 
   // 打开时就把话题池灌进 draft（话题池 = 产品级 ∪ 文案自带）
@@ -46,14 +46,9 @@ export function TopicDialog({ product, onClose }) {
   if (!product) return null
 
   const apply = (next) => {
-    const pool = norm(next)
-    // 话题池整体覆盖到每条文案。这里每条都刷 updatedAt：若只给话题变了的文案刷，
-    // 未变的文案时间戳留在旧值，同步合并时会输给云端旧记录，旧话题又被拉回并集。
-    const now = Date.now()
-    const updatedCopies = (product.copies || []).map((c) => ({
-      ...c, topics: [...pool], updatedAt: now,
-    }))
-    updateProduct(product.id, { copies: updatedCopies, topics: pool })
+    // 写回交给 store 的 setProductTopics：话题单独打 topicsUpdatedAt 时间戳，
+    // 同步合并时按它裁决，不会被另一台设备「只是改了个标记」的动作连带盖回旧话题。
+    setProductTopics(product.id, norm(next))
   }
 
   // 把 from 挪到 to（顺序立刻写回，和「加/删/改」一样即时生效）
