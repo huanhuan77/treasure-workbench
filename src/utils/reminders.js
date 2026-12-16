@@ -12,9 +12,9 @@ export { LOW_PUBLISH_LIMIT } from './publish'
 // 旧「即将到期」天数窗口常量（保留导出兼容，页面口径已改为全部已拍未发）
 export const EXPIRING_DAYS = 7
 
-// 归属账号里只有「视频号」的样品：不进提醒中心（用户要求）。
-// 提醒中心只针对三个达人账号做建议，视频号样品混在里面既没有对应账号胶囊，
-// 也抢占了本该给达人的提醒位置。
+// 归属账号里只有视频号的样品（历史诊断用）。
+// 2026-12-16 起不再用它把样品挡在提醒中心外：提醒页已有「奶油 / 发財」账号胶囊，
+// 视频号账号到期同样要提醒，整品排除会让纯视频号样品四个 Tab 都不收（用户反馈）。
 export function isWechatOnlySample(sample) {
   const accs = getAccounts(sample)
   return accs.length > 0 && accs.every((a) => isVideoAccount(a))
@@ -71,7 +71,7 @@ export function selectPublishReminders(samples, orders = []) {
 
 // 高频出单：有账号按 ≤5 天高频口径、当前已到该发的产品
 export function selectHotCadence(samples) {
-  return (samples || []).filter((s) => !isArchivedSample(s) && !isWechatOnlySample(s) && needPublishReminder(s) && isHotCadence(s))
+  return (samples || []).filter((s) => !isArchivedSample(s) && needPublishReminder(s) && isHotCadence(s))
 }
 
 // 2) 发布不足10：发布了没有出单，且发布数量 > 0 且 < 10（按账号粒度）。
@@ -83,7 +83,6 @@ export function selectLowPublish(samples, limit = LOW_PUBLISH_LIMIT, orders = []
   const orderedSampleIds = new Set((orders || []).map((o) => o.sampleId).filter(Boolean))
   for (const s of samples || []) {
     if (isArchivedSample(s)) continue
-    if (isWechatOnlySample(s)) continue
     // 出过单的样品不在这里
     if (orderedSampleIds.has(s.id)) continue
     // 不再整品互斥：同一产品可同时出现在「发布提醒」（0 条账号）与这里（1~9 条账号）
@@ -122,7 +121,7 @@ export function selectLowPublish(samples, limit = LOW_PUBLISH_LIMIT, orders = []
 //    不再限截止日 7 天窗口，所有已拍未发的都列出；有截止日的按截止日升序在前，无截止日在后。
 export function selectShotUnpublished(samples) {
   return (samples || [])
-    .filter((s) => !isArchivedSample(s) && !isWechatOnlySample(s) && getTopStatus(s) === 'shot')
+    .filter((s) => !isArchivedSample(s) && getTopStatus(s) === 'shot')
     .sort((a, b) => {
       const da = daysUntilDeadline(a.deadline) ?? 9999
       const db = daysUntilDeadline(b.deadline) ?? 9999
