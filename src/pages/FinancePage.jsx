@@ -22,6 +22,9 @@ export function FinancePage() {
   const [filterPending, setFilterPending] = useState(false)
   const [filterMonth, setFilterMonth] = useState('all')  // 默认看全部月份（按月分组列出），想看单月再点上面的月份胶囊
   const [sortBy, setSortBy] = useState('date_desc')
+  // 视图：明细列表 / 年度账单（月份 · 月收入 · 月支出 · 月结余）
+  const [view, setView] = useState('list')
+  const [billYear, setBillYear] = useState(String(new Date().getFullYear()))
   // 隐藏账号（隐私/展示场景），与样品页共用全局开关
   const [hideAccount, setHideAccount] = useState(isAccountsHidden)
   const toggleHideAccount = () => {
@@ -106,6 +109,32 @@ export function FinancePage() {
     return { income, expense, receivable, net: income - expense, count: filtered.length }
   }, [filtered])
 
+  // 年度账单：可选年份 + 12~01 月逐月汇总（不含未填日期的）
+  const billYears = useMemo(() => {
+    const set = new Set([String(new Date().getFullYear())])
+    transactions.forEach((t) => { const y = (t.date || '').slice(0, 4); if (y) set.add(y) })
+    return [...set].sort().reverse()
+  }, [transactions])
+
+  const bill = useMemo(() => {
+    const rows = Array.from({ length: 12 }, (_, i) => ({ m: 12 - i, income: 0, expense: 0 }))
+    let income = 0, expense = 0, nodate = 0
+    transactions.forEach((t) => {
+      const d = t.date || ''
+      if (!d) { nodate += 1; return }
+      if (d.slice(0, 4) !== billYear) return
+      const mm = parseInt(d.slice(5, 7), 10)
+      const row = rows.find((r) => r.m === mm)
+      if (!row) return
+      const n = Number(t.amount) || 0
+      if (t.type === 'income') { row.income += n; income += n } else { row.expense += n; expense += n }
+    })
+    rows.forEach((r) => { r.net = r.income - r.expense })
+    return { rows, income, expense, net: income - expense, nodate }
+  }, [transactions, billYear])
+
+  const fmtMoney = (n) => (Math.abs(n) < 0.005 ? '0' : (Math.round(n * 100) / 100).toFixed(2).replace(/\.00$/, ''))
+
   return (
     <div className="app-container">
       <header style={{
@@ -122,10 +151,92 @@ export function FinancePage() {
           </button>
         </div>
         <p style={{ margin: '6px 0 0', fontSize: '13px', color: 'var(--text-sub)' }}>
-          共 {totals.count} 笔记录
+          {view === 'bill' ? `${billYear} 年 · 每月收支一览` : `共 ${totals.count} 笔记录`}
         </p>
+        <div style={{ display: 'inline-flex', marginTop: '10px', padding: '3px', borderRadius: '999px', background: 'rgba(244,114,182,0.12)' }}>
+          {[['list', '明细'], ['bill', '账单']].map(([k, label]) => (
+            <button key={k} onClick={() => setView(k)} style={{
+              border: 'none', cursor: 'pointer', padding: '6px 18px', borderRadius: '999px',
+              fontSize: '13px', fontWeight: 700,
+              background: view === k ? 'linear-gradient(135deg, #f472b6, #ec4899)' : 'transparent',
+              color: view === k ? '#fff' : '#b8517f',
+              boxShadow: view === k ? '0 3px 10px rgba(236,72,153,0.28)' : 'none',
+            }}>{label}</button>
+          ))}
+        </div>
       </header>
 
+      {view === 'bill' ? (
+        <div style={{ padding: '4px 12px 110px' }}>
+          {/* 年份 + 年度合计条（参考鲨鱼记账：收入 · 支出） */}
+          <div style={{
+            background: 'linear-gradient(135deg, #ffd9e8 0%, #ffc0da 100%)',
+            borderRadius: '16px', padding: '12px 14px 14px',
+            boxShadow: '0 6px 18px rgba(236,72,153,0.16)',
+          }}>
+            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+              <div style={{ position: 'relative', display: 'inline-flex', alignItems: 'center' }}>
+                <select value={billYear} onChange={(e) => setBillYear(e.target.value)} style={{
+                  appearance: 'none', WebkitAppearance: 'none', border: 'none', background: 'transparent',
+                  fontSize: '17px', fontWeight: 800, color: '#7a2d52', padding: '2px 20px 2px 0', cursor: 'pointer',
+                }}>
+                  {billYears.map((y) => <option key={y} value={y}>{y}年</option>)}
+                </select>
+                <span style={{ position: 'absolute', right: '2px', pointerEvents: 'none', color: '#7a2d52', fontSize: '11px' }}>▾</span>
+              </div>
+              {bill.nodate > 0 && (
+                <span style={{ fontSize: '11px', color: '#a05a7c' }}>另有 {bill.nodate} 笔未填日期未计入</span>
+              )}
+            </div>
+            <div style={{ display: 'flex', justifyContent: 'space-around', marginTop: '10px' }}>
+              <div style={{ textAlign: 'center' }}>
+                <span style={{ fontSize: '12px', color: '#9c4a70', fontWeight: 600 }}>收入 </span>
+                <span style={{ fontSize: '20px', fontWeight: 800, color: '#7a2d52', fontVariantNumeric: 'tabular-nums' }}>{fmtMoney(bill.income)}</span>
+              </div>
+              <div style={{ textAlign: 'center' }}>
+                <span style={{ fontSize: '12px', color: '#9c4a70', fontWeight: 600 }}>支出 </span>
+                <span style={{ fontSize: '20px', fontWeight: 800, color: '#7a2d52', fontVariantNumeric: 'tabular-nums' }}>{fmtMoney(bill.expense)}</span>
+              </div>
+            </div>
+          </div>
+
+          {/* 月度账单表：月份 · 月收入 · 月支出 · 月结余 */}
+          <div style={{
+            marginTop: '12px', background: '#fff', borderRadius: '14px', overflow: 'hidden',
+            border: '1px solid rgba(244,114,182,0.12)',
+          }}>
+            <div style={{
+              display: 'grid', gridTemplateColumns: '1fr 1.2fr 1.2fr 1.3fr',
+              padding: '10px 12px', fontSize: '12px', color: 'var(--text-sub)', fontWeight: 600,
+              borderBottom: '1px solid rgba(15,23,42,0.06)',
+            }}>
+              <span>月份</span>
+              <span style={{ textAlign: 'right' }}>月收入</span>
+              <span style={{ textAlign: 'right' }}>月支出</span>
+              <span style={{ textAlign: 'right' }}>月结余</span>
+            </div>
+            {bill.rows.map((r) => {
+              const active = filterMonth === `${billYear}-${String(r.m).padStart(2, '0')}`
+              return (
+                <button key={r.m} onClick={() => { setFilterMonth(`${billYear}-${String(r.m).padStart(2, '0')}`); setView('list') }} style={{
+                  width: '100%', border: 'none', cursor: 'pointer', textAlign: 'left', fontFamily: 'inherit',
+                  display: 'grid', gridTemplateColumns: '1fr 1.2fr 1.2fr 1.3fr', alignItems: 'center',
+                  padding: '15px 12px', background: active ? '#fdf1f6' : '#fff',
+                  borderTop: r.m === 12 ? 'none' : '1px solid rgba(15,23,42,0.055)',
+                  fontVariantNumeric: 'tabular-nums',
+                }}>
+                  <span style={{ fontSize: '15.5px', fontWeight: 700, color: 'var(--text-main)' }}>{String(r.m).padStart(2, '0')}月</span>
+                  <span style={{ textAlign: 'right', fontSize: '15px', fontWeight: 600, color: r.income ? 'var(--text-main)' : '#c0b4bb' }}>{fmtMoney(r.income)}</span>
+                  <span style={{ textAlign: 'right', fontSize: '15px', fontWeight: 600, color: r.expense ? 'var(--text-main)' : '#c0b4bb' }}>{fmtMoney(r.expense)}</span>
+                  <span style={{ textAlign: 'right', fontSize: '15px', fontWeight: 700, color: r.net < 0 ? 'var(--text-main)' : r.net > 0 ? '#e0568a' : '#c0b4bb' }}>{r.net < 0 ? `-${fmtMoney(Math.abs(r.net))}` : fmtMoney(r.net)}</span>
+                </button>
+              )
+            })}
+          </div>
+          <p style={{ margin: '10px 4px 0', fontSize: '11.5px', color: 'var(--text-sub)', textAlign: 'center' }}>点任意月份查看当月明细</p>
+        </div>
+      ) : (
+        <>
       {/* 合计卡片 — 毛玻璃 */}
       <div style={{ padding: '4px 8px 16px' }}>
         <div style={{
@@ -327,6 +438,9 @@ export function FinancePage() {
           </div>
         )}
       </div>
+
+        </>
+      )}
 
       {/* 添加按钮 — 毛玻璃悬浮 */}
       <button
