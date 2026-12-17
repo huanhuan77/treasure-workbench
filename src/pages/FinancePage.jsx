@@ -20,12 +20,7 @@ export function FinancePage() {
   const [filterAccount, setFilterAccount] = useState('all')
   const [filterType, setFilterType] = useState('all')
   const [filterPending, setFilterPending] = useState(false)
-  const [filterMonth, setFilterMonth] = useState(() => {
-    const d = new Date()
-    return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}`
-  })
-  const [showMonthPicker, setShowMonthPicker] = useState(false)
-  const [pickerYear, setPickerYear] = useState(() => new Date().getFullYear())
+  const [filterMonth, setFilterMonth] = useState('all')  // 默认看全部月份（按月分组列出），想看单月再点上面的月份胶囊
   const [sortBy, setSortBy] = useState('date_desc')
   // 隐藏账号（隐私/展示场景），与样品页共用全局开关
   const [hideAccount, setHideAccount] = useState(isAccountsHidden)
@@ -72,6 +67,31 @@ export function FinancePage() {
     }
     return result
   }, [transactions, filterPending, filterType, filterCategory, filterAccount, filterMonth, sortBy])
+
+  // 按月份分组（全部月份时一个月一段，月初带该月收支小计；选单月时就只有一组）
+  const grouped = useMemo(() => {
+    const map = new Map()
+    filtered.forEach((t) => {
+      const k = (t.date || '').slice(0, 7) || 'nodate'
+      if (!map.has(k)) map.set(k, [])
+      map.get(k).push(t)
+    })
+    const keys = [...map.keys()].sort((a, b) => {
+      if (a === 'nodate') return 1
+      if (b === 'nodate') return -1
+      return sortBy === 'date_asc' ? a.localeCompare(b) : b.localeCompare(a)
+    })
+    return keys.map((k) => {
+      const rows = map.get(k)
+      let income = 0, expense = 0
+      rows.forEach((t) => {
+        const n = Number(t.amount) || 0
+        if (t.type === 'income') income += n
+        else expense += n
+      })
+      return { key: k, rows, income, expense }
+    })
+  }, [filtered, sortBy])
 
   // 合计
   const totals = useMemo(() => {
@@ -173,12 +193,20 @@ export function FinancePage() {
           <FilterChip active={filterPending} onClick={() => { setFilterPending(p => !p); setFilterType('all'); setFilterCategory('all') }}>⏳ 待收款</FilterChip>
         </div>
 
-        {/* 月份 + 账号 + 排序 同行对齐 */}
+        {/* 月份胶囊：全部月份 + 各个月，直接点就能切（原来藏在弹窗里要翻年找） */}
+        <div style={{ display: 'flex', gap: '6px', overflowX: 'auto', marginBottom: '8px' }}>
+          <FilterChip active={filterMonth === 'all'} onClick={() => setFilterMonth('all')}>全部月份</FilterChip>
+          {months.map((m) => {
+            const [yy, mm] = m.split('-')
+            const label = yy === String(new Date().getFullYear()) ? `${parseInt(mm)}月` : `${yy.slice(2)}年${parseInt(mm)}月`
+            return (
+              <FilterChip key={m} active={filterMonth === m} onClick={() => setFilterMonth(m)}>{label}</FilterChip>
+            )
+          })}
+        </div>
+
+        {/* 账号 + 排序 同行对齐 */}
         <div style={{ display: 'flex', gap: '6px', marginBottom: '8px', alignItems: 'stretch', overflowX: 'auto' }}>
-          <button onClick={() => { setPickerYear(parseInt((filterMonth !== 'all' ? filterMonth : new Date().toISOString().slice(0,4)).slice(0,4)) || new Date().getFullYear()); setShowMonthPicker(true) }}
-            style={{ ...inputStyle, width: '104px', flex:'0 0 104px', padding:'8px 6px', fontSize:'13px', background:'rgba(255,255,255,0.6)', textAlign:'center', cursor:'pointer', display:'flex', alignItems:'center', justifyContent:'center', gap:'4px' }}>
-            {filterMonth === 'all' ? '📅 全部月份' : `📅 ${filterMonth}`} ▾
-          </button>
           {!hideAccount && accounts.length > 0 && (
             <select value={filterAccount} onChange={(e) => setFilterAccount(e.target.value)}
               style={{ ...inputStyle, flex:'1 1 0', minWidth: '80px', padding:'8px 8px', fontSize:'13px', background:'rgba(255,255,255,0.6)' }}>
@@ -199,73 +227,100 @@ export function FinancePage() {
             <p style={{ fontSize: '14px', margin: 0 }}>暂无收支记录</p>
           </div>
         ) : (
-          <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
-            {filtered.map((t) => {
-              const cat = CATEGORIES[t.category] || { label: t.category, color: 'var(--text-sub)', bg: 'rgba(255,255,255,0.5)', type: t.type }
-              const isSwiped = swipedTxId === t.id
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
+            {grouped.map((g) => {
+              const [gy, gm] = g.key.split('-')
+              const mTitle = g.key === 'nodate' ? '未填日期' : `${gy}年${parseInt(gm)}月`
               return (
-                <div key={t.id} style={{ position: 'relative', overflow: 'hidden', borderRadius: '8px' }}>
-                  {/* 左滑操作按钮 */}
-                  <div style={{ position: 'absolute', right: 0, top: 0, bottom: 0, display: 'flex', alignItems: 'center', gap: '2px', paddingRight: '4px' }}>
-                    <button onClick={() => { setSwipedTxId(null); navigate(`/finance/edit/${t.id}`) }} style={{ width: '72px', height: '80%', border: 'none', background: '#6366f1', color: '#fff', fontSize: '13px', fontWeight: 600, cursor: 'pointer', borderRadius: '10px' }}>编辑</button>
-                    <button onClick={() => { setSwipedTxId(null); setDelId(t.id) }} style={{ width: '72px', height: '80%', border: 'none', background: '#ef4444', color: '#fff', fontSize: '13px', fontWeight: 600, cursor: 'pointer', borderRadius: '10px' }}>删除</button>
+                <div key={g.key}>
+                  {/* 月份段头：月份 + 该月笔数 + 收支小计 */}
+                  <div style={{
+                    display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap',
+                    padding: '0 4px 6px',
+                  }}>
+                    <span style={{ fontSize: '13px', fontWeight: 700, color: 'var(--text-main)' }}>{mTitle}</span>
+                    <span style={{ fontSize: '11px', color: 'var(--text-sub)' }}>{g.rows.length} 笔</span>
+                    <div style={{ flex: 1 }} />
+                    <span style={{ fontSize: '11.5px', fontWeight: 600, color: '#e11d48' }}>+¥{g.income.toFixed(2)}</span>
+                    <span style={{ fontSize: '11.5px', fontWeight: 600, color: '#059669' }}>-¥{g.expense.toFixed(2)}</span>
                   </div>
-                  <div
-                    onTouchStart={(e) => { const ct = e.touches[0]; e.currentTarget.dataset.swipeStart = `${ct.clientX},${ct.clientY}`; e.currentTarget.dataset.swiping = 'false' }}
-                    onTouchMove={(e) => { const ct = e.touches[0]; const start = (e.currentTarget.dataset.swipeStart || '').split(',').map(Number); if (!start[0]) return; const dx = ct.clientX - start[0]; const dy = ct.clientY - start[1]; if (Math.abs(dx) > 15 && Math.abs(dx) > Math.abs(dy) * 1.5) e.currentTarget.dataset.swiping = 'true' }}
-                    onTouchEnd={(e) => { if (e.currentTarget.dataset.swiping === 'true') { setSwipedTxId(prev => prev === t.id ? null : t.id) } }}
-                    style={{
-                      ...glassStyle, padding: '14px 8px', display: 'flex', justifyContent: 'space-between', alignItems: 'center',
-                      transition: 'transform 0.2s ease', transform: isSwiped ? 'translateX(-160px)' : 'translateX(0)',
-                      position: 'relative', zIndex: 1,
-                    }}
-                  >
-                  <div style={{ flex: 1 }}>
-                    <div style={{ display: 'flex', alignItems: 'center', gap: '6px', flexWrap: 'wrap' }}>
-                      <span style={{
-                        fontSize: '11px',
-                        padding: '3px 9px',
-                        borderRadius: '8px',
-                        background: cat.bg,
-                        color: cat.color,
-                        fontWeight: 600,
-                      }}>{cat.label}</span>
-                      {t.account && (
-                        <span style={{ fontSize: '11px', color: 'var(--text-sub)' }}>@{hideAccount ? '***' : t.account}</span>
-                      )}
-                    </div>
-                    <div style={{ fontSize: '12px', color: 'var(--text-sub)', marginTop: '5px' }}>
-                      {formatDate(t.date)}
-                    </div>
-                    {t.remark && (
-                      <div style={{ fontSize: '13px', color: 'var(--text-main)', marginTop: '4px' }}>{t.remark}</div>
-                    )}
+
+                  {/* 该月的明细：一张卡里一行一笔，行间细线分隔（列表形态，不再一条一张卡） */}
+                  <div style={{
+                    borderRadius: '12px', overflow: 'hidden',
+                    background: '#ffffff', border: '1px solid rgba(244,114,182,0.10)',
+                    backdropFilter: 'blur(12px)', WebkitBackdropFilter: 'blur(12px)',
+                  }}>
+                    {g.rows.map((t, idx) => {
+                      const cat = CATEGORIES[t.category] || { label: t.category, color: 'var(--text-sub)', bg: 'rgba(255,255,255,0.5)', type: t.type }
+                      const isSwiped = swipedTxId === t.id
+                      return (
+                        <div key={t.id} style={{ position: 'relative', overflow: 'hidden', borderTop: idx === 0 ? 'none' : '1px solid rgba(15,23,42,0.06)' }}>
+                          {/* 左滑操作按钮 */}
+                          <div style={{ position: 'absolute', right: 0, top: 0, bottom: 0, display: 'flex', alignItems: 'center', gap: '4px', paddingRight: '6px' }}>
+                            <button onClick={() => { setSwipedTxId(null); navigate(`/finance/edit/${t.id}`) }} style={{ width: '66px', height: '72%', border: 'none', background: '#6366f1', color: '#fff', fontSize: '13px', fontWeight: 600, cursor: 'pointer', borderRadius: '9px' }}>编辑</button>
+                            <button onClick={() => { setSwipedTxId(null); setDelId(t.id) }} style={{ width: '66px', height: '72%', border: 'none', background: '#ef4444', color: '#fff', fontSize: '13px', fontWeight: 600, cursor: 'pointer', borderRadius: '9px' }}>删除</button>
+                          </div>
+                          <div
+                            onTouchStart={(e) => { const ct = e.touches[0]; e.currentTarget.dataset.swipeStart = `${ct.clientX},${ct.clientY}`; e.currentTarget.dataset.swiping = 'false' }}
+                            onTouchMove={(e) => { const ct = e.touches[0]; const start = (e.currentTarget.dataset.swipeStart || '').split(',').map(Number); if (!start[0]) return; const dx = ct.clientX - start[0]; const dy = ct.clientY - start[1]; if (Math.abs(dx) > 15 && Math.abs(dx) > Math.abs(dy) * 1.5) e.currentTarget.dataset.swiping = 'true' }}
+                            onTouchEnd={(e) => { if (e.currentTarget.dataset.swiping === 'true') { setSwipedTxId(prev => prev === t.id ? null : t.id) } }}
+                            style={{
+                              padding: '10px 10px', display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '8px',
+                              background: '#ffffff',
+                              transition: 'transform 0.2s ease', transform: isSwiped ? 'translateX(-140px)' : 'translateX(0)',
+                              position: 'relative', zIndex: 1,
+                            }}
+                          >
+                            {/* 左：分类 + 账号 + 备注 一行，日期跟在下面一行 */}
+                            <div style={{ flex: 1, minWidth: 0 }}>
+                              <div style={{ display: 'flex', alignItems: 'center', gap: '5px', flexWrap: 'wrap' }}>
+                                <span style={{
+                                  fontSize: '10.5px', padding: '1px 7px', borderRadius: '7px',
+                                  background: cat.bg, color: cat.color, fontWeight: 600, lineHeight: '17px',
+                                }}>{cat.label}</span>
+                                {t.account && (
+                                  <span style={{ fontSize: '11px', color: 'var(--text-sub)' }}>@{hideAccount ? '***' : t.account}</span>
+                                )}
+                                <span style={{ fontSize: '11px', color: 'var(--text-sub)' }}>{formatDate(t.date)}</span>
+                              </div>
+                              {t.remark && (
+                                <div style={{
+                                  fontSize: '12.5px', color: 'var(--text-main)', marginTop: '3px',
+                                  overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap',
+                                }}>{t.remark}</div>
+                              )}
+                            </div>
+                            {/* 右：金额 + 收款状态 */}
+                            <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-end', gap: '3px', flexShrink: 0 }}>
+                              <span style={{
+                                fontSize: '15px', fontWeight: 700,
+                                color: t.type === 'income' ? '#e11d48' : '#059669',
+                                fontVariantNumeric: 'tabular-nums', whiteSpace: 'nowrap',
+                              }}>
+                                {t.type === 'income' ? '+' : '-'}¥{(Number(t.amount) || 0).toFixed(2)}
+                              </span>
+                              {t.type === 'income' && (
+                                <button
+                                  onClick={() => { setSwipedTxId(null); const next = t.received === false; updateTransaction(t.id, { received: next }); show(next ? '已标记待收款' : '已收款', 'success') }}
+                                  style={{
+                                    display: 'inline-flex', alignItems: 'center', gap: '3px',
+                                    padding: '1px 7px', borderRadius: '999px', border: 'none', cursor: 'pointer',
+                                    fontSize: '10px', fontWeight: 600, lineHeight: '15px',
+                                    background: t.received === false ? 'rgba(245,158,11,0.16)' : 'rgba(16,185,129,0.16)',
+                                    color: t.received === false ? '#b45309' : '#059669',
+                                  }}
+                                >
+                                  <span style={{ width: '5px', height: '5px', borderRadius: '50%', background: 'currentColor' }} />
+                                  {t.received === false ? '待收款' : '已收款'}
+                                </button>
+                              )}
+                            </div>
+                          </div>
+                        </div>
+                      )
+                    })}
                   </div>
-                  <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-end', gap: '6px' }}>
-                    <span style={{
-                      fontSize: '16px',
-                      fontWeight: 700,
-                      color: t.type === 'income' ? '#e11d48' : '#059669',
-                    }}>
-                      {t.type === 'income' ? '+' : '-'}¥{(Number(t.amount) || 0).toFixed(2)}
-                    </span>
-                    {t.type === 'income' && (
-                      <button
-                        onClick={() => { setSwipedTxId(null); const next = t.received === false; updateTransaction(t.id, { received: next }); show(next ? '已标记待收款' : '已收款', 'success') }}
-                        style={{
-                          display: 'inline-flex', alignItems: 'center', gap: '4px',
-                          padding: '2px 8px', borderRadius: '999px', border: 'none', cursor: 'pointer',
-                          fontSize: '10px', fontWeight: 600, lineHeight: '16px',
-                          background: t.received === false ? 'rgba(245,158,11,0.16)' : 'rgba(16,185,129,0.16)',
-                          color: t.received === false ? '#b45309' : '#059669',
-                        }}
-                      >
-                        <span style={{ width: '6px', height: '6px', borderRadius: '50%', background: 'currentColor' }} />
-                        {t.received === false ? '待收款' : '已收款'}
-                      </button>
-                    )}
-                  </div>
-                </div>
                 </div>
               )
             })}
@@ -315,45 +370,6 @@ export function FinancePage() {
         danger
       />
 
-      {/* 月份选择弹窗（支持跨年份翻页） */}
-      <Modal open={showMonthPicker} onClose={() => setShowMonthPicker(false)} title="选择月份">
-        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '14px' }}>
-          <button onClick={() => setPickerYear(pickerYear - 1)} style={{
-            width: '38px', height: '38px', borderRadius: '50%', border: '1px solid rgba(0,0,0,0.1)',
-            background: '#fff', fontSize: '18px', cursor: 'pointer', color: 'var(--text-main)',
-          }}>‹</button>
-          <span style={{ fontSize: '18px', fontWeight: 700, color: 'var(--text-main)' }}>{pickerYear} 年</span>
-          <button onClick={() => setPickerYear(pickerYear + 1)} style={{
-            width: '38px', height: '38px', borderRadius: '50%', border: '1px solid rgba(0,0,0,0.1)',
-            background: '#fff', fontSize: '18px', cursor: 'pointer', color: 'var(--text-main)',
-          }}>›</button>
-        </div>
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: '8px' }}>
-          {Array.from({ length: 12 }, (_, i) => {
-            const mm = String(i + 1).padStart(2, '0')
-            const val = `${pickerYear}-${mm}`
-            const selected = filterMonth === val
-            const hasData = months.includes(val)
-            return (
-              <button key={val} onClick={() => { setFilterMonth(val); setShowMonthPicker(false) }} style={{
-                padding: '10px 0', borderRadius: '10px', border: selected ? 'none' : '1px solid rgba(0,0,0,0.08)',
-                background: selected ? 'linear-gradient(135deg,#f472b6,#ec4899)' : '#fff',
-                color: selected ? '#fff' : 'var(--text-main)',
-                fontSize: '13px', fontWeight: selected ? 600 : 500, cursor: 'pointer',
-              }}>
-                {i + 1}月{hasData ? ' •' : ''}
-              </button>
-            )
-          })}
-        </div>
-        <button onClick={() => { setFilterMonth('all'); setShowMonthPicker(false) }} style={{
-          width: '100%', marginTop: '12px', padding: '10px 0', borderRadius: '10px',
-          border: filterMonth === 'all' ? 'none' : '1px dashed rgba(0,0,0,0.15)',
-          background: filterMonth === 'all' ? 'linear-gradient(135deg,#f472b6,#ec4899)' : 'transparent',
-          color: filterMonth === 'all' ? '#fff' : 'var(--text-sub)',
-          fontSize: '13px', fontWeight: filterMonth === 'all' ? 600 : 500, cursor: 'pointer',
-        }}>全部月份</button>
-      </Modal>
     </div>
   )
 }
