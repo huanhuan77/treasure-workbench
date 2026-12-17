@@ -118,19 +118,27 @@ export function FinancePage() {
 
   const bill = useMemo(() => {
     const rows = Array.from({ length: 12 }, (_, i) => ({ m: 12 - i, income: 0, expense: 0 }))
-    let income = 0, expense = 0, nodate = 0
+    let income = 0, expense = 0
+    const nodateRow = { m: 0, income: 0, expense: 0, net: 0, count: 0 }
     transactions.forEach((t) => {
       const d = t.date || ''
-      if (!d) { nodate += 1; return }
+      const n = Number(t.amount) || 0
+      const inc = t.type === 'income'
+      // 未填日期的也计入：单独列在「未填日期」一行，并算进全年合计
+      if (!d) {
+        nodateRow.count += 1
+        if (inc) { nodateRow.income += n; income += n } else { nodateRow.expense += n; expense += n }
+        return
+      }
       if (d.slice(0, 4) !== billYear) return
       const mm = parseInt(d.slice(5, 7), 10)
       const row = rows.find((r) => r.m === mm)
       if (!row) return
-      const n = Number(t.amount) || 0
-      if (t.type === 'income') { row.income += n; income += n } else { row.expense += n; expense += n }
+      if (inc) { row.income += n; income += n } else { row.expense += n; expense += n }
     })
     rows.forEach((r) => { r.net = r.income - r.expense })
-    return { rows, income, expense, net: income - expense, nodate }
+    nodateRow.net = nodateRow.income - nodateRow.expense
+    return { rows, income, expense, net: income - expense, nodate: nodateRow.count, nodateRow }
   }, [transactions, billYear])
 
   const fmtMoney = (n) => (Math.abs(n) < 0.005 ? '0' : (Math.round(n * 100) / 100).toFixed(2).replace(/\.00$/, ''))
@@ -185,7 +193,7 @@ export function FinancePage() {
                 <span style={{ position: 'absolute', right: '2px', pointerEvents: 'none', color: '#7a2d52', fontSize: '11px' }}>▾</span>
               </div>
               {bill.nodate > 0 && (
-                <span style={{ fontSize: '11px', color: '#a05a7c' }}>另有 {bill.nodate} 笔未填日期未计入</span>
+                <span style={{ fontSize: '11px', color: '#a05a7c' }}>含未填日期 {bill.nodate} 笔</span>
               )}
             </div>
             <div style={{ display: 'flex', justifyContent: 'space-around', marginTop: '10px' }}>
@@ -232,6 +240,23 @@ export function FinancePage() {
                 </button>
               )
             })}
+            {bill.nodate > 0 && (() => {
+              const r = bill.nodateRow
+              return (
+                <button onClick={() => { setFilterMonth('all'); setView('list') }} style={{
+                  width: '100%', border: 'none', cursor: 'pointer', textAlign: 'left', fontFamily: 'inherit',
+                  display: 'grid', gridTemplateColumns: '1fr 1.2fr 1.2fr 1.3fr', alignItems: 'center',
+                  padding: '15px 12px', background: '#fff9fc',
+                  borderTop: '1px dashed rgba(236,72,153,0.25)',
+                  fontVariantNumeric: 'tabular-nums',
+                }}>
+                  <span><span style={{ display: 'block', fontSize: '14px', fontWeight: 700, color: 'var(--text-main)', whiteSpace: 'nowrap' }}>未填日期</span><span style={{ display: 'block', fontSize: '10.5px', fontWeight: 500, color: 'var(--text-sub)', marginTop: '1px' }}>{r.count} 笔</span></span>
+                  <span style={{ textAlign: 'right', fontSize: '15px', fontWeight: 600, color: r.income ? 'var(--text-main)' : '#c0b4bb' }}>{fmtMoney(r.income)}</span>
+                  <span style={{ textAlign: 'right', fontSize: '15px', fontWeight: 600, color: r.expense ? 'var(--text-main)' : '#c0b4bb' }}>{fmtMoney(r.expense)}</span>
+                  <span style={{ textAlign: 'right', fontSize: '15px', fontWeight: 700, color: r.net < 0 ? 'var(--text-main)' : r.net > 0 ? '#e0568a' : '#c0b4bb' }}>{r.net < 0 ? `-${fmtMoney(Math.abs(r.net))}` : fmtMoney(r.net)}</span>
+                </button>
+              )
+            })()}
           </div>
           <p style={{ margin: '10px 4px 0', fontSize: '11.5px', color: 'var(--text-sub)', textAlign: 'center' }}>点任意月份查看当月明细</p>
         </div>
