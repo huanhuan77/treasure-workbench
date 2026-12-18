@@ -36,6 +36,9 @@ export function PcFinance() {
   const [editing, setEditing] = useState(null)              // null / 'new' / tx
   const [form, setForm] = useState(null)
   const [delTarget, setDelTarget] = useState(null)
+  // 视图：明细（原表格）/ 账单（年度逐月一览，同手机端）
+  const [view, setView] = useState('list')
+  const [billYear, setBillYear] = useState(String(now.getFullYear()))
 
   // 表头点击排序（与样品页、出单页同一套交互）：
   // 只在当前排序列显示箭头；再点同一列翻转方向，换列则回到该列默认方向。
@@ -100,6 +103,39 @@ export function PcFinance() {
     }
     return { income, expense, receivable, net: income - expense, count: filtered.length }
   }, [filtered])
+
+  // 年度账单：年份列表 + 12~01 月逐月汇总（未填日期的单列一行并计入全年合计）
+  const billYears = useMemo(() => {
+    const set = new Set([String(now.getFullYear())])
+    for (const t of transactions || []) { const y = (t.date || '').slice(0, 4); if (y) set.add(y) }
+    return [...set].sort().reverse()
+  }, [transactions])
+
+  const bill = useMemo(() => {
+    const rows = Array.from({ length: 12 }, (_, i) => ({ m: 12 - i, income: 0, expense: 0, net: 0 }))
+    let income = 0, expense = 0
+    const nodateRow = { m: 0, income: 0, expense: 0, net: 0, count: 0 }
+    for (const t of transactions || []) {
+      const d = t.date || ''
+      const n = Number(t.amount) || 0
+      const inc = t.type === 'income'
+      if (!d) {
+        nodateRow.count += 1
+        if (inc) { nodateRow.income += n; income += n } else { nodateRow.expense += n; expense += n }
+        continue
+      }
+      if (d.slice(0, 4) !== billYear) continue
+      const mm = parseInt(d.slice(5, 7), 10)
+      const row = rows.find((r) => r.m === mm)
+      if (!row) continue
+      if (inc) { row.income += n; income += n } else { row.expense += n; expense += n }
+    }
+    rows.forEach((r) => { r.net = r.income - r.expense })
+    nodateRow.net = nodateRow.income - nodateRow.expense
+    return { rows, income, expense, net: income - expense, nodateRow }
+  }, [transactions, billYear])
+
+  const fmtBill = (n) => (Math.abs(n) < 0.005 ? '0' : (Math.round(n * 100) / 100).toFixed(2).replace(/\.00$/, ''))
 
   const openNew = () => {
     setForm({ type: 'income', category: 'sample', account: '', amount: '', date: todayStr(), remark: '', received: true })
@@ -167,6 +203,11 @@ export function PcFinance() {
             {totals.count} 笔 · 收入 +¥{fmtMoney(totals.income)} · 支出 -¥{fmtMoney(totals.expense)} · 净 {totals.net >= 0 ? '+' : ''}¥{fmtMoney(totals.net)}
           </div>
         </div>
+        <div className="pcv-seg pcv-seg--lg" style={{ marginLeft: 12 }}>
+          {[['list', '明细'], ['bill', '账单']].map(([k, l]) => (
+            <button key={k} className={view === k ? 'on' : ''} onClick={() => setView(k)}>{l}</button>
+          ))}
+        </div>
         <div className="pcv-spacer" />
         {/* 「记一笔」是主操作，跟标题/云备份按钮一起靠左；
             「隐藏账号」只是视图开关，用 marginLeft:auto 顶到整行最右端（用户要求）。 */}
@@ -177,6 +218,64 @@ export function PcFinance() {
       </div>
 
       <div className="pcv-body pcv-body--fill">
+        {view === 'bill' && (
+          <>
+            <div className="pcv-card" style={{ padding: '14px 18px', marginBottom: 12, flexShrink: 0 }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: 14, flexWrap: 'wrap' }}>
+                <select className="pcv-input" style={{ width: 110, fontWeight: 700 }} value={billYear} onChange={(e) => setBillYear(e.target.value)}>
+                  {billYears.map((y) => <option key={y} value={y}>{y}年</option>)}
+                </select>
+                <div style={{ display: 'flex', gap: 24, alignItems: 'baseline' }}>
+                  <span style={{ fontSize: 13, color: '#8a94a6' }}>收入 <b style={{ fontSize: 17, color: '#c05a6e', fontVariantNumeric: 'tabular-nums' }}>{fmtBill(bill.income)}</b></span>
+                  <span style={{ fontSize: 13, color: '#8a94a6' }}>支出 <b style={{ fontSize: 17, color: '#4f8a6d', fontVariantNumeric: 'tabular-nums' }}>{fmtBill(bill.expense)}</b></span>
+                  <span style={{ fontSize: 13, color: '#8a94a6' }}>结余 <b style={{ fontSize: 17, color: bill.net >= 0 ? '#c05a6e' : '#4f8a6d', fontVariantNumeric: 'tabular-nums' }}>{bill.net < 0 ? '-' : ''}{fmtBill(Math.abs(bill.net))}</b></span>
+                </div>
+                {bill.nodateRow.count > 0 && (
+                  <span style={{ fontSize: 12, color: '#b1702c' }}>含未填日期 {bill.nodateRow.count} 笔</span>
+                )}
+              </div>
+            </div>
+            <div className="pcv-card pcv-card--scroll" style={{ flex: 1, minHeight: 0 }}>
+              <table className="pcv-table">
+                <thead>
+                  <tr>
+                    <th style={{ width: 150 }}>月份</th>
+                    <th style={{ textAlign: 'right' }}>月收入</th>
+                    <th style={{ textAlign: 'right' }}>月支出</th>
+                    <th style={{ textAlign: 'right' }}>月结余</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {bill.rows.map((r) => {
+                    const key = `${billYear}-${String(r.m).padStart(2, '0')}`
+                    const active = filterMonth === key
+                    return (
+                      <tr key={r.m} style={{ cursor: 'pointer', background: active ? '#fdf1f6' : undefined }}
+                        onClick={() => { setFilterMonth(key); setView('list') }}>
+                        <td style={{ fontWeight: 700, fontSize: 14 }}>{String(r.m).padStart(2, '0')}月</td>
+                        <td style={{ textAlign: 'right', fontVariantNumeric: 'tabular-nums', fontWeight: 600, color: r.income ? '#c05a6e' : '#c9cdd4' }}>{fmtBill(r.income)}</td>
+                        <td style={{ textAlign: 'right', fontVariantNumeric: 'tabular-nums', fontWeight: 600, color: r.expense ? '#4f8a6d' : '#c9cdd4' }}>{fmtBill(r.expense)}</td>
+                        <td style={{ textAlign: 'right', fontVariantNumeric: 'tabular-nums', fontWeight: 700, color: r.net < 0 ? '#4f8a6d' : r.net > 0 ? '#c05a6e' : '#c9cdd4' }}>{r.net < 0 ? '-' : ''}{fmtBill(Math.abs(r.net))}</td>
+                      </tr>
+                    )
+                  })}
+                  {bill.nodateRow.count > 0 && (() => {
+                    const r = bill.nodateRow
+                    return (
+                      <tr style={{ cursor: 'pointer', background: '#fff9fc' }} onClick={() => { setFilterMonth('all'); setFilterType('all'); setView('list') }}>
+                        <td style={{ fontWeight: 700, fontSize: 14, whiteSpace: 'nowrap' }}>未填日期 <span style={{ fontSize: 11, color: '#8a94a6', fontWeight: 500 }}>{r.count} 笔</span></td>
+                        <td style={{ textAlign: 'right', fontVariantNumeric: 'tabular-nums', fontWeight: 600, color: r.income ? '#c05a6e' : '#c9cdd4' }}>{fmtBill(r.income)}</td>
+                        <td style={{ textAlign: 'right', fontVariantNumeric: 'tabular-nums', fontWeight: 600, color: r.expense ? '#4f8a6d' : '#c9cdd4' }}>{fmtBill(r.expense)}</td>
+                        <td style={{ textAlign: 'right', fontVariantNumeric: 'tabular-nums', fontWeight: 700, color: r.net < 0 ? '#4f8a6d' : r.net > 0 ? '#c05a6e' : '#c9cdd4' }}>{r.net < 0 ? '-' : ''}{fmtBill(Math.abs(r.net))}</td>
+                      </tr>
+                    )
+                  })()}
+                </tbody>
+              </table>
+            </div>
+          </>
+        )}
+        {view === 'list' && (<>
         {/* 汇总条：一张卡内分 4 段（标签在上、数字在下），段间 1px 竖线。
             原来 4 张独立卡 + 左侧色条，占地大、颜色还互相打架；
             现在统一成一条，数字用语义色：收入绿 / 支出红 / 净收支看正负 / 待收款琥珀。 */}
@@ -339,6 +438,7 @@ export function PcFinance() {
             </tbody>
           </table>
         </div>
+        </>)}
       </div>
 
       {/* 新增 / 编辑 */}
