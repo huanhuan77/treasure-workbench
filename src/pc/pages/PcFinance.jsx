@@ -236,13 +236,13 @@ export function PcFinance() {
               </div>
             </div>
             <div className="pcv-card pcv-card--scroll" style={{ flex: 1, minHeight: 0 }}>
-              <table className="pcv-table">
+              <table className="pcv-table" style={{ width: '100%', maxWidth: 720, tableLayout: 'fixed' }}>
                 <thead>
                   <tr>
-                    <th style={{ width: 150 }}>月份</th>
-                    <th style={{ textAlign: 'right' }}>月收入</th>
-                    <th style={{ textAlign: 'right' }}>月支出</th>
-                    <th style={{ textAlign: 'right' }}>月结余</th>
+                    <th style={{ width: 120 }}>月份</th>
+                    <th style={{ width: 170, textAlign: 'right' }}>月收入</th>
+                    <th style={{ width: 170, textAlign: 'right' }}>月支出</th>
+                    <th style={{ width: 180, textAlign: 'right' }}>月结余</th>
                   </tr>
                 </thead>
                 <tbody>
