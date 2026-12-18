@@ -1,62 +1,63 @@
-import { useEffect, useRef } from 'react'
+import { useEffect, useRef, lazy, Suspense } from 'react'
 import { HashRouter, useLocation, useNavigate } from 'react-router-dom'
 import { StoreProvider, useStore } from './store'
 import { ToastProvider, useToast } from './components/Toast'
 import { BootLoading } from './components/BootLoading'
 import { GlobalKeyboardFix } from './components/GlobalKeyboardFix'
 import { BottomNav } from './components/BottomNav'
-import { DashboardPage } from './pages/DashboardPage'
-import SummaryPage from './pages/SummaryPage'
-import { HomePage } from './pages/HomePage'
-import { SamplesPage } from './pages/SamplesPage'
-import { OrdersPage } from './pages/OrdersPage'
-import { FinancePage } from './pages/FinancePage'
-import { SavingsPage } from './pages/SavingsPage'
-import { ProductDetailPage } from './pages/ProductDetailPage'
-import { SensitiveCenterPage } from './pages/SensitiveCenterPage'
-import { DramaPage } from './pages/DramaPage'
-import { NewDramaPage } from './pages/NewDramaPage'
-import { BackupPage } from './pages/BackupPage'
-import { BatchImportPage } from './pages/BatchImportPage'
-import { EditCopyPage } from './pages/EditCopyPage'
-import { ReadingPage } from './pages/ReadingPage'
-import { BrandContactsPage } from './pages/BrandContactsPage'
-import { InvestmentPage } from './pages/InvestmentPage'
-import { NewTransactionPage } from './pages/NewTransactionPage'
-import { EditTransactionPage } from './pages/EditTransactionPage'
-import { NewSamplePage } from './pages/NewSamplePage'
-import { UncategorizedSamplesPage } from './pages/UncategorizedSamplesPage'
-import { ExpiringSamplesPage } from './pages/ExpiringSamplesPage'
-import { LowPublishSamplesPage } from './pages/LowPublishSamplesPage'
-import { EditSamplePage } from './pages/EditSamplePage'
-import { NewProductPage, EditProductPage } from './pages/NewProductPage'
-import { DailyPlanPage } from './pages/DailyPlanPage'
-import { TodoPage } from './pages/TodoPage'
-import { NewPublishRecordPage } from './pages/NewPublishRecordPage'
-import { PublishRecordsPage } from './pages/PublishRecordsPage'
-import { PublishRemindersPage } from './pages/PublishRemindersPage'
-import { NewOrderPage } from './pages/NewOrderPage'
+const DashboardPage = lazy(() => import('./pages/DashboardPage').then((m) => ({ default: m.DashboardPage })))
+const SummaryPage = lazy(() => import('./pages/SummaryPage'))
+const HomePage = lazy(() => import('./pages/HomePage').then((m) => ({ default: m.HomePage })))
+const SamplesPage = lazy(() => import('./pages/SamplesPage').then((m) => ({ default: m.SamplesPage })))
+const OrdersPage = lazy(() => import('./pages/OrdersPage').then((m) => ({ default: m.OrdersPage })))
+const FinancePage = lazy(() => import('./pages/FinancePage').then((m) => ({ default: m.FinancePage })))
+const SavingsPage = lazy(() => import('./pages/SavingsPage').then((m) => ({ default: m.SavingsPage })))
+const ProductDetailPage = lazy(() => import('./pages/ProductDetailPage').then((m) => ({ default: m.ProductDetailPage })))
+const SensitiveCenterPage = lazy(() => import('./pages/SensitiveCenterPage').then((m) => ({ default: m.SensitiveCenterPage })))
+const DramaPage = lazy(() => import('./pages/DramaPage').then((m) => ({ default: m.DramaPage })))
+const NewDramaPage = lazy(() => import('./pages/NewDramaPage').then((m) => ({ default: m.NewDramaPage })))
+const BackupPage = lazy(() => import('./pages/BackupPage').then((m) => ({ default: m.BackupPage })))
+const BatchImportPage = lazy(() => import('./pages/BatchImportPage').then((m) => ({ default: m.BatchImportPage })))
+const EditCopyPage = lazy(() => import('./pages/EditCopyPage').then((m) => ({ default: m.EditCopyPage })))
+const ReadingPage = lazy(() => import('./pages/ReadingPage').then((m) => ({ default: m.ReadingPage })))
+const BrandContactsPage = lazy(() => import('./pages/BrandContactsPage').then((m) => ({ default: m.BrandContactsPage })))
+const InvestmentPage = lazy(() => import('./pages/InvestmentPage').then((m) => ({ default: m.InvestmentPage })))
+const NewTransactionPage = lazy(() => import('./pages/NewTransactionPage').then((m) => ({ default: m.NewTransactionPage })))
+const EditTransactionPage = lazy(() => import('./pages/EditTransactionPage').then((m) => ({ default: m.EditTransactionPage })))
+const NewSamplePage = lazy(() => import('./pages/NewSamplePage').then((m) => ({ default: m.NewSamplePage })))
+const UncategorizedSamplesPage = lazy(() => import('./pages/UncategorizedSamplesPage').then((m) => ({ default: m.UncategorizedSamplesPage })))
+const ExpiringSamplesPage = lazy(() => import('./pages/ExpiringSamplesPage').then((m) => ({ default: m.ExpiringSamplesPage })))
+const LowPublishSamplesPage = lazy(() => import('./pages/LowPublishSamplesPage').then((m) => ({ default: m.LowPublishSamplesPage })))
+const EditSamplePage = lazy(() => import('./pages/EditSamplePage').then((m) => ({ default: m.EditSamplePage })))
+const NewProductPage = lazy(() => import('./pages/NewProductPage').then((m) => ({ default: m.NewProductPage })))
+const EditProductPage = lazy(() => import('./pages/NewProductPage').then((m) => ({ default: m.EditProductPage })))
+const DailyPlanPage = lazy(() => import('./pages/DailyPlanPage').then((m) => ({ default: m.DailyPlanPage })))
+const TodoPage = lazy(() => import('./pages/TodoPage').then((m) => ({ default: m.TodoPage })))
+const NewPublishRecordPage = lazy(() => import('./pages/NewPublishRecordPage').then((m) => ({ default: m.NewPublishRecordPage })))
+const PublishRecordsPage = lazy(() => import('./pages/PublishRecordsPage').then((m) => ({ default: m.PublishRecordsPage })))
+const PublishRemindersPage = lazy(() => import('./pages/PublishRemindersPage').then((m) => ({ default: m.PublishRemindersPage })))
+const NewOrderPage = lazy(() => import('./pages/NewOrderPage').then((m) => ({ default: m.NewOrderPage })))
 import { KeepAliveRoutes } from './components/KeepAliveRoutes'
 import { useIsDesktop } from './utils/useIsDesktop'
-import { PcShell } from './pc/PcShell'
-import { PcDashboard } from './pc/pages/PcDashboard'
-import { PcProducts } from './pc/pages/PcProducts'
-import { PcSamples } from './pc/pages/PcSamples'
-import { PcPublishRecords } from './pc/pages/PcPublishRecords'
-import { PcOrders } from './pc/pages/PcOrders'
-import { PcSensitive } from './pc/pages/PcSensitive'
-import { PcTodos } from './pc/pages/PcTodos'
-import { PcSavings } from './pc/pages/PcSavings'
-import { PcBackup } from './pc/pages/PcBackup'
-import { PcBrands } from './pc/pages/PcBrands'
-import { PcDramas } from './pc/pages/PcDramas'
-import { PcReading } from './pc/pages/PcReading'
-import { PcFinance } from './pc/pages/PcFinance'
-import { PcDaily } from './pc/pages/PcDaily'
-import { PcInvestment } from './pc/pages/PcInvestment'
-import { PcSummary } from './pc/pages/PcSummary'
-import { QrDecodePage } from './pages/QrDecodePage'
-import YearMemoPage from './pages/YearMemoPage'
+const PcShell = lazy(() => import('./pc/PcShell').then((m) => ({ default: m.PcShell })))
+const PcDashboard = lazy(() => import('./pc/pages/PcDashboard').then((m) => ({ default: m.PcDashboard })))
+const PcProducts = lazy(() => import('./pc/pages/PcProducts').then((m) => ({ default: m.PcProducts })))
+const PcSamples = lazy(() => import('./pc/pages/PcSamples').then((m) => ({ default: m.PcSamples })))
+const PcPublishRecords = lazy(() => import('./pc/pages/PcPublishRecords').then((m) => ({ default: m.PcPublishRecords })))
+const PcOrders = lazy(() => import('./pc/pages/PcOrders').then((m) => ({ default: m.PcOrders })))
+const PcSensitive = lazy(() => import('./pc/pages/PcSensitive').then((m) => ({ default: m.PcSensitive })))
+const PcTodos = lazy(() => import('./pc/pages/PcTodos').then((m) => ({ default: m.PcTodos })))
+const PcSavings = lazy(() => import('./pc/pages/PcSavings').then((m) => ({ default: m.PcSavings })))
+const PcBackup = lazy(() => import('./pc/pages/PcBackup').then((m) => ({ default: m.PcBackup })))
+const PcBrands = lazy(() => import('./pc/pages/PcBrands').then((m) => ({ default: m.PcBrands })))
+const PcDramas = lazy(() => import('./pc/pages/PcDramas').then((m) => ({ default: m.PcDramas })))
+const PcReading = lazy(() => import('./pc/pages/PcReading').then((m) => ({ default: m.PcReading })))
+const PcFinance = lazy(() => import('./pc/pages/PcFinance').then((m) => ({ default: m.PcFinance })))
+const PcDaily = lazy(() => import('./pc/pages/PcDaily').then((m) => ({ default: m.PcDaily })))
+const PcInvestment = lazy(() => import('./pc/pages/PcInvestment').then((m) => ({ default: m.PcInvestment })))
+const PcSummary = lazy(() => import('./pc/pages/PcSummary').then((m) => ({ default: m.PcSummary })))
+const QrDecodePage = lazy(() => import('./pages/QrDecodePage').then((m) => ({ default: m.QrDecodePage })))
+const YearMemoPage = lazy(() => import('./pages/YearMemoPage'))
 
 // 路由表（data 形式，供 KeepAliveRoutes 内的 useRoutes 使用）
 const routes = [
@@ -167,7 +168,9 @@ function App() {
           <BootLoading />
         <HashRouter>
           <LaunchRedirect />
-          <KeepAliveRoutes routes={routes} />
+          <Suspense fallback={<div style={{ minHeight: '100dvh', display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#b9a3b0', fontSize: 13 }}>加载中…</div>}>
+            <KeepAliveRoutes routes={routes} />
+          </Suspense>
           <MobileOnly>
             <BottomNav />
           </MobileOnly>

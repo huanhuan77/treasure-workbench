@@ -28,6 +28,9 @@ export default defineConfig({
       output: {
         manualChunks(id) {
           if (id.includes('node_modules')) {
+            // 图表库 / 股票行情 SDK 只在个别页面用到，单独分包，避免首屏被它们拖慢
+            if (id.includes('echarts') || id.includes('zrender')) return 'vendor-charts'
+            if (id.includes('stock-sdk')) return 'vendor-stock'
             // 把 react / react-dom / react-router-dom 拆出来作为 vendor
             if (id.includes('react-router')) return 'vendor-router'
             if (id.includes('react-dom') || id.includes('react/')) return 'vendor-react'
