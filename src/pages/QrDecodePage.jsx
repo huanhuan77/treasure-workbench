@@ -1581,9 +1581,11 @@ export function QrDecodePage() {
   }
 
   const onPick = (e) => {
-    const files = e.target.files
+    // 先把 FileList 拷成普通数组再清空 input：FileList 是活的，先 value='' 会把它清空，
+    // 导致「选了图但什么都没发生」（触发 0 次）
+    const files = [...(e.target.files || [])]
     e.target.value = ''
-    if (files?.length) addFiles(files)
+    if (files.length) addFiles(files)
   }
 
   // 整页都能拖：用户把图丢在页面任何位置都算数（原来只认上传框那一小块，
