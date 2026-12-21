@@ -108,12 +108,9 @@ export function accountWithPlatform(name, hidden) {
 
 // ── 隐藏账号 = **打星号**（不是筛选掉，用户明确「是账号显示星号，不是筛选」）──
 // 规则：保留首字 + 其余用 * 代替，既能区分不同账号，又不会把名字露出来。传入 hidden 列表，命中即打码。
-export function maskAccount(name, hidden) {
-  if (!name) return name
-  const n = mapAccount(name)
-  if (!Array.isArray(hidden) || !hidden.includes(n)) return n
-  const s = String(n)
-  return s.slice(0, 1) + '*'.repeat(Math.max(2, s.length - 1))
+export function maskAccount(name) {
+  // 账号统一显示完整名称（不再打星号缩写）
+  return name ? mapAccount(name) : name
 }
 
 // 便捷版：直接拿到用于展示的账号名

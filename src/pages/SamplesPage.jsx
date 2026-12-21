@@ -211,13 +211,6 @@ export function SamplesPage() {
               border:'1px solid rgba(255,255,255,0.6)', background:'rgba(255,255,255,0.5)',
               fontSize:'13px', outline:'none', fontFamily:'inherit', color:'var(--text-main)' }}
           />
-          <button onClick={toggleHideAccount} title={hideAccount ? '点击显示账号标签' : '点击隐藏账号标签'} style={{
-            padding: '5px 11px', borderRadius: '999px', border: '1px solid rgba(99,102,241,0.35)',
-            background: hideAccount ? 'rgba(99,102,241,0.12)' : 'rgba(255,255,255,0.5)',
-            color: hideAccount ? '#4f46e5' : 'var(--text-sub)', fontSize: '12px', fontWeight: 600, cursor: 'pointer', whiteSpace: 'nowrap',
-          }}>
-            {hideAccount ? '🙈 隐藏' : '👁 显示'}
-          </button>
         </div>
         {/* 第二行：全部账号 + 排序方式 同一行横滚 */}
         <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginTop: '8px', overflowX: 'auto' }}>
@@ -572,9 +565,7 @@ function SampleCard({ s, st, dl, dlColor, acList, swipedId, setSwipedId, hideAcc
           {/* 第二行：账号 + 各账号发布/出单数字（发布按账号独立）+ 截止时间 */}
           <div style={{ marginTop: '6px', display: 'flex', alignItems: 'center', gap: '6px', flexWrap: 'wrap', fontSize: '11px', color: 'var(--text-sub)' }}>
             {acList.length > 0 && (
-              hideAccount
-                ? <span style={{ fontSize: '10px', padding: '1px 6px', borderRadius: '5px', background: 'rgba(148,163,184,0.16)', color: '#64748b', fontWeight: 600, whiteSpace: 'nowrap', flexShrink: 0 }}>***</span>
-                : acList.map((a) => {
+              acList.map((a) => {
                     const c = getCounts(s, a.name)
                     const stat = c.publishCount > 0 ? `发${c.publishCount}` : ''
                     const statColor = c.publishCount > 0 ? '#16a34a' : '#94a3b8'

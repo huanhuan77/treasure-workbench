@@ -392,7 +392,7 @@ export function PcFinance() {
                       <span className="pcv-chip" style={{ background: cat.bg, color: cat.color }}>{cat.label}</span>
                     </td>
                     <td style={{ color: t.account ? '#475569' : '#c9cdd4' }}>
-                      {t.account ? (hideAccount ? '***' : accountWithPlatform(t.account)) : '—'}
+                      {t.account ? accountWithPlatform(t.account) : '—'}
                     </td>
                     <td style={{
                       fontWeight: 700, fontVariantNumeric: 'tabular-nums',
