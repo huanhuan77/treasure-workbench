@@ -564,7 +564,12 @@ export function PcDashboard() {
           style={{ flexShrink: 0, color: '#b8517f', borderColor: 'rgba(184,81,127,0.55)' }}
         >为什么没提醒</button>
         {/* 隐藏账号：**一键全部打码**，不再逐个选择（用户要求「不用选择账号 默认全部打码」） */}
-        
+        <button
+          className="pcv-btn pcv-btn-ghost"
+          onClick={() => setHiddenAccounts(allHidden ? [] : [...ACCOUNTS])}
+          title={allHidden ? '点击恢复显示全部账号' : '一键把全部账号显示成 * 号（数据不隐藏，照常统计）'}
+          style={{ flexShrink: 0, color: allHidden ? '#9aa0a9' : '#7a5ea8', borderColor: allHidden ? 'rgba(148,163,184,0.5)' : 'rgba(122,94,168,0.55)' }}
+        >{allHidden ? '账号已打码（点此恢复）' : '隐藏账号'}</button>
         {/* 建议放弃 / 自动放弃入口：只在有待处理项时出现，按钮上带数量角标，点开弹窗看明细 */}
         {abTotal > 0 && (
           <button

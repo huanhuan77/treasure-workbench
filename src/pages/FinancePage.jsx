@@ -150,6 +150,13 @@ export function FinancePage() {
       }}>
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '12px' }}>
           <h1 style={{ margin: 0, fontSize: '18px', fontWeight: 700, color: 'var(--text-main)' }}>收支明细</h1>
+          <button onClick={toggleHideAccount} title={hideAccount ? '点击显示账号' : '点击隐藏账号'} style={{
+            padding: '5px 12px', borderRadius: '999px', border: '1px solid rgba(99,102,241,0.35)',
+            background: hideAccount ? 'rgba(99,102,241,0.12)' : 'rgba(255,255,255,0.5)',
+            color: hideAccount ? '#4f46e5' : 'var(--text-sub)', fontSize: '12px', fontWeight: 600, cursor: 'pointer', whiteSpace: 'nowrap',
+          }}>
+            {hideAccount ? '🙈 显示账号' : '👁 隐藏账号'}
+          </button>
         </div>
         <p style={{ margin: '6px 0 0', fontSize: '13px', color: 'var(--text-sub)' }}>
           {view === 'bill' ? `${billYear} 年 · 每月收支一览` : `共 ${totals.count} 笔记录`}
@@ -336,7 +343,7 @@ export function FinancePage() {
 
         {/* 账号 + 排序 同行对齐 */}
         <div style={{ display: 'flex', gap: '6px', marginBottom: '8px', alignItems: 'stretch', overflowX: 'auto' }}>
-          {accounts.length > 0 && (
+          {!hideAccount && accounts.length > 0 && (
             <select value={filterAccount} onChange={(e) => setFilterAccount(e.target.value)}
               style={{ ...inputStyle, flex:'1 1 0', minWidth: '80px', padding:'8px 8px', fontSize:'13px', background:'rgba(255,255,255,0.6)' }}>
               <option value="all">全部账号</option>
@@ -409,7 +416,7 @@ export function FinancePage() {
                                   background: cat.bg, color: cat.color, fontWeight: 600, lineHeight: '17px',
                                 }}>{cat.label}</span>
                                 {t.account && (
-                                  <span style={{ fontSize: '11px', color: 'var(--text-sub)' }}>@{t.account}</span>
+                                  <span style={{ fontSize: '11px', color: 'var(--text-sub)' }}>@{hideAccount ? '***' : t.account}</span>
                                 )}
                                 <span style={{ fontSize: '11px', color: 'var(--text-sub)' }}>{formatDate(t.date)}</span>
                               </div>
