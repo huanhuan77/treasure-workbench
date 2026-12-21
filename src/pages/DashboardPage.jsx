@@ -1116,7 +1116,7 @@ export function DashboardPage() {
                         background: on ? c.bg : (done ? '#e6f6ec' : '#f4f4f8'),
                         color: on ? c.c : (done ? '#12864b' : '#94a3b8'),
                         fontWeight: on ? 600 : (done ? 600 : 400),
-                      }}>{maskA(a)}{done && <span style={{ marginLeft: 3 }}>✓</span>}</button>
+                      }}>{a}{done && <span style={{ marginLeft: 3 }}>✓</span>}</button>
                     )
                   })}
                 </div>
@@ -1158,7 +1158,7 @@ export function DashboardPage() {
                             />
                             <div style={{ flex: 1, minWidth: 0, display: 'flex', alignItems: 'center', gap: '6px' }}>
                               <span style={{ fontSize: '13px', color: '#111', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', minWidth: 0 }}>{p.name}</span>
-                              <span style={{ fontSize: '10px', padding: '1px 7px', borderRadius: '6px', background: col.bg, color: col.c, flexShrink: 0 }}>{maskA(p.account) || '未选账号'}</span>
+                              <span style={{ fontSize: '10px', padding: '1px 7px', borderRadius: '6px', background: col.bg, color: col.c, flexShrink: 0 }}>{p.account || '未选账号'}</span>
                             </div>
                             <span style={{ fontSize: '10px', color: '#b8517f', background: '#fdf1f6', padding: '1px 6px', borderRadius: '6px', flexShrink: 0, fontWeight: 700 }}>
                               ×{p.qty || 1}
