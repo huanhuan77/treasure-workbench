@@ -208,20 +208,13 @@ export function PublishPlanCard() {
     if (isEditing) { setPicked([{ name, sampleId: sid }]); return }
     setPicked((p) => (p.some((x) => x.name === name) ? p.filter((x) => x.name !== name) : [...p, { name, sampleId: sid }]))
   }
-  // 确定：第一个勾的填进当前行，其余各自动占一行（数量默认 1）
-  const confirmPicked = () => {
-    if (picked.length > 0) {
-      setEntries((p) => {
-        const next = [...p]
-        picked.forEach((it, i) => {
-          if (i === 0 && pickIdx >= 0 && pickIdx < next.length) {
-            next[pickIdx] = { ...(next[pickIdx] || { qty: '1' }), name: it.name, sampleId: it.sampleId || '' }
-          } else {
-            next.push({ name: it.name, qty: '1', sampleId: it.sampleId || '' })
-          }
-        })
-        return next
-      })
+  // 点一条产品直接选中并自动确定（自动填入当前行并关闭选择面板）
+  const chooseProduct = (name) => {
+    const sid = (candidates.find((c) => c.name === name) || {}).id || ''
+    if (isEditing) {
+      setEditEntry((prev) => ({ ...prev, name, sampleId: sid }))
+    } else {
+      setEntries((p) => p.map((e, k) => (k === pickIdx ? { ...e, name, sampleId: sid } : e)))
     }
     setPicked([])
     setPickIdx(-1)
@@ -686,29 +679,14 @@ export function PublishPlanCard() {
                               <button
                                 key={c.name}
                                 className={`pcv-drop-row${on ? ' on' : ''}`}
-                                title={on ? '已勾选，再点一下取消' : '点一下勾选这条产品（可多选）'}
-                                onClick={() => pickProduct(c.name)}
-
+                                title="点一下选中这条产品"
+                                onClick={() => chooseProduct(c.name)}
                               >
                                 <span style={{ minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis' }}>{c.name}</span>
                                 {on && <span className="pcv-drop-check">✓</span>}
                               </button>
                             )
                           })}
-                        </div>
-                        {/* 底部：已选数量 + 取消 / 确定（可多选，勾完点确定才填进条目） */}
-                        <div className="pcv-drop-f">
-                          <span style={{ fontSize: 12, color: picked.length ? '#b8517f' : '#9aa0a9' }}>
-                            {picked.length > 0 ? `已选 ${picked.length} 条` : '可勾选多个产品'}
-                          </span>
-                          <div className="pcv-spacer" />
-                          <button className="pcv-btn pcv-btn-ghost" onClick={resetPicker}>取消</button>
-                          <button
-                            className="pcv-btn"
-                            style={{ marginLeft: 8 }}
-                            disabled={picked.length === 0}
-                            onClick={confirmPicked}
-                          >确定{picked.length > 1 ? ` ${picked.length} 条` : ''}</button>
                         </div>
                       </div>
                     )}
