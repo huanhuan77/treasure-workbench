@@ -17,7 +17,19 @@ try {
 class ErrorBoundary extends Component {
   constructor(props) { super(props); this.state = { error: null } }
   static getDerivedStateFromError(error) { return { error } }
-  componentDidCatch(error, info) { console.error('渲染错误:', error, info) }
+  componentDidCatch(error, info) {
+    console.error('渲染错误:', error, info)
+    const msg = String((error && error.message) || error)
+    if (/dynamically imported module|Importing a module script failed|Loading chunk/i.test(msg)) {
+      try {
+        if (!sessionStorage.getItem('chunk_reload:boundary')) {
+          sessionStorage.setItem('chunk_reload:boundary', '1')
+          setTimeout(() => window.location.reload(), 50)
+        }
+      } catch (e) {}
+    }
+  }
+  componentDidMount() { try { sessionStorage.removeItem('chunk_reload:boundary') } catch (e) {} }
   render() {
     if (this.state.error) {
       const msg = String(this.state.error?.message || this.state.error)
