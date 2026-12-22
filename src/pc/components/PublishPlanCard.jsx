@@ -208,19 +208,41 @@ export function PublishPlanCard() {
     if (isEditing) { setPicked([{ name, sampleId: sid }]); return }
     setPicked((p) => (p.some((x) => x.name === name) ? p.filter((x) => x.name !== name) : [...p, { name, sampleId: sid }]))
   }
-  // 点一条产品直接选中并自动确定（自动填入当前行并关闭选择面板）
-  const chooseProduct = (name) => {
+  // 点产品立即生效（不用再点确定），面板保持展开以便继续多选：
+  // 第一下填当前行，后续每选一个自动追加一行；再点一次已选的可取消
+  const toggleProduct = (name) => {
     const sid = (candidates.find((c) => c.name === name) || {}).id || ''
+    const exists = picked.some((x) => x.name === name)
+    if (exists) {
+      if (isEditing) {
+        setEditEntry((prev) => (prev.name === name ? { ...prev, name: '', sampleId: '' } : prev))
+      } else {
+        setEntries((prev) => {
+          const cur = prev[pickIdx]
+          if (cur && cur.name === name) return prev.map((e, k) => (k === pickIdx ? { ...e, name: '', sampleId: '' } : e))
+          const idx = prev.findIndex((e, k) => k !== pickIdx && e.name === name)
+          return idx >= 0 ? prev.filter((_, k) => k !== idx) : prev
+        })
+      }
+      setPicked((p) => p.filter((x) => x.name !== name))
+      return
+    }
     if (isEditing) {
       setEditEntry((prev) => ({ ...prev, name, sampleId: sid }))
+      setPicked([{ name, sampleId: sid }])
     } else {
-      setEntries((p) => p.map((e, k) => (k === pickIdx ? { ...e, name, sampleId: sid } : e)))
+      setEntries((prev) => {
+        const curIdx = pickIdx >= 0 && pickIdx < prev.length ? pickIdx : -1
+        if (curIdx >= 0 && !prev[curIdx].name) {
+          return prev.map((e, k) => (k === curIdx ? { ...e, name, sampleId: sid } : e))
+        }
+        return [...prev, { name, qty: '1', sampleId: sid }]
+      })
+      setPicked((p) => [...p, { name, sampleId: sid }])
     }
-    setPicked([])
-    setPickIdx(-1)
-    setQuery('')
-    setCatFilter('')
   }
+  // 关闭选择面板（选择已实时生效）
+  const closePicker = () => { setPickIdx(-1); setQuery(''); setCatFilter(''); setPicked([]) }
   const setQty = (idx, v) => setEntries((p) => p.map((e, k) => (k === idx ? { ...e, qty: v } : e)))
   // 加减用函数式更新：连点两下时第二次仍拿旧值算，只会 +1
   const bumpQty = (idx, delta) => setEntries((p) => p.map((e, k) => (
@@ -627,7 +649,11 @@ export function PublishPlanCard() {
                         /* 从提醒中心进来（产品锁定）：产品名占固定 280px，数量加减跟在其后 ——
                            既不会贴到弹窗最右边，也不会紧贴产品名（用户要求「数量框往右一点」） */
                         style={compactLayout ? { flex: '0 0 280px', maxWidth: 280 } : undefined}
-                        onClick={() => { setPickIdx(pickIdx === idx ? -1 : idx); setQuery(''); setCatFilter(''); setPicked([]) }}
+                        onClick={() => {
+                          if (pickIdx === idx) { closePicker(); return }
+                          setPickIdx(idx); setQuery(''); setCatFilter('')
+                          setPicked(e.name ? [{ name: e.name, sampleId: e.sampleId || '' }] : [])
+                        }}
                       >
                         {e.name || '点击选择产品'}
                       </button>
@@ -679,14 +705,21 @@ export function PublishPlanCard() {
                               <button
                                 key={c.name}
                                 className={`pcv-drop-row${on ? ' on' : ''}`}
-                                title="点一下选中这条产品"
-                                onClick={() => chooseProduct(c.name)}
+                                title={on ? '再点一下取消' : '点一下选中，可继续多选'}
+                                onClick={() => toggleProduct(c.name)}
                               >
                                 <span style={{ minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis' }}>{c.name}</span>
                                 {on && <span className="pcv-drop-check">✓</span>}
                               </button>
                             )
                           })}
+                        </div>
+                        <div className="pcv-drop-f">
+                          <span style={{ fontSize: 12, color: picked.length ? '#b8517f' : '#9aa0a9' }}>
+                            {picked.length > 0 ? `已选 ${picked.length} 条，可继续多选` : '点产品直接选中，支持多选'}
+                          </span>
+                          <div className="pcv-spacer" />
+                          <button className="pcv-btn" onClick={closePicker}>完成</button>
                         </div>
                       </div>
                     )}
