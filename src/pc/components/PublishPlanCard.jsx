@@ -714,13 +714,6 @@ export function PublishPlanCard() {
                             )
                           })}
                         </div>
-                        <div className="pcv-drop-f">
-                          <span style={{ fontSize: 12, color: picked.length ? '#b8517f' : '#9aa0a9' }}>
-                            {picked.length > 0 ? `已选 ${picked.length} 条，可继续多选` : '点产品直接选中，支持多选'}
-                          </span>
-                          <div className="pcv-spacer" />
-                          <button className="pcv-btn" onClick={closePicker}>完成</button>
-                        </div>
                       </div>
                     )}
                   </div>
