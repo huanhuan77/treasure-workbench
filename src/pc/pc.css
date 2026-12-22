@@ -2634,3 +2634,31 @@ tr:hover .pcv-x--soft {
 .pcv-copytag:hover {
   background: #e57fa9 !important;
 }
+
+/* 收支页筛选条统一高度：分段控件、下拉、重置按钮全部 36px，视觉齐平 */
+.pcv-accountbar .pcv-seg--lg {
+  height: 36px;
+  box-sizing: border-box;
+  padding: 3px;
+  align-items: center;
+}
+.pcv-accountbar .pcv-seg--lg button {
+  height: 100%;
+  padding: 0 16px;
+  font-size: 14px;
+  line-height: 1;
+}
+.pcv-accountbar .pcv-input {
+  height: 36px;
+  box-sizing: border-box;
+  font-size: 14px;
+  line-height: 1.2;
+}
+.pcv-accountbar select.pcv-input {
+  padding: 0 30px 0 12px;
+}
+.pcv-accountbar button.pcv-reset {
+  height: 36px;
+  box-sizing: border-box;
+  padding: 0 10px;
+}
