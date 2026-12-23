@@ -336,6 +336,28 @@ export function mergeProducts(localArr, remoteArr, tombstones = {}) {
   return result
 }
 
+// 样品合并：整体按 id LWW，但「归属账号」单独按 accountsUpdatedAt 裁决。
+// 原因：另一台设备的自动统计重算会给旧快照刷上更新的 updatedAt，
+// 整条 LWW 会把刚改好的归属账号还原；accountsUpdatedAt 只在账号真的改动时写。
+export function mergeSamples(localArr, remoteArr, tombstones = {}) {
+  const merged = mergeArrayById(localArr, remoteArr, tombstones)
+  const lm = new Map((localArr || []).filter((x) => x && x.id).map((x) => [x.id, x]))
+  const rm = new Map((remoteArr || []).filter((x) => x && x.id).map((x) => [x.id, x]))
+  return merged.map((s) => {
+    if (!s || !s.id) return s
+    const l = lm.get(s.id)
+    const r = rm.get(s.id)
+    if (!l || !r) return s
+    const at = Number(l.accountsUpdatedAt) || 0
+    const bt = Number(r.accountsUpdatedAt) || 0
+    if (!at && !bt) return s
+    const pick = bt > at ? r : l
+    const accs = Array.isArray(pick.accounts) ? pick.accounts : (pick.account ? [pick.account] : [])
+    if (!accs.length) return s
+    return { ...s, accounts: [...accs], account: accs[0] || '', accountsUpdatedAt: Math.max(at, bt) }
+  })
+}
+
 // 对象：逐键合并（值递归）；两侧对象带时间戳 → LWW；数组 → mergeArrayById
 function mergeObject(localObj, remoteObj, tombstones = {}) {
   if (!localObj || typeof localObj !== 'object') return remoteObj == null ? localObj : remoteObj
@@ -450,7 +472,7 @@ function mergeModule(key, localVal, remoteVal, tombstones, wordTimes, lastSync) 
     case 'blogger_workbench_data_v1': {
       const merged = {
         products: mergeProducts(localVal.products, remoteVal.products, t),
-        samples: mergeArrayById(localVal.samples, remoteVal.samples, t),
+        samples: mergeSamples(localVal.samples, remoteVal.samples, t),
         orders: mergeArrayById(localVal.orders, remoteVal.orders, t),
         transactions: mergeArrayById(localVal.transactions, remoteVal.transactions, t),
         savingsData: mergeSavings(localVal.savingsData, remoteVal.savingsData, t),

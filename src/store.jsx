@@ -4856,6 +4856,11 @@ export function StoreProvider({ children }) {
           if (!accounts.includes(a)) { delete execByAccount[a]; delete countsByAccount[a]; rec = true }
         }
         if (rec) { next.execByAccount = execByAccount; next.countsByAccount = countsByAccount }
+        // 归属账号单独记时间戳：自动统计重算会刷新整条样品的 updatedAt，
+        // 若只按整体 updatedAt 做 LWW，旧账号的快照可能把刚改好的账号归属盖回去。
+        const prevAccounts = getAccounts(s)
+        const accountsChanged = accounts.length !== prevAccounts.length || accounts.some((a, i) => a !== prevAccounts[i])
+        if (accountsChanged) next.accountsUpdatedAt = Date.now()
         next.account = accounts[0] || ''
         const dismiss = { ...(next.abandonDismissedByAccount || {}) }
         let dismissChanged = false
