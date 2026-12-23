@@ -231,6 +231,11 @@ export function PcDaily() {
                             color: t.done ? '#b6bbc3' : '#3b414b',
                             textDecoration: t.done ? 'line-through' : 'none',
                           }}>{t.title}</span>
+                          <span
+                            title="删除这条"
+                            onClick={(e) => { e.stopPropagation(); removeDay(c.key, t.id) }}
+                            style={{ flex: '0 0 auto', cursor: 'pointer', color: '#c8cdd4', fontSize: 15, lineHeight: 1, padding: '0 2px' }}
+                          >×</span>
                         </div>
                       ))}
                       {ts.length === 0 && (
