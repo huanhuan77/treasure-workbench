@@ -564,7 +564,7 @@ export function PcSamples() {
                 {/* 备注：弹窗里能填但列表一直没展示（用户反馈「怎么没显示备注」） */}
                 <th style={{ width: 100 }}>备注</th>
                 {/* 置顶/置底单独一列，避免和操作按钮挤在一起显得杂乱 */}
-                <th style={{ width: 76 }}>排序</th>
+                <th style={{ width: 96 }}>排序</th>
                 {/* 操作列：待拍样品多一个「已拍」，文案两字更短，196 够放三个按钮 */}
                 <th style={{ width: 196 }}>操作</th>
               </tr>
@@ -801,14 +801,28 @@ export function PcSamples() {
                             onClick={() => togglePin(s)}
                             aria-label={s.pinned ? '取消置顶' : '置顶'}
                             title={s.pinned ? '取消置顶' : '置顶'}
-                          >顶</button>
+                          >
+                            <svg width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                              <path d="M3.5 3h9" />
+                              <path d="M8 13V5.5" />
+                              <path d="M5 8.5 8 5.5l3 3" />
+                            </svg>
+                            <span>顶</span>
+                          </button>
                           <button
                             type="button"
                             className={`pcv-sort-btn pcv-sort-btn--bottom${s.pinnedBottom ? ' is-on' : ''}`}
                             onClick={() => togglePinBottom(s)}
                             aria-label={s.pinnedBottom ? '取消置底' : '置底'}
                             title={s.pinnedBottom ? '取消置底' : '置底'}
-                          >底</button>
+                          >
+                            <svg width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                              <path d="M3.5 13h9" />
+                              <path d="M8 3v7.5" />
+                              <path d="M5 7.5 8 10.5l3-3" />
+                            </svg>
+                            <span>底</span>
+                          </button>
                         </div>
                       )}
                     </td>

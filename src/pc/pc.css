@@ -2669,7 +2669,11 @@ tr:hover .pcv-x--soft {
   gap: 4px;
 }
 .pcv-sort-btn {
-  width: 26px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  width: 39px;
   height: 24px;
   padding: 0;
   border: 1px solid transparent;
@@ -2681,6 +2685,9 @@ tr:hover .pcv-x--soft {
   line-height: 1;
   cursor: pointer;
   transition: background 0.15s, border-color 0.15s, color 0.15s;
+}
+.pcv-sort-btn svg {
+  flex-shrink: 0;
 }
 .pcv-sort-btn:hover {
   background: #f3f4f6;
