@@ -564,7 +564,7 @@ export function PcSamples() {
                 {/* 备注：弹窗里能填但列表一直没展示（用户反馈「怎么没显示备注」） */}
                 <th style={{ width: 100 }}>备注</th>
                 {/* 置顶/置底单独一列，避免和操作按钮挤在一起显得杂乱 */}
-                <th style={{ width: 96 }}>排序</th>
+                <th style={{ width: 76 }}>排序</th>
                 {/* 操作列：待拍样品多一个「已拍」，文案两字更短，196 够放三个按钮 */}
                 <th style={{ width: 196 }}>操作</th>
               </tr>
@@ -802,12 +802,9 @@ export function PcSamples() {
                             aria-label={s.pinned ? '取消置顶' : '置顶'}
                             title={s.pinned ? '取消置顶' : '置顶'}
                           >
-                            <svg width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-                              <path d="M3.5 3h9" />
-                              <path d="M8 13V5.5" />
-                              <path d="M5 8.5 8 5.5l3 3" />
+                            <svg width="12" height="12" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+                              <path d="M16 9V4h1c.55 0 1-.45 1-1s-.45-1-1-1H7c-.55 0-1 .45-1 1s.45 1 1 1h1v5c0 1.66-1.34 3-3 3v2h5.97v7l1 1 1-1v-7H19v-2c-1.66 0-3-1.34-3-3z" />
                             </svg>
-                            <span>顶</span>
                           </button>
                           <button
                             type="button"
@@ -816,12 +813,9 @@ export function PcSamples() {
                             aria-label={s.pinnedBottom ? '取消置底' : '置底'}
                             title={s.pinnedBottom ? '取消置底' : '置底'}
                           >
-                            <svg width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-                              <path d="M3.5 13h9" />
-                              <path d="M8 3v7.5" />
-                              <path d="M5 7.5 8 10.5l3-3" />
+                            <svg width="12" height="12" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" style={{ transform: 'rotate(180deg)' }}>
+                              <path d="M16 9V4h1c.55 0 1-.45 1-1s-.45-1-1-1H7c-.55 0-1 .45-1 1s.45 1 1 1h1v5c0 1.66-1.34 3-3 3v2h5.97v7l1 1 1-1v-7H19v-2c-1.66 0-3-1.34-3-3z" />
                             </svg>
-                            <span>底</span>
                           </button>
                         </div>
                       )}

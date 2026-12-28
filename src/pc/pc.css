@@ -2672,16 +2672,13 @@ tr:hover .pcv-x--soft {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 3px;
-  width: 39px;
+  width: 26px;
   height: 24px;
   padding: 0;
   border: 1px solid transparent;
   border-radius: 7px;
   background: transparent;
   color: #9ca3af;
-  font-size: 11px;
-  font-weight: 600;
   line-height: 1;
   cursor: pointer;
   transition: background 0.15s, border-color 0.15s, color 0.15s;
@@ -2699,7 +2696,7 @@ tr:hover .pcv-x--soft {
   color: #c24786;
 }
 .pcv-sort-btn--bottom.is-on {
-  background: #fdf2f8;
-  border-color: #f3c1d8;
-  color: #c24786;
+  background: #eff6ff;
+  border-color: #bfdbfe;
+  color: #2563eb;
 }
