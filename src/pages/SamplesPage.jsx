@@ -593,23 +593,27 @@ function SampleCard({ s, st, dl, dlColor, acList, swipedId, setSwipedId, hideAcc
                   aria-label={s.pinned ? '取消置顶' : '置顶'}
                   title={s.pinned ? '取消置顶' : '置顶'}
                   style={{
-                    width: '24px', height: '24px', padding: 0, border: 'none', borderRadius: '6px', flexShrink: 0,
-                    background: s.pinned ? '#fef3c7' : 'rgba(255,255,255,0.65)',
-                    opacity: s.pinned ? 1 : 0.55, cursor: 'pointer', fontSize: '12px', lineHeight: 1,
+                    width: '24px', height: '24px', padding: 0, border: s.pinned ? '1px solid #f3c1d8' : '1px solid transparent',
+                    borderRadius: '6px', flexShrink: 0,
+                    background: s.pinned ? '#fdf2f8' : 'transparent',
+                    color: s.pinned ? '#c24786' : '#b0b7c3',
+                    cursor: 'pointer', fontSize: '10px', fontWeight: 700, lineHeight: 1,
                     display: 'flex', alignItems: 'center', justifyContent: 'center',
                   }}
-                >📌</button>
+                >顶</button>
                 <button
                   onClick={(e) => { e.stopPropagation(); if (isSwiped) setSwipedId(null); onTogglePinBottom() }}
                   aria-label={s.pinnedBottom ? '取消置底' : '置底'}
                   title={s.pinnedBottom ? '取消置底' : '置底'}
                   style={{
-                    width: '24px', height: '24px', padding: 0, border: 'none', borderRadius: '6px', flexShrink: 0,
-                    background: s.pinnedBottom ? '#dbeafe' : 'rgba(255,255,255,0.65)',
-                    opacity: s.pinnedBottom ? 1 : 0.55, cursor: 'pointer', fontSize: '12px', lineHeight: 1,
+                    width: '24px', height: '24px', padding: 0, border: s.pinnedBottom ? '1px solid #f3c1d8' : '1px solid transparent',
+                    borderRadius: '6px', flexShrink: 0,
+                    background: s.pinnedBottom ? '#fdf2f8' : 'transparent',
+                    color: s.pinnedBottom ? '#c24786' : '#b0b7c3',
+                    cursor: 'pointer', fontSize: '10px', fontWeight: 700, lineHeight: 1,
                     display: 'flex', alignItems: 'center', justifyContent: 'center',
                   }}
-                >⬇️</button>
+                >底</button>
               </>
             )}
           </div>

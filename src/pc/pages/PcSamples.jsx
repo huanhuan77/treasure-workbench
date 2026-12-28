@@ -563,14 +563,16 @@ export function PcSamples() {
                 <th style={{ width: 120 }}>链接</th>
                 {/* 备注：弹窗里能填但列表一直没展示（用户反馈「怎么没显示备注」） */}
                 <th style={{ width: 100 }}>备注</th>
-                {/* 操作列：待拍样品多一个「已拍」，文案两字更短，228 → 196 够放三个按钮 */}
-                <th style={{ width: 296 }}>操作</th>
+                {/* 置顶/置底单独一列，避免和操作按钮挤在一起显得杂乱 */}
+                <th style={{ width: 76 }}>排序</th>
+                {/* 操作列：待拍样品多一个「已拍」，文案两字更短，196 够放三个按钮 */}
+                <th style={{ width: 196 }}>操作</th>
               </tr>
             </thead>
             <tbody>
               {displayed.length === 0 ? (
                 <tr>
-                  <td colSpan={12} className="pcv-empty">当前筛选下没有样品</td>
+                  <td colSpan={13} className="pcv-empty">当前筛选下没有样品</td>
                 </tr>
               ) : displayed.map((s) => {
                 const top = getTopStatus(s)
@@ -789,6 +791,28 @@ export function PcSamples() {
                       )}
                     </td>
                     <td>
+                      {top === 'abandoned' ? (
+                        <span style={{ color: '#c9cdd4' }}>—</span>
+                      ) : (
+                        <div className="pcv-sort-group">
+                          <button
+                            type="button"
+                            className={`pcv-sort-btn${s.pinned ? ' is-on' : ''}`}
+                            onClick={() => togglePin(s)}
+                            aria-label={s.pinned ? '取消置顶' : '置顶'}
+                            title={s.pinned ? '取消置顶' : '置顶'}
+                          >顶</button>
+                          <button
+                            type="button"
+                            className={`pcv-sort-btn pcv-sort-btn--bottom${s.pinnedBottom ? ' is-on' : ''}`}
+                            onClick={() => togglePinBottom(s)}
+                            aria-label={s.pinnedBottom ? '取消置底' : '置底'}
+                            title={s.pinnedBottom ? '取消置底' : '置底'}
+                          >底</button>
+                        </div>
+                      )}
+                    </td>
+                    <td>
                       {/* 同上：flex 放内层 div，td 保持 table-cell，列宽才对得上表头 */}
                       <div className="pcv-actions">
                       {top === 'abandoned' && (
@@ -811,24 +835,6 @@ export function PcSamples() {
                           onClick={() => handleMarkPublished(s)}
                           title="补记一条今日发布记录，状态改为已发布"
                         >标记已发</button>
-                      )}
-                      {top !== 'abandoned' && (
-                        <>
-                          <button
-                            className={`pcv-btn pcv-btn-ghost${s.pinned ? ' pcv-pin-btn--on' : ''}`}
-                            style={{ padding: '6px 7px' }}
-                            onClick={() => togglePin(s)}
-                            aria-label={s.pinned ? '取消置顶' : '置顶'}
-                            title={s.pinned ? '取消置顶' : '置顶'}
-                          >📌</button>
-                          <button
-                            className={`pcv-btn pcv-btn-ghost${s.pinnedBottom ? ' pcv-pin-bottom-btn--on' : ''}`}
-                            style={{ padding: '6px 7px' }}
-                            onClick={() => togglePinBottom(s)}
-                            aria-label={s.pinnedBottom ? '取消置底' : '置底'}
-                            title={s.pinnedBottom ? '取消置底' : '置底'}
-                          >⬇️</button>
-                        </>
                       )}
                       <button
                         className="pcv-btn"
