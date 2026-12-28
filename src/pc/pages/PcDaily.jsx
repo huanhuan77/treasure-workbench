@@ -129,10 +129,10 @@ export function PcDaily() {
         <div className="pcv-spacer" />
       </div>
 
-      <div className="pcv-body pcv-body--fill">
+      <div className="pcv-body">
         <div
           className="pcv-card"
-          style={{ flex: 1, minWidth: 0, minHeight: 0, display: 'flex', flexDirection: 'column', overflow: 'hidden' }}
+          style={{ minWidth: 0, display: 'flex', flexDirection: 'column' }}
         >
           <div
             style={{
@@ -178,11 +178,11 @@ export function PcDaily() {
             ))}
           </div>
 
-          <div style={{ flex: 1, minHeight: 0, display: 'flex', flexDirection: 'column', overflowY: 'auto' }}>
+          <div style={{ display: 'flex', flexDirection: 'column' }}>
             {calWeeks.map((week, wi) => (
               <div
                 key={`w${wi}`}
-                style={{ display: 'grid', gridTemplateColumns: 'repeat(7, minmax(0, 1fr))', flex: '1 0 118px' }}
+                style={{ display: 'grid', gridTemplateColumns: 'repeat(7, minmax(0, 1fr))', minHeight: 118 }}
               >
                 {week.map((c, i) => {
                   if (!c) {
@@ -204,7 +204,7 @@ export function PcDaily() {
                       onClick={() => { setHistoryDate(c.key); setHistInput('') }}
                       title={`点开 ${parseInt(c.key.split('-')[1], 10)} 月 ${c.d} 日的计划`}
                       style={{
-                        minHeight: 0, overflowY: 'auto', padding: '5px 7px 6px',
+                        minHeight: 118, padding: '5px 7px 6px',
                         background: isToday ? '#fdf2f7' : '#fff', cursor: 'pointer',
                         borderRight: '1px solid rgba(15,23,42,0.06)', borderBottom: '1px solid rgba(15,23,42,0.06)',
                       }}
