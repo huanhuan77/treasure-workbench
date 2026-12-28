@@ -6,7 +6,7 @@ import { Modal, Field, inputStyle, btnPrimary, btnGhost, glassStyle } from '../c
 import { formatDate, todayStr, deadlineDesc, addDays, copyText, toDateInput } from '../utils/helpers'
 import { isAccountsHidden, setAccountsHidden } from '../utils/accountVis'
 import { sampleDays } from '../utils/publish'
-import { SAMPLE_STATUS, SAMPLE_STATUS_ORDER, SAMPLE_STATUS_LIST, computeStatusStats, sampleMatchesFilter, getLogistics, getCounts, getTopStatus, isShotSample, isArchivedSample, EXEC_STATUS, LOGISTICS_STATUS } from '../utils/sampleStatus'
+import { SAMPLE_STATUS, SAMPLE_STATUS_ORDER, SAMPLE_STATUS_LIST, computeStatusStats, sampleMatchesFilter, getLogistics, getCounts, getTopStatus, isShotSample, isArchivedSample, orderPinnedSamples, EXEC_STATUS, LOGISTICS_STATUS } from '../utils/sampleStatus'
 import { CATEGORIES } from '../utils/categories'
 import { SampleForm } from '../components/SampleForm'
 
@@ -139,19 +139,34 @@ export function SamplesPage() {
     return r
   }, [filtered, accountFilter, searchKeyword, filter, orderFilter, orderQtyBySample])
 
-  // 按所选方式排序；custom 时保持 store 顺序（可拖动自定义）
+  // 按所选方式排序；custom 时保持 store 顺序（可拖动自定义）；最后再按置顶/置底稳定分组
   const displayed = useMemo(() => {
-    if (sortKey === 'custom') return accountFiltered
-    const dir = sortDir === 'asc' ? 1 : -1
-    return [...accountFiltered].sort((a, b) => {
-      const va = a[sortKey] || ''
-      const vb = b[sortKey] || ''
-      if (!va && !vb) return (a.name || '').localeCompare(b.name || '')
-      if (!va) return 1   // 缺日期的排最后
-      if (!vb) return -1
-      return va.localeCompare(vb) * dir
-    })
+    let list
+    if (sortKey === 'custom') list = accountFiltered
+    else {
+      const dir = sortDir === 'asc' ? 1 : -1
+      list = [...accountFiltered].sort((a, b) => {
+        const va = a[sortKey] || ''
+        const vb = b[sortKey] || ''
+        if (!va && !vb) return (a.name || '').localeCompare(b.name || '')
+        if (!va) return 1   // 缺日期的排最后
+        if (!vb) return -1
+        return va.localeCompare(vb) * dir
+      })
+    }
+    return orderPinnedSamples(list)
   }, [accountFiltered, sortKey, sortDir])
+
+  const togglePin = (s) => {
+    const next = !s.pinned
+    updateSample(s.id, { pinned: next, ...(next ? { pinnedBottom: false } : {}) })
+    show(next ? '已置顶' : '已取消置顶', 'success')
+  }
+  const togglePinBottom = (s) => {
+    const next = !s.pinnedBottom
+    updateSample(s.id, { pinnedBottom: next, ...(next ? { pinned: false } : {}) })
+    show(next ? '已置底' : '已取消置底', 'success')
+  }
 
   const statusStats = useMemo(() => computeStatusStats(samples, accountFilter), [samples, accountFilter])
 
@@ -410,6 +425,8 @@ export function SamplesPage() {
                       updateSample(s.id, { isShot: true })
                       show('已标记为已拍', 'success')
                     }}
+                    onTogglePin={() => togglePin(s)}
+                    onTogglePinBottom={() => togglePinBottom(s)}
                   />
                 })}
               </div>
@@ -534,7 +551,7 @@ export function SamplesPage() {
 }
 
 // 可拖拽排序的样品卡片
-function SampleCard({ s, st, dl, dlColor, acList, swipedId, setSwipedId, hideAccount, show, onEdit, onDelete, onQuickShot, orderQty = 0 }) {
+function SampleCard({ s, st, dl, dlColor, acList, swipedId, setSwipedId, hideAccount, show, onEdit, onDelete, onQuickShot, onTogglePin, onTogglePinBottom, orderQty = 0 }) {
   const logistics = getLogistics(s)
   const logInfo = LOGISTICS_STATUS[logistics]
   const logColor = logInfo ? logInfo.color : '#94a3b8'
@@ -569,6 +586,32 @@ function SampleCard({ s, st, dl, dlColor, acList, swipedId, setSwipedId, hideAcc
             {orderQty > 0 ? <span style={{ flexShrink: 0, fontSize: '11px', fontWeight: 700, color: '#fff', background: 'linear-gradient(135deg,#f472b6,#ec4899)', padding: '1px 8px', borderRadius: '8px', whiteSpace: 'nowrap' }}>×{orderQty}</span> : null}
             {s.category && <span style={{ fontSize: '10px', padding: '2px 7px', borderRadius: '6px', background: 'rgba(109,40,217,0.12)', color: '#6d28d9', fontWeight: 700, whiteSpace: 'nowrap', flexShrink: 0 }}>{s.category}</span>}
             {repInfo && <span style={{ fontSize: '11px', color: '#fff', background: repInfo.color, padding: '2px 8px', borderRadius: '8px', fontWeight: 600, whiteSpace: 'nowrap', flexShrink: 0 }}>{repInfo.label}</span>}
+            {repStatus !== 'abandoned' && (
+              <>
+                <button
+                  onClick={(e) => { e.stopPropagation(); if (isSwiped) setSwipedId(null); onTogglePin() }}
+                  aria-label={s.pinned ? '取消置顶' : '置顶'}
+                  title={s.pinned ? '取消置顶' : '置顶'}
+                  style={{
+                    width: '24px', height: '24px', padding: 0, border: 'none', borderRadius: '6px', flexShrink: 0,
+                    background: s.pinned ? '#fef3c7' : 'rgba(255,255,255,0.65)',
+                    opacity: s.pinned ? 1 : 0.55, cursor: 'pointer', fontSize: '12px', lineHeight: 1,
+                    display: 'flex', alignItems: 'center', justifyContent: 'center',
+                  }}
+                >📌</button>
+                <button
+                  onClick={(e) => { e.stopPropagation(); if (isSwiped) setSwipedId(null); onTogglePinBottom() }}
+                  aria-label={s.pinnedBottom ? '取消置底' : '置底'}
+                  title={s.pinnedBottom ? '取消置底' : '置底'}
+                  style={{
+                    width: '24px', height: '24px', padding: 0, border: 'none', borderRadius: '6px', flexShrink: 0,
+                    background: s.pinnedBottom ? '#dbeafe' : 'rgba(255,255,255,0.65)',
+                    opacity: s.pinnedBottom ? 1 : 0.55, cursor: 'pointer', fontSize: '12px', lineHeight: 1,
+                    display: 'flex', alignItems: 'center', justifyContent: 'center',
+                  }}
+                >⬇️</button>
+              </>
+            )}
           </div>
           {/* 第二行：账号 + 各账号发布/出单数字（发布按账号独立）+ 截止时间 */}
           <div style={{ marginTop: '6px', display: 'flex', alignItems: 'center', gap: '6px', flexWrap: 'wrap', fontSize: '11px', color: 'var(--text-sub)' }}>

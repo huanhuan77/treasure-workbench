@@ -325,3 +325,14 @@ export function computeStatusStats(samples, accountFilter) {
   }
   return stats
 }
+
+// 置顶 / 置底排序：置顶排最前，置底排最后，其余保持原顺序（与产品/文案列表同一套规则）
+export function orderPinnedSamples(list) {
+  const top = [], mid = [], bottom = []
+  for (const s of list || []) {
+    if (s?.pinned) top.push(s)
+    else if (s?.pinnedBottom) bottom.push(s)
+    else mid.push(s)
+  }
+  return [...top, ...mid, ...bottom]
+}

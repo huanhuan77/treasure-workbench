@@ -4,7 +4,7 @@ import { useStore } from '../../store'
 import { ACCOUNTS, ACCOUNT_COLOR, accountWithPlatform, accountLabel, platformOf, isVideoAccount, cleanAccountOption } from '../../utils/accounts'
 import {
   SAMPLE_STATUS_LIST, computeStatusStats, sampleMatchesFilter,
-  getAccounts, getCounts, getTopStatus, isArchivedSample,
+  getAccounts, getCounts, getTopStatus, isArchivedSample, orderPinnedSamples,
 } from '../../utils/sampleStatus'
 import { deadlineDesc, copyText } from '../../utils/helpers'
 import { sampleDays } from '../../utils/publish'
@@ -261,32 +261,47 @@ export function PcSamples() {
   }
 
   const displayed = useMemo(() => {
+    let list
     if (sortKey === 'custom') {
       // 稳定排序：过期的一组在前，组内仍是原来的顺序（收货日期 / 录入顺序）
-      return [...accountFiltered].sort((a, b) => (isExpired(a) ? 0 : 1) - (isExpired(b) ? 0 : 1))
+      list = [...accountFiltered].sort((a, b) => (isExpired(a) ? 0 : 1) - (isExpired(b) ? 0 : 1))
+    } else {
+      const dir = sortDir === 'asc' ? 1 : -1
+      list = [...accountFiltered].sort((a, b) => {
+        if (sortKey === 'publishTotal') {
+          const pa = (getAccounts(a) || []).reduce((n, acc) => n + (getCounts(a, acc).publishCount || 0), 0)
+          const pb = (getAccounts(b) || []).reduce((n, acc) => n + (getCounts(b, acc).publishCount || 0), 0)
+          if (pa === pb) return (a.name || '').localeCompare(b.name || '')
+          return (pa - pb) * dir
+        }
+        if (sortKey === 'orderQty') {
+          const qa = orderQtyBySample.get(a.id) || 0
+          const qb = orderQtyBySample.get(b.id) || 0
+          if (qa === qb) return (a.name || '').localeCompare(b.name || '')
+          return (qa - qb) * dir
+        }
+        const va = a[sortKey] || ''
+        const vb = b[sortKey] || ''
+        if (!va && !vb) return (a.name || '').localeCompare(b.name || '')
+        if (!va) return 1
+        if (!vb) return -1
+        return va.localeCompare(vb) * dir
+      })
     }
-    const dir = sortDir === 'asc' ? 1 : -1
-    return [...accountFiltered].sort((a, b) => {
-      if (sortKey === 'publishTotal') {
-        const pa = (getAccounts(a) || []).reduce((n, acc) => n + (getCounts(a, acc).publishCount || 0), 0)
-        const pb = (getAccounts(b) || []).reduce((n, acc) => n + (getCounts(b, acc).publishCount || 0), 0)
-        if (pa === pb) return (a.name || '').localeCompare(b.name || '')
-        return (pa - pb) * dir
-      }
-      if (sortKey === 'orderQty') {
-        const qa = orderQtyBySample.get(a.id) || 0
-        const qb = orderQtyBySample.get(b.id) || 0
-        if (qa === qb) return (a.name || '').localeCompare(b.name || '')
-        return (qa - qb) * dir
-      }
-      const va = a[sortKey] || ''
-      const vb = b[sortKey] || ''
-      if (!va && !vb) return (a.name || '').localeCompare(b.name || '')
-      if (!va) return 1
-      if (!vb) return -1
-      return va.localeCompare(vb) * dir
-    })
+    // 置顶/置底始终优先：置顶最前、置底最后，其余保持已选排序
+    return orderPinnedSamples(list)
   }, [accountFiltered, sortKey, sortDir, refreshKey])
+
+  const togglePin = (s) => {
+    const next = !s.pinned
+    updateSample(s.id, { pinned: next, ...(next ? { pinnedBottom: false } : {}) })
+    show(next ? '已置顶' : '已取消置顶', 'success')
+  }
+  const togglePinBottom = (s) => {
+    const next = !s.pinnedBottom
+    updateSample(s.id, { pinnedBottom: next, ...(next ? { pinned: false } : {}) })
+    show(next ? '已置底' : '已取消置底', 'success')
+  }
 
   // 每个分类下的样品数（含已放弃，筛选前口径），用来给分类胶囊做提示
   const categoryCount = useMemo(() => {
@@ -549,7 +564,7 @@ export function PcSamples() {
                 {/* 备注：弹窗里能填但列表一直没展示（用户反馈「怎么没显示备注」） */}
                 <th style={{ width: 100 }}>备注</th>
                 {/* 操作列：待拍样品多一个「已拍」，文案两字更短，228 → 196 够放三个按钮 */}
-                <th style={{ width: 196 }}>操作</th>
+                <th style={{ width: 296 }}>操作</th>
               </tr>
             </thead>
             <tbody>
@@ -796,6 +811,24 @@ export function PcSamples() {
                           onClick={() => handleMarkPublished(s)}
                           title="补记一条今日发布记录，状态改为已发布"
                         >标记已发</button>
+                      )}
+                      {top !== 'abandoned' && (
+                        <>
+                          <button
+                            className={`pcv-btn pcv-btn-ghost${s.pinned ? ' pcv-pin-btn--on' : ''}`}
+                            style={{ padding: '6px 7px' }}
+                            onClick={() => togglePin(s)}
+                            aria-label={s.pinned ? '取消置顶' : '置顶'}
+                            title={s.pinned ? '取消置顶' : '置顶'}
+                          >📌</button>
+                          <button
+                            className={`pcv-btn pcv-btn-ghost${s.pinnedBottom ? ' pcv-pin-bottom-btn--on' : ''}`}
+                            style={{ padding: '6px 7px' }}
+                            onClick={() => togglePinBottom(s)}
+                            aria-label={s.pinnedBottom ? '取消置底' : '置底'}
+                            title={s.pinnedBottom ? '取消置底' : '置底'}
+                          >⬇️</button>
+                        </>
                       )}
                       <button
                         className="pcv-btn"
