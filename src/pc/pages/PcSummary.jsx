@@ -62,6 +62,8 @@ export function PcSummary() {
   const [prodAcc, setProdAcc] = useState('all')
   // 点击平台胶囊展开该平台下各账号的出单明细（key = 产品名 + 平台）
   const [prodDetail, setProdDetail] = useState(null)
+  // 按产品明细默认只展示前 10 个，其余收起，点底部按钮展开/收起
+  const [prodExpanded, setProdExpanded] = useState(false)
   const toggleProdSort = (key) => {
     setProdSort((p) => (p.key === key ? { key, dir: p.dir === 'desc' ? 'asc' : 'desc' } : { key, dir: 'desc' }))
   }
@@ -294,7 +296,7 @@ export function PcSummary() {
                     {prodFiltering ? '没有符合筛选的产品' : '这个区间没有数据'}
                   </td>
                 </tr>
-              ) : sortedProducts.map((r) => (
+              ) : (prodExpanded ? sortedProducts : sortedProducts.slice(0, 10)).map((r) => (
                 <Fragment key={r.name}>
                 <tr>
                   <td className="pcv-name" title={r.name}>{r.name}</td>
@@ -404,6 +406,17 @@ export function PcSummary() {
               ))}
             </tbody>
           </table>
+          {sortedProducts.length > 10 && (
+            <button
+              type="button"
+              className="pcv-btn-text"
+              onClick={() => setProdExpanded((v) => !v)}
+              style={{
+                display: 'block', width: '100%', padding: '10px 14px', textAlign: 'center',
+                borderTop: '0.5px solid rgba(15, 23, 42, 0.06)', color: '#b8517f', fontWeight: 600,
+              }}
+            >{prodExpanded ? '收起' : `展开全部 ${sortedProducts.length} 个产品`}</button>
+          )}
         </div>
 
         {/* 图表区（ECharts 按需引入）：期间趋势 + 近 6 个月趋势/转化率 + 分类占比 */}
