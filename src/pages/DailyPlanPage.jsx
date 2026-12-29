@@ -6,7 +6,7 @@ import { CSS } from '@dnd-kit/utilities'
 import { Modal, glassStyle } from '../components/Modal'
 import { useToast } from '../components/Toast'
 import { useStore } from '../store'
-import { recordDelete, markLocalDirty } from '../utils/sync'
+import { recordDelete, markLocalDirty, pokeSync } from '../utils/sync'
 import { syncTodoOnDone } from '../utils/dailyPlanLink'
 import { mapAccount } from '../utils/accounts'
 
@@ -24,8 +24,9 @@ function loadData() {
 
 function saveData(d) {
   localStorage.setItem(STORAGE_KEY, JSON.stringify(d))
-  // 独立 key 不在 store 的 data 里，这里手动标脏，否则同步会以为「本机没改」而跳过推送
+  // 独立 key 不在 store 的 data 里，这里手动标脏并触发自动推送
   markLocalDirty()
+  pokeSync()
 }
 
 function loadPublish() {
@@ -156,6 +157,17 @@ const ACCOUNT_CARD_COLOR = {
     window.addEventListener('publishPlanUpdated', reload)
     return () => window.removeEventListener('publishPlanUpdated', reload)
   }, [])
+
+  // 云同步把 daily_plan_v1 写回本机后，当前打开的计划页也要刷新
+  useEffect(() => {
+    const reloadDaily = () => {
+      const fresh = loadData()
+      setData(fresh)
+      setTasks(fresh[viewDate]?.tasks || [])
+    }
+    window.addEventListener('dailyPlanUpdated', reloadDaily)
+    return () => window.removeEventListener('dailyPlanUpdated', reloadDaily)
+  }, [viewDate])
 
   const groupedPlans = {}
   pubPlans.forEach((p) => { (groupedPlans[p.account] = groupedPlans[p.account] || []).push(p) })

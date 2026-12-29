@@ -15,7 +15,7 @@ import { useStore } from '../../store'
 // 读 → 按 id 合并 → 写回。所以「手机刚记完，PC 刷新看不到」是符合预期的。
 // 这里加了**自动同步**兜底：进入 PC 版、以及切回这个标签页时，只要有 Token 且
 // 距上次自动同步超过 AUTO_SYNC_GAP，就静默同步一次（合并逻辑不会覆盖任一端数据）。
-const AUTO_SYNC_GAP = 5 * 60 * 1000
+const AUTO_SYNC_GAP = 60 * 1000
 const LAST_AUTO_KEY = 'pc_auto_sync_at'
 
 export function CloudActions({ vertical = false }) {
@@ -139,9 +139,12 @@ export function CloudActions({ vertical = false }) {
     const onVisible = () => { if (document.visibilityState === 'visible') maybeAutoSync() }
     document.addEventListener('visibilitychange', onVisible)
     window.addEventListener('focus', onVisible)
+    // 页面一直开着（没有切走/切回）时也每分钟拉一次，手机端刚同步过来的数据能自动出现在电脑上
+    const poll = setInterval(() => { if (document.visibilityState === 'visible') maybeAutoSync() }, 60 * 1000)
     return () => {
       document.removeEventListener('visibilitychange', onVisible)
       window.removeEventListener('focus', onVisible)
+      clearInterval(poll)
     }
   }, [runSync])
 

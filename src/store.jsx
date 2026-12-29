@@ -5526,6 +5526,11 @@ export function StoreProvider({ children }) {
         try {
           const result = await syncAll(token, localStorage.getItem(GIST_ID_KEY))
           if (result.gistId) localStorage.setItem(GIST_ID_KEY, result.gistId)
+          const merged = result.merged && result.merged['blogger_workbench_data_v1']
+          if (merged && !result.skipped) {
+            autoSyncMuteRef.current = true
+            applySyncResult(merged)
+          }
         } catch (e) {
           console.warn('[autoSync] 独立模块上传失败:', e.message)
         } finally {
@@ -5535,7 +5540,7 @@ export function StoreProvider({ children }) {
     }
     window.addEventListener('twb-sync-poke', poke)
     return () => { clearTimeout(timer); window.removeEventListener('twb-sync-poke', poke) }
-  }, [])
+  }, [applySyncResult])
 
   // 产品各自独立：每个产品读取自己存的 copies/topics
   const viewProducts = (data.products || []).map((p) => ({ ...p }))

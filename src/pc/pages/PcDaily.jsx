@@ -1,7 +1,7 @@
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { useToast } from '../../components/Toast'
 import { useStore } from '../../store'
-import { recordDelete } from '../../utils/sync'
+import { recordDelete, markLocalDirty, pokeSync } from '../../utils/sync'
 import { syncTodoOnDone } from '../../utils/dailyPlanLink'
 
 // PC 版「每日计划」—— 只做历史的整月日历，版式照「年备忘录」那张月历。
@@ -28,7 +28,12 @@ const load = () => {
 }
 // 写本地存储要兜住异常：空间满 / 隐私模式会 throw，直接抛会让「添加」看起来没反应
 const persist = (d) => {
-  try { localStorage.setItem(DAY_KEY, JSON.stringify(d)); return true } catch { return false }
+  try {
+    localStorage.setItem(DAY_KEY, JSON.stringify(d))
+    markLocalDirty()
+    pokeSync()
+    return true
+  } catch { return false }
 }
 const pad = (n) => String(n).padStart(2, '0')
 const todayStr = () => {
@@ -47,6 +52,12 @@ export function PcDaily() {
   const today = todayStr()
 
   const [data, setData] = useState(load)
+  // 云同步写入 daily_plan_v1 后会广播 dailyPlanUpdated，页面开着时也要立刻刷新
+  useEffect(() => {
+    const reload = () => setData(load())
+    window.addEventListener('dailyPlanUpdated', reload)
+    return () => window.removeEventListener('dailyPlanUpdated', reload)
+  }, [])
   const [histInput, setHistInput] = useState('')
   const [historyDate, setHistoryDate] = useState(null) // 正在弹窗查看的那一天 'YYYY-MM-DD'
   // 当前翻到哪个月

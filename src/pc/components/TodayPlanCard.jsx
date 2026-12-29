@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useToast } from '../../components/Toast'
 import { useStore } from '../../store'
-import { markLocalDirty } from '../../utils/sync'
+import { markLocalDirty, pokeSync } from '../../utils/sync'
 import { syncTodoOnDone } from '../../utils/dailyPlanLink'
 
 // 总览上的「今日计划」小卡：数据源和「每日计划」页完全同一份（localStorage 的 daily_plan_v1），
@@ -78,6 +78,7 @@ export function TodayPlanCard() {
         [planDate]: { tasks: next },
       }))
       markLocalDirty()
+      pokeSync()
     } catch {
       show('本地存储写入失败（可能空间已满），这条只在本次打开期间有效', 'error')
     }

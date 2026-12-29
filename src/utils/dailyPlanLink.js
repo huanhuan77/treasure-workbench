@@ -9,7 +9,7 @@
 //  · 多端各自从同一条待办添加 → 云同步按 id 合并成一条，不会跨设备重复。
 // 写入后广播 dailyPlanUpdated，今日计划卡 / 每日计划页会立刻刷新。
 
-import { markLocalDirty } from './sync'
+import { markLocalDirty, pokeSync } from './sync'
 
 const DAY_KEY = 'daily_plan_v1'
 const pad = (n) => String(n).padStart(2, '0')
@@ -39,6 +39,7 @@ function writeTasks(date, tasks) {
       [date]: { tasks },
     }))
     markLocalDirty()
+    pokeSync()
   } catch {
     return false
   }

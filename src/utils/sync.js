@@ -91,6 +91,12 @@ export function markLocalDirty() {
   try { localStorage.setItem(LOCAL_DIRTY_KEY, '1') } catch (e) {}
 }
 
+// 独立 localStorage 模块（每日计划等）改完后主动通知 store 的自动同步监听器，
+// 否则只标脏不触发上传，另一台设备只能等手动点「同步」才拿得到。
+export function pokeSync() {
+  try { window.dispatchEvent(new Event('twb-sync-poke')) } catch (e) {}
+}
+
 export function clearLocalDirty() {
   try { localStorage.removeItem(LOCAL_DIRTY_KEY) } catch (e) {}
 }
@@ -744,4 +750,6 @@ function writeLocalOthers(merged, mergedMeta) {
   if (mergedMeta) {
     try { localStorage.setItem(TOMBSTONE_KEY, JSON.stringify(mergedMeta)) } catch (e) {}
   }
+  // 独立模块（如每日计划）同步写入后，通知当前打开的总览 / 日历卡片重新读本地数据
+  try { window.dispatchEvent(new Event('dailyPlanUpdated')) } catch (e) {}
 }

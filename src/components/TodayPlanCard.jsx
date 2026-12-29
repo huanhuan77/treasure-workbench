@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useStore } from '../store'
-import { markLocalDirty } from '../utils/sync'
+import { markLocalDirty, pokeSync } from '../utils/sync'
 import { syncTodoOnDone } from '../utils/dailyPlanLink'
 
 // 手机版总览的「今日计划」卡：和「每日计划」页同一份数据（localStorage 的 daily_plan_v1），
@@ -74,6 +74,7 @@ export function TodayPlanCard({ onManage, onToast }) {
         [planDate]: { tasks: next },
       }))
       markLocalDirty()
+      pokeSync()
     } catch { ok = false }
     setTasks(next)
     try { window.dispatchEvent(new Event('dailyPlanUpdated')) } catch { /* 忽略 */ }
