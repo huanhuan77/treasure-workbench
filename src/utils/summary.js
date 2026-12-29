@@ -293,7 +293,7 @@ export function buildSummary(data, range) {
 // 出单 Top N 产品（用户要求「列出出单前 10 的产品，标上账号，可按账号筛选」）
 //   · account = 'all' → 合计出单件数排序，parts 保留全部账号（用于按颜色分段标注）
 //   · account = 某账号 → 只看这个号，只保留该号那一段，按该号的单量排序
-export function buildTopProductRows(products = [], { limit = 10, account = 'all', groupBy = 'account', platform = 'all' } = {}) {
+export function buildTopProductRows(products = [], { limit = 15, account = 'all', groupBy = 'account', platform = 'all' } = {}) {
   const rows = []
   for (const r of (products || [])) {
     const accOrder = r.accOrder || {}

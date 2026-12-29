@@ -125,10 +125,10 @@ export function PcSummary() {
       .filter((g) => g.items.length > 0)
   }, [sum.newSampleList])
 
-  // 出单 Top 10 产品：按平台分段（抖音 / 视频号），与账号筛选解耦
+  // 出单 Top 15 产品：按平台分段（抖音 / 视频号），与账号筛选解耦
   const [topPlatform, setTopPlatform] = useState('all')
   const topRows = useMemo(
-    () => buildTopProductRows(sum.products || [], { limit: 10, groupBy: 'platform', platform: topPlatform }),
+    () => buildTopProductRows(sum.products || [], { limit: 15, groupBy: 'platform', platform: topPlatform }),
     [sum.products, topPlatform],
   )
   const topMax = topRows.length ? topRows[0].total : 1
@@ -492,10 +492,10 @@ export function PcSummary() {
           )}
         </div>
 
-        {/* 出单 Top 10 产品：横向柱状图，每条按账号分段标色，可按账号筛选（与下方明细联动） */}
+        {/* 出单 Top 15 产品：横向柱状图，每条按账号分段标色，可按账号筛选（与下方明细联动） */}
         <div className="pcv-card" style={{ marginTop: 12 }}>
           <div className="pcv-card-h">
-            <span style={{ fontWeight: 600 }}>出单 Top 10 产品</span>
+            <span style={{ fontWeight: 600 }}>出单 Top 15 产品</span>
             <span style={{ fontSize: 12, fontWeight: 400, color: '#94a3b8', marginLeft: 8 }}>
               按出单件数 · {range.label} · 分平台统计
             </span>

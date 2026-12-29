@@ -57,7 +57,7 @@ export default function SummaryPage() {
     [sum.accounts, hiddenAccounts],
   )
 
-  // 出单 Top 10 产品（横向柱状图，按账号分段，可按账号筛选）
+  // 出单 Top 15 产品（横向柱状图，按账号分段，可按账号筛选）
   const [topAcc, setTopAcc] = useState('all')
   const topAccOptions = useMemo(() => {
     const set = new Set()
@@ -68,7 +68,7 @@ export default function SummaryPage() {
     return [...known, ...[...set].filter((a) => !ACCOUNTS.includes(a))]
   }, [sum.products])
   const topRows = useMemo(
-    () => buildTopProductRows(sum.products || [], { limit: 10, account: topAcc }),
+    () => buildTopProductRows(sum.products || [], { limit: 15, account: topAcc }),
     [sum.products, topAcc],
   )
   const topMax = topRows.length ? topRows[0].total : 1
@@ -177,10 +177,10 @@ export default function SummaryPage() {
         )}
       </div>
 
-      {/* 出单 Top 10 产品：横向柱状图，按账号分段，可按账号筛选 */}
+      {/* 出单 Top 15 产品：横向柱状图，按账号分段，可按账号筛选 */}
       <div style={{ margin: '0 16px 12px', background: '#fff', borderRadius: 12, overflow: 'hidden', boxShadow: '0 1px 3px rgba(15,23,42,0.06)' }}>
         <div style={{ padding: '10px 12px', fontSize: 13, fontWeight: 700, borderBottom: '0.5px solid rgba(15,23,42,0.06)' }}>
-          出单 Top 10 产品 <span style={{ fontWeight: 400, color: '#9aa0a9', fontSize: 11 }}>按出单件数</span>
+          出单 Top 15 产品 <span style={{ fontWeight: 400, color: '#9aa0a9', fontSize: 11 }}>按出单件数</span>
         </div>
         {/* 账号筛选胶囊（横向滚动，避免挤成一团） */}
         <div style={{ display: 'flex', gap: 6, padding: '8px 12px 0', overflowX: 'auto' }}>
