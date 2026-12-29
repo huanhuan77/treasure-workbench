@@ -328,7 +328,7 @@ export function PcSummary() {
                               />
                               <span style={{ color: '#333a45', fontSize: 12 }}>{x.name}</span>
                               <span style={{ fontWeight: 700, fontSize: 12, color: top ? x.color : (x.orderQty ? '#6b7280' : '#b9bec6') }}>{x.orderQty}</span>
-                              <span style={{ fontSize: 9, color: '#9aa0a9', marginLeft: 1 }}>{open ? '▴' : '▾'}</span>
+                              <span style={{ fontSize: 13, lineHeight: 1, color: '#7b8492', marginLeft: 1 }}>{open ? '▴' : '▾'}</span>
                             </button>
                           )
                         })}
