@@ -182,167 +182,6 @@ export function PcSummary() {
           ))}
         </div>
 
-        {/* 区间内新增的样品：按平台（抖音 / 视频号）分组统计 */}
-        <div className="pcv-card" style={{ marginTop: 12 }}>
-          <div className="pcv-card-h">
-            <span style={{ fontWeight: 600 }}>区间内新增的样品</span>
-            <span style={{ fontSize: 12, fontWeight: 400, color: '#94a3b8', marginLeft: 8 }}>{sum.newSamples} 个</span>
-            <div className="pcv-spacer" />
-            <div style={{ display: 'inline-flex', gap: 12, alignItems: 'center', fontSize: 12, color: '#6b7280' }}>
-              {PLATFORMS.map((pl) => (
-                <span key={pl.key} style={{ display: 'inline-flex', alignItems: 'center', gap: 5 }}>
-                  <span aria-hidden="true" style={{ width: 6, height: 6, borderRadius: '50%', background: pl.color }} />
-                  {pl.name} <b style={{ color: '#333a45' }}>{samplePlatCount[pl.key] || 0}</b>
-                </span>
-              ))}
-              {samplePlatCount.both > 0 && <span style={{ color: '#9aa0a9' }}>含跨平台 {samplePlatCount.both}</span>}
-              {samplePlatCount.none > 0 && <span style={{ color: '#9aa0a9' }}>未选账号 {samplePlatCount.none}</span>}
-            </div>
-          </div>
-          <div style={{ padding: '10px 14px', display: 'flex', flexDirection: 'column', gap: 10 }}>
-            {sum.newSampleList.length === 0 ? (
-              <span style={{ fontSize: 12, color: '#9aa0a9' }}>这个区间没有新增样品</span>
-            ) : sampleGroups.map((g) => (
-              <div key={g.key} style={{ display: 'flex', flexWrap: 'wrap', gap: 8, alignItems: 'center' }}>
-                <span style={{
-                  display: 'inline-flex', alignItems: 'center', gap: 5, flex: '0 0 auto',
-                  fontSize: 11, color: '#6b7280', minWidth: 62,
-                }}>
-                  <span aria-hidden="true" style={{
-                    width: 6, height: 6, borderRadius: '50%',
-                    background: g.color || '#c1c7cf',
-                  }} />
-                  {g.name} {g.items.length}
-                </span>
-                {g.items.map((s, i) => (
-                  <span
-                    key={`${g.key}-${s.name}-${i}`}
-                    style={{
-                      fontSize: 12, padding: '3px 9px', borderRadius: 999,
-                      background: g.color ? `${g.color}14` : '#f3f4f6',
-                      color: '#4b5563', whiteSpace: 'nowrap',
-                    }}
-                    title={[s.status, s.accs && s.accs.length ? s.accs.join('、') : ''].filter(Boolean).join(' · ')}
-                  >{s.name}</span>
-                ))}
-              </div>
-            ))}
-          </div>
-        </div>
-
-        {/* 图表区（ECharts 按需引入）：期间趋势 + 近 6 个月趋势/转化率 + 分类占比 */}
-        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12, marginTop: 12 }}>
-          <div className="pcv-card">
-            <div className="pcv-card-h">
-              <span style={{ fontWeight: 600 }}>按账号出单量对比</span>
-              <span style={{ fontSize: 12, fontWeight: 400, color: '#94a3b8', marginLeft: 8 }}>
-                出单件数 · {range.label}
-              </span>
-            </div>
-            {sum.accounts.length === 0 ? (
-              <div className="pcv-empty">这个区间没有数据</div>
-            ) : (
-              <div style={{ padding: '10px 12px 12px' }}>
-                <EChart option={accountOrderOption} height={240} />
-              </div>
-            )}
-          </div>
-
-          <div className="pcv-card">
-            <div className="pcv-card-h">
-              <span style={{ fontWeight: 600 }}>近 6 个月趋势 / 出单转化</span>
-              <span style={{ fontSize: 12, fontWeight: 400, color: '#94a3b8', marginLeft: 8 }}>
-                柱：发布、出单 · 线：转化率（出单 ÷ 发布）
-              </span>
-            </div>
-            <div style={{ padding: '10px 12px 12px' }}>
-              <EChart option={monthlyOption} height={240} />
-            </div>
-          </div>
-        </div>
-
-        <div className="pcv-card" style={{ marginTop: 12 }}>
-          <div className="pcv-card-h">
-            <span style={{ fontWeight: 600 }}>分类占比</span>
-            <span style={{ fontSize: 12, fontWeight: 400, color: '#94a3b8', marginLeft: 8 }}>{range.label}</span>
-            <div className="pcv-spacer" />
-            {/* 切换口径：按发布条数 / 按出单件数 */}
-            <button
-              className={catMetric === 'publish' ? 'pcv-btn' : 'pcv-btn pcv-btn-ghost'}
-              onClick={() => setCatMetric('publish')}
-            >按发布条数</button>
-            <button
-              className={catMetric === 'order' ? 'pcv-btn' : 'pcv-btn pcv-btn-ghost'}
-              style={{ marginLeft: 6 }}
-              onClick={() => setCatMetric('order')}
-            >按出单件数</button>
-          </div>
-          {catShare.length === 0 ? (
-            <div className="pcv-empty">这个区间没有数据</div>
-          ) : (
-            <div style={{ padding: '6px 12px 10px' }}>
-              <EChart option={pieOption} height={260} />
-            </div>
-          )}
-        </div>
-
-        {/* 分账号明细：做成图表（用户要求「做成图表」）——分组柱 + 柱顶数值 */}
-        <div className="pcv-card" style={{ marginTop: 12 }}>
-          <div className="pcv-card-h">
-            <span style={{ fontWeight: 600 }}>分账号明细</span>
-            <span style={{ fontSize: 12, fontWeight: 400, color: '#94a3b8', marginLeft: 8 }}>
-              发布 / 出单 / 新增产品 · {range.label}
-            </span>
-          </div>
-          {sum.accounts.length === 0 ? (
-            <div className="pcv-empty">这个区间没有数据</div>
-          ) : (
-            <div style={{ padding: '10px 12px 12px' }}>
-              <EChart option={accountOption} height={260} />
-            </div>
-          )}
-        </div>
-
-        {/* 出单 Top 10 产品：横向柱状图，每条按账号分段标色，可按账号筛选（与下方明细联动） */}
-        <div className="pcv-card" style={{ marginTop: 12 }}>
-          <div className="pcv-card-h">
-            <span style={{ fontWeight: 600 }}>出单 Top 10 产品</span>
-            <span style={{ fontSize: 12, fontWeight: 400, color: '#94a3b8', marginLeft: 8 }}>
-              按出单件数 · {range.label} · 分平台统计
-            </span>
-            <div className="pcv-spacer" />
-            <div style={{ display: 'inline-flex', flexWrap: 'wrap', gap: 6, alignItems: 'center' }}>
-              <button
-                className={topPlatform === 'all' ? 'pcv-btn' : 'pcv-btn pcv-btn-ghost'}
-                style={{ height: 26 }}
-                onClick={() => setTopPlatform('all')}
-              >全部平台</button>
-              {PLATFORMS.map((pl) => {
-                const on = topPlatform === pl.key
-                return (
-                  <button
-                    key={pl.key}
-                    onClick={() => setTopPlatform(on ? 'all' : pl.key)}
-                    style={{
-                      height: 26, padding: '0 10px', borderRadius: 999, cursor: 'pointer', fontSize: 12,
-                      display: 'inline-flex', alignItems: 'center', gap: 5,
-                      background: on ? `${pl.color}1f` : '#fff',
-                      border: on ? `1px solid ${pl.color}` : '1px solid #e5e7eb',
-                      color: on ? '#333a45' : '#6b7280', fontWeight: on ? 600 : 400,
-                    }}
-                  >
-                    <span aria-hidden="true" style={{ width: 6, height: 6, borderRadius: '50%', background: pl.color }} />
-                    {pl.name}
-                  </button>
-                )
-              })}
-            </div>
-          </div>
-          <div style={{ padding: '10px 14px 14px' }}>
-            <TopProductBars rows={topRows} mask={mask} rotate={0} shortLen={7} height={310} />
-          </div>
-        </div>
-
         {/* 按产品明细：哪个品发了多少、出了多少单（用户要求「要统计具体的」）；
             再加产品搜索 + 账号筛选 + 各账号单量（用户要求「列出每个账号是多少，加上产品搜索条件和账号搜索条件」） */}
         <div className="pcv-card" style={{ marginTop: 12 }}>
@@ -515,6 +354,167 @@ export function PcSummary() {
               ))}
             </tbody>
           </table>
+        </div>
+
+        {/* 图表区（ECharts 按需引入）：期间趋势 + 近 6 个月趋势/转化率 + 分类占比 */}
+        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12, marginTop: 12 }}>
+          <div className="pcv-card">
+            <div className="pcv-card-h">
+              <span style={{ fontWeight: 600 }}>按账号出单量对比</span>
+              <span style={{ fontSize: 12, fontWeight: 400, color: '#94a3b8', marginLeft: 8 }}>
+                出单件数 · {range.label}
+              </span>
+            </div>
+            {sum.accounts.length === 0 ? (
+              <div className="pcv-empty">这个区间没有数据</div>
+            ) : (
+              <div style={{ padding: '10px 12px 12px' }}>
+                <EChart option={accountOrderOption} height={240} />
+              </div>
+            )}
+          </div>
+
+          <div className="pcv-card">
+            <div className="pcv-card-h">
+              <span style={{ fontWeight: 600 }}>近 6 个月趋势 / 出单转化</span>
+              <span style={{ fontSize: 12, fontWeight: 400, color: '#94a3b8', marginLeft: 8 }}>
+                柱：发布、出单 · 线：转化率（出单 ÷ 发布）
+              </span>
+            </div>
+            <div style={{ padding: '10px 12px 12px' }}>
+              <EChart option={monthlyOption} height={240} />
+            </div>
+          </div>
+        </div>
+
+        <div className="pcv-card" style={{ marginTop: 12 }}>
+          <div className="pcv-card-h">
+            <span style={{ fontWeight: 600 }}>分类占比</span>
+            <span style={{ fontSize: 12, fontWeight: 400, color: '#94a3b8', marginLeft: 8 }}>{range.label}</span>
+            <div className="pcv-spacer" />
+            {/* 切换口径：按发布条数 / 按出单件数 */}
+            <button
+              className={catMetric === 'publish' ? 'pcv-btn' : 'pcv-btn pcv-btn-ghost'}
+              onClick={() => setCatMetric('publish')}
+            >按发布条数</button>
+            <button
+              className={catMetric === 'order' ? 'pcv-btn' : 'pcv-btn pcv-btn-ghost'}
+              style={{ marginLeft: 6 }}
+              onClick={() => setCatMetric('order')}
+            >按出单件数</button>
+          </div>
+          {catShare.length === 0 ? (
+            <div className="pcv-empty">这个区间没有数据</div>
+          ) : (
+            <div style={{ padding: '6px 12px 10px' }}>
+              <EChart option={pieOption} height={260} />
+            </div>
+          )}
+        </div>
+
+        {/* 分账号明细：做成图表（用户要求「做成图表」）——分组柱 + 柱顶数值 */}
+        <div className="pcv-card" style={{ marginTop: 12 }}>
+          <div className="pcv-card-h">
+            <span style={{ fontWeight: 600 }}>分账号明细</span>
+            <span style={{ fontSize: 12, fontWeight: 400, color: '#94a3b8', marginLeft: 8 }}>
+              发布 / 出单 / 新增产品 · {range.label}
+            </span>
+          </div>
+          {sum.accounts.length === 0 ? (
+            <div className="pcv-empty">这个区间没有数据</div>
+          ) : (
+            <div style={{ padding: '10px 12px 12px' }}>
+              <EChart option={accountOption} height={260} />
+            </div>
+          )}
+        </div>
+
+        {/* 出单 Top 10 产品：横向柱状图，每条按账号分段标色，可按账号筛选（与下方明细联动） */}
+        <div className="pcv-card" style={{ marginTop: 12 }}>
+          <div className="pcv-card-h">
+            <span style={{ fontWeight: 600 }}>出单 Top 10 产品</span>
+            <span style={{ fontSize: 12, fontWeight: 400, color: '#94a3b8', marginLeft: 8 }}>
+              按出单件数 · {range.label} · 分平台统计
+            </span>
+            <div className="pcv-spacer" />
+            <div style={{ display: 'inline-flex', flexWrap: 'wrap', gap: 6, alignItems: 'center' }}>
+              <button
+                className={topPlatform === 'all' ? 'pcv-btn' : 'pcv-btn pcv-btn-ghost'}
+                style={{ height: 26 }}
+                onClick={() => setTopPlatform('all')}
+              >全部平台</button>
+              {PLATFORMS.map((pl) => {
+                const on = topPlatform === pl.key
+                return (
+                  <button
+                    key={pl.key}
+                    onClick={() => setTopPlatform(on ? 'all' : pl.key)}
+                    style={{
+                      height: 26, padding: '0 10px', borderRadius: 999, cursor: 'pointer', fontSize: 12,
+                      display: 'inline-flex', alignItems: 'center', gap: 5,
+                      background: on ? `${pl.color}1f` : '#fff',
+                      border: on ? `1px solid ${pl.color}` : '1px solid #e5e7eb',
+                      color: on ? '#333a45' : '#6b7280', fontWeight: on ? 600 : 400,
+                    }}
+                  >
+                    <span aria-hidden="true" style={{ width: 6, height: 6, borderRadius: '50%', background: pl.color }} />
+                    {pl.name}
+                  </button>
+                )
+              })}
+            </div>
+          </div>
+          <div style={{ padding: '10px 14px 14px' }}>
+            <TopProductBars rows={topRows} mask={mask} rotate={0} shortLen={7} height={310} />
+          </div>
+        </div>
+
+        {/* 区间内新增的样品：按平台（抖音 / 视频号）分组统计 */}
+        <div className="pcv-card" style={{ marginTop: 12 }}>
+          <div className="pcv-card-h">
+            <span style={{ fontWeight: 600 }}>区间内新增的样品</span>
+            <span style={{ fontSize: 12, fontWeight: 400, color: '#94a3b8', marginLeft: 8 }}>{sum.newSamples} 个</span>
+            <div className="pcv-spacer" />
+            <div style={{ display: 'inline-flex', gap: 12, alignItems: 'center', fontSize: 12, color: '#6b7280' }}>
+              {PLATFORMS.map((pl) => (
+                <span key={pl.key} style={{ display: 'inline-flex', alignItems: 'center', gap: 5 }}>
+                  <span aria-hidden="true" style={{ width: 6, height: 6, borderRadius: '50%', background: pl.color }} />
+                  {pl.name} <b style={{ color: '#333a45' }}>{samplePlatCount[pl.key] || 0}</b>
+                </span>
+              ))}
+              {samplePlatCount.both > 0 && <span style={{ color: '#9aa0a9' }}>含跨平台 {samplePlatCount.both}</span>}
+              {samplePlatCount.none > 0 && <span style={{ color: '#9aa0a9' }}>未选账号 {samplePlatCount.none}</span>}
+            </div>
+          </div>
+          <div style={{ padding: '10px 14px', display: 'flex', flexDirection: 'column', gap: 10 }}>
+            {sum.newSampleList.length === 0 ? (
+              <span style={{ fontSize: 12, color: '#9aa0a9' }}>这个区间没有新增样品</span>
+            ) : sampleGroups.map((g) => (
+              <div key={g.key} style={{ display: 'flex', flexWrap: 'wrap', gap: 8, alignItems: 'center' }}>
+                <span style={{
+                  display: 'inline-flex', alignItems: 'center', gap: 5, flex: '0 0 auto',
+                  fontSize: 11, color: '#6b7280', minWidth: 62,
+                }}>
+                  <span aria-hidden="true" style={{
+                    width: 6, height: 6, borderRadius: '50%',
+                    background: g.color || '#c1c7cf',
+                  }} />
+                  {g.name} {g.items.length}
+                </span>
+                {g.items.map((s, i) => (
+                  <span
+                    key={`${g.key}-${s.name}-${i}`}
+                    style={{
+                      fontSize: 12, padding: '3px 9px', borderRadius: 999,
+                      background: g.color ? `${g.color}14` : '#f3f4f6',
+                      color: '#4b5563', whiteSpace: 'nowrap',
+                    }}
+                    title={[s.status, s.accs && s.accs.length ? s.accs.join('、') : ''].filter(Boolean).join(' · ')}
+                  >{s.name}</span>
+                ))}
+              </div>
+            ))}
+          </div>
         </div>
 
         {/* 「按天明细」按用户要求去掉（保留分账号 / 按产品 / 新增样品三块） */}
