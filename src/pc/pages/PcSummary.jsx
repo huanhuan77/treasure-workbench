@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react'
+import { Fragment, useMemo, useState } from 'react'
 import { useStore } from '../../store'
 import { ACCOUNTS, ACCOUNT_COLOR, accountWithPlatform, mapAccount, isVideoAccount } from '../../utils/accounts'
 import { PERIODS, periodRange, buildSummary, buildMonthlyTrend, buildCategoryShare, buildTopProductRows, daysBetween, PLATFORMS } from '../../utils/summary'
@@ -60,6 +60,8 @@ export function PcSummary() {
   // 平台筛选 + 账号筛选并存（用户要「按平台统计」，也要能再按具体账号收窄）
   const [prodPlat, setProdPlat] = useState('all')
   const [prodAcc, setProdAcc] = useState('all')
+  // 点击平台胶囊展开该平台下各账号的出单明细（key = 产品名 + 平台）
+  const [prodDetail, setProdDetail] = useState(null)
   const toggleProdSort = (key) => {
     setProdSort((p) => (p.key === key ? { key, dir: p.dir === 'desc' ? 'asc' : 'desc' } : { key, dir: 'desc' }))
   }
@@ -293,7 +295,8 @@ export function PcSummary() {
                   </td>
                 </tr>
               ) : sortedProducts.map((r) => (
-                <tr key={r.name}>
+                <Fragment key={r.name}>
+                <tr>
                   <td className="pcv-name" title={r.name}>{r.name}</td>
                   <td style={{ whiteSpace: 'nowrap' }}>
                     {(r.perPlatform || []).length === 0 ? (
@@ -303,15 +306,20 @@ export function PcSummary() {
                         {(prodPlat === 'all' ? r.perPlatform : r.perPlatform.filter((x) => x.key === prodPlat)).map((x, i) => {
                           // 单量最多的平台高亮：平台色淡底 + 描边 + 数字加粗，另一个灰底
                           const top = i === 0 && x.orderQty > 0
+                          const detailKey = `${r.name}__${x.key}`
+                          const open = prodDetail === detailKey
                           return (
-                            <span
+                            <button
+                              type="button"
                               key={x.key}
-                              title={`${x.name}：出单 ${x.orderQty} 件 · 发布 ${x.publish} 条`}
+                              onClick={() => setProdDetail(open ? null : detailKey)}
+                              title={`${x.name}：出单 ${x.orderQty} 件 · 发布 ${x.publish} 条（点击查看账号明细）`}
                               style={{
                                 display: 'inline-flex', alignItems: 'center', gap: 5, whiteSpace: 'nowrap',
-                                padding: '1px 8px 1px 6px', borderRadius: 999,
-                                background: top ? `${x.color}1f` : 'rgba(0,0,0,0.035)',
-                                border: top ? `1px solid ${x.color}` : '1px solid transparent',
+                                padding: '1px 8px 1px 6px', borderRadius: 999, cursor: 'pointer',
+                                fontFamily: 'inherit',
+                                background: open ? `${x.color}26` : (top ? `${x.color}1f` : 'rgba(0,0,0,0.035)'),
+                                border: top || open ? `1px solid ${x.color}` : '1px solid transparent',
                               }}
                             >
                               <span
@@ -320,7 +328,8 @@ export function PcSummary() {
                               />
                               <span style={{ color: '#333a45', fontSize: 12 }}>{x.name}</span>
                               <span style={{ fontWeight: 700, fontSize: 12, color: top ? x.color : (x.orderQty ? '#6b7280' : '#b9bec6') }}>{x.orderQty}</span>
-                            </span>
+                              <span style={{ fontSize: 9, color: '#9aa0a9', marginLeft: 1 }}>{open ? '▴' : '▾'}</span>
+                            </button>
                           )
                         })}
                         {/* 选了具体账号时，补一个该账号的胶囊：平台合计 + 这个号多少，一眼对得上 */}
@@ -351,6 +360,47 @@ export function PcSummary() {
                   <td className="pcv-num" style={(prodPlat !== 'all' || prodAcc !== 'all') ? { fontWeight: 700 } : undefined}>{fmtInt(r.orderQty)}</td>
                   <td />
                 </tr>
+                {prodDetail && prodDetail.startsWith(`${r.name}__`) && (() => {
+                  const platKey = prodDetail.slice(r.name.length + 2)
+                  const plat = (r.perPlatform || []).find((x) => x.key === platKey)
+                  if (!plat) return null
+                  const accs = (r.accounts || [])
+                    .filter((a) => platOfAcc(a) === platKey)
+                    .map((a) => ({ name: a, qty: (r.accOrder || {})[a] || 0, publish: (r.accPublish || {})[a] || 0 }))
+                    .sort((a, b) => (b.qty - a.qty) || (b.publish - a.publish))
+                  return (
+                    <tr>
+                      <td colSpan={5} style={{ padding: '8px 14px 10px 22px', background: '#fafbfc', borderBottom: '1px solid rgba(15,23,42,0.06)' }}>
+                        <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+                          <span style={{ fontSize: 11.5, color: '#9aa0a9', flexShrink: 0 }}>{plat.name}账号明细</span>
+                          {accs.length === 0 ? (
+                            <span style={{ fontSize: 12, color: '#b9bec6' }}>暂无账号数据</span>
+                          ) : accs.map((a) => {
+                            const col = ACCOUNT_COLOR[mapAccount(a.name)] || {}
+                            return (
+                              <span
+                                key={a.name}
+                                style={{
+                                  display: 'inline-flex', alignItems: 'center', gap: 5, whiteSpace: 'nowrap',
+                                  padding: '2px 9px 2px 7px', borderRadius: 999,
+                                  background: col.bg || 'rgba(0,0,0,0.05)',
+                                  border: `1px solid ${col.c || '#c1c7cf'}`,
+                                }}
+                              >
+                                <span aria-hidden="true" style={{ width: 6, height: 6, borderRadius: '50%', background: col.c || '#c1c7cf', flexShrink: 0 }} />
+                                <span style={{ color: '#333a45', fontSize: 12 }}>{mask(a.name)}</span>
+                                <span style={{ fontSize: 12, color: '#6b7280' }}>出单</span>
+                                <b style={{ fontSize: 12.5, color: col.c || '#6b7280' }}>{fmtInt(a.qty)} 件</b>
+                                <span style={{ fontSize: 11, color: '#9aa0a9' }}>· 发布 {fmtInt(a.publish)} 条</span>
+                              </span>
+                            )
+                          })}
+                        </div>
+                      </td>
+                    </tr>
+                  )
+                })()}
+                </Fragment>
               ))}
             </tbody>
           </table>
