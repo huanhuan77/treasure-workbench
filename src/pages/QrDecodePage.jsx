@@ -1035,7 +1035,7 @@ function ZipParsePanel() {
           onDrop={(e) => { e.preventDefault(); setDragOn(false); pick(e.dataTransfer?.files?.[0]) }}
           style={{
             position: 'relative', border: `1.5px dashed ${dragOn ? C.accent : '#cdd6c4'}`,
-            borderRadius: 12, padding: '20px 14px', textAlign: 'center',
+            borderRadius: 12, padding: '24px 16px', textAlign: 'center',
             background: dragOn ? '#f2f7ee' : '#fbfcf9', transition: 'all .15s',
           }}
         >
@@ -1046,11 +1046,11 @@ function ZipParsePanel() {
             onChange={(e) => pick(e.target.files?.[0])}
             style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', opacity: 0, cursor: 'pointer', zIndex: 2 }}
           />
-          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke={file ? C.accent : '#b7c2ae'} strokeWidth="1.7"
-            strokeLinecap="round" strokeLinejoin="round" style={{ marginBottom: 6 }}>
+          <svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke={file ? C.accent : '#b7c2ae'} strokeWidth="1.7"
+            strokeLinecap="round" strokeLinejoin="round" style={{ display: 'block', margin: '0 auto 8px' }}>
             <path d="M12 16V4" /><path d="M8 8l4-4 4 4" /><path d="M4 16v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2" />
           </svg>
-          <div style={{ fontSize: 13, fontWeight: 700, color: C.text, marginBottom: 3 }}>
+          <div style={{ fontSize: 14, fontWeight: 700, color: C.text, marginBottom: 3 }}>
             {file ? file.name : (lastZipName ? `${lastZipName}（上次解析的）` : '点这里选 zip / txt，或直接拖进来')}
           </div>
           <div style={{ fontSize: 11.5, color: C.muted }}>
@@ -1730,10 +1730,11 @@ export function QrDecodePage() {
               border: `1.5px dashed ${dragOn ? C.accent : '#cdd6c4'}`,
               background: dragOn ? 'rgba(75,125,67,0.06)' : C.card,
               borderRadius: 14,
-              padding: '22px',
+              padding: '28px 24px',
               width: 460, minWidth: 300, maxWidth: 540, flexShrink: 0,
-              minHeight: 300, alignSelf: 'flex-start',
-              display: 'flex', flexDirection: 'column', alignItems: 'flex-start', gap: 16,
+              minHeight: 330, alignSelf: 'flex-start',
+              display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center',
+              textAlign: 'center', gap: 16,
               cursor: 'pointer', transition: 'all .15s ease',
             }}
           >
@@ -1753,16 +1754,16 @@ export function QrDecodePage() {
               }}
             />
             <div style={{
-              width: 52, height: 52, borderRadius: '50%', background: 'rgba(75,125,67,0.1)',
+              width: 72, height: 72, borderRadius: '50%', background: 'rgba(75,125,67,0.1)',
               display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0,
             }}>
-              <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke={C.accent} strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+              <svg width="36" height="36" viewBox="0 0 24 24" fill="none" stroke={C.accent} strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
                 <path d="M12 16V4" /><path d="m7 9 5-5 5 5" /><path d="M4 16v3a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-3" />
               </svg>
             </div>
             <div style={{ minWidth: 0 }}>
-              <div style={{ fontSize: 15, fontWeight: 700, color: C.text }}>把图片拖到这里</div>
-              <div style={{ fontSize: 12.5, color: C.muted, marginTop: 5, lineHeight: 1.7 }}>
+              <div style={{ fontSize: 18, fontWeight: 700, color: C.text }}>把图片拖到这里</div>
+              <div style={{ fontSize: 13, color: C.muted, marginTop: 6, lineHeight: 1.7 }}>
                 或点这块区域选图 · 截图后直接 <b style={{ color: C.text }}>Ctrl+V</b> 粘贴 · 一次传多张可批量解码
               </div>
               {banner && (
