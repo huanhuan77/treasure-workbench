@@ -733,6 +733,7 @@ function ZipParsePanel() {
   const [texts, setTexts] = useState(() => (restored?.text ? { [restored.active]: restored.text } : {}))
   const [needPwd, setNeedPwd] = useState(false)
   const [dragOn, setDragOn] = useState(false)
+  const [hoverOn, setHoverOn] = useState(false)
   const [q, setQ] = useState('')                  // 搜索：码或链接
   const [hoverId, setHoverId] = useState(0)       // 行悬停高亮
   const listRef = useRef(null)                    // 结果列表的滚动容器
@@ -1034,10 +1035,15 @@ function ZipParsePanel() {
           onDragLeave={() => setDragOn(false)}
           onDrop={(e) => { e.preventDefault(); setDragOn(false); pick(e.dataTransfer?.files?.[0]) }}
           style={{
-            position: 'relative', border: `1.5px dashed ${dragOn ? C.accent : '#cdd6c4'}`,
+            position: 'relative', border: `1.5px dashed ${(dragOn || hoverOn) ? C.accent : '#cdd6c4'}`,
             borderRadius: 12, padding: '24px 16px', textAlign: 'center',
-            background: dragOn ? '#f2f7ee' : '#fbfcf9', transition: 'all .15s',
+            background: dragOn ? '#f2f7ee' : hoverOn ? 'rgba(75,125,67,0.05)' : '#fbfcf9',
+            boxShadow: (dragOn || hoverOn) ? '0 8px 22px rgba(75,125,67,0.12)' : 'none',
+            transform: hoverOn && !dragOn ? 'translateY(-1px)' : 'none',
+            transition: 'all .18s ease',
           }}
+          onMouseEnter={() => setHoverOn(true)}
+          onMouseLeave={() => setHoverOn(false)}
         >
           <input
             ref={fileRef}
@@ -1476,6 +1482,7 @@ export function QrDecodePage() {
   const [evtCount, setEvtCount] = useState(0)    // 收到过几次拖拽/粘贴/选图
   const [busy, setBusy] = useState(false)
   const [dragOn, setDragOn] = useState(false)
+  const [hoverOn, setHoverOn] = useState(false)
   const [mode, setMode] = useState('decode')   // decode = 图片解码 / generate = 文本生码 / zip = 压缩包解析
   const modeRef = useRef(mode)
   modeRef.current = mode
@@ -1727,16 +1734,20 @@ export function QrDecodePage() {
           <div
             style={{
               position: 'relative',
-              border: `1.5px dashed ${dragOn ? C.accent : '#cdd6c4'}`,
-              background: dragOn ? 'rgba(75,125,67,0.06)' : C.card,
+              border: `1.5px dashed ${(dragOn || hoverOn) ? C.accent : '#cdd6c4'}`,
+              background: dragOn ? 'rgba(75,125,67,0.08)' : hoverOn ? 'rgba(75,125,67,0.035)' : C.card,
+              boxShadow: (dragOn || hoverOn) ? '0 10px 26px rgba(75,125,67,0.13)' : 'none',
+              transform: hoverOn && !dragOn ? 'translateY(-2px)' : 'none',
               borderRadius: 14,
               padding: '28px 24px',
               width: 460, minWidth: 300, maxWidth: 540, flexShrink: 0,
               minHeight: 330, alignSelf: 'flex-start',
               display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center',
               textAlign: 'center', gap: 16,
-              cursor: 'pointer', transition: 'all .15s ease',
+              cursor: 'pointer', transition: 'all .18s ease',
             }}
+            onMouseEnter={() => setHoverOn(true)}
+            onMouseLeave={() => setHoverOn(false)}
           >
             {/* 真·文件输入框铺满整块（透明）：点这块区域的任何位置都会直接唤起系统选图窗口。
                 原来靠 div 的 onClick 里调 input.click()，一旦被浏览器拦掉就完全没反应，用户以为坏了。 */}
@@ -1754,8 +1765,10 @@ export function QrDecodePage() {
               }}
             />
             <div style={{
-              width: 72, height: 72, borderRadius: '50%', background: 'rgba(75,125,67,0.1)',
+              width: 72, height: 72, borderRadius: '50%', background: hoverOn || dragOn ? 'rgba(75,125,67,0.16)' : 'rgba(75,125,67,0.1)',
               display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0,
+              transform: hoverOn && !dragOn ? 'scale(1.08)' : 'scale(1)',
+              transition: 'all .18s ease',
             }}>
               <svg width="36" height="36" viewBox="0 0 24 24" fill="none" stroke={C.accent} strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
                 <path d="M12 16V4" /><path d="m7 9 5-5 5 5" /><path d="M4 16v3a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-3" />
